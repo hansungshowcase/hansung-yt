@@ -59,15 +59,15 @@ def check_episode_rules(ep):
         "detail": "6단 흐름 모두 포함됨" if h02_ok else f"빠진 흐름 확인 필요: {', '.join(missing_steps)}"
     })
 
-    # H03: 대사 분량 (5~6분 롱폼, 초당 6.9자 기준 1,800~2,600자)
+    # H03: 대사 분량 (5~8분 롱폼, 초당 6.9자 기준 1,800~3,500자)
     mins = round(chars / 6.9 / 60, 1) if chars else 0
-    h03_ok = 1700 <= chars <= 2800
+    h03_ok = 1700 <= chars <= 3600
     results.append({
         "id": "H03",
-        "title": "대사 분량 (5~6분 롱폼 기준)",
+        "title": "대사 분량 (5~8분 롱폼 기준)",
         "ok": h03_ok,
         "level": "pass" if h03_ok else "warn",
-        "detail": f"대사 {chars:,}자 (예상 약 {mins}분 · 적정 범위 1,800~2,600자)"
+        "detail": f"대사 {chars:,}자 (예상 약 {mins}분 · 적정 범위 1,800~3,500자)"
     })
 
     # H04: 한성쇼케이스 필수 사실 & 과장/금지어 검사
