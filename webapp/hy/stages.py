@@ -255,6 +255,30 @@ def start_stage(ep, num):
     return True, f"{num}단계를 시작했습니다 (PID {proc.pid})."
 
 
+def start_pipeline(ep, start_num=1):
+    """컨펌 완료 상태에서 start_num(기본 1단계)부터 8단계까지 순차적으로 자동 이어서 실행하는 하위 프로세스를 띄운다."""
+    if not C.valid_ep(ep):
+        return False, "올바른 회차 이름이 아닙니다."
+    start_num = max(1, min(8, int(start_num or 1)))
+    info = E.summary(ep)
+    if info["status"] not in ALLOWED_RUN_STATUSES:
+        return False, f"현재 상태가 '{info['status']}'입니다. 제목·썸네일·대본 3가지를 모두 컨펌한 뒤에만 순차 편집이 시작됩니다."
+
+    cur_all = get_stages_state(ep)
+    if any(x["state"] == "running" for x in cur_all):
+        return False, "이미 실행 중인 편집 단계가 있습니다."
+
+    cmd = [C.PYTHON, "-X", "utf8", "-m", "hy.stages", "pipeline", ep, str(start_num)]
+    flags = 0x08000000 if os.name == "nt" else 0
+    proc = subprocess.Popen(
+        cmd, cwd=str(C.WEBAPP), env=C.env(),
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        creationflags=flags
+    )
+    _update_stage(ep, start_num, state="running", pid=proc.pid, started_at=C.now_iso(), ended_at="", msg=f"순차 편집 시작 ({start_num}~8단계)...")
+    return True, f"{ep.upper()} 순차 영상 편집({start_num}단계 → 8단계)을 시작했습니다 (PID {proc.pid})."
+
+
 # ---------------- 하위 프로세스 실제 실행부 (python -m hy.stages run <ep> <num>) ----------------
 
 def _extract_dialogues(md):
@@ -552,12 +576,48 @@ def _cli_run(ep, num):
         res_msg = _run_stage_impl(ep, num, _log)
         _log("완료: " + str(res_msg))
         _update_stage(ep, num, state="done", ended_at=C.now_iso(), msg=str(res_msg), pid=None)
+        if num == 8 and (C.ep_dir(ep) / "final.mp4").exists():
+            E.set_status(ep, "제작 완료", "1~8단계 순차 편집 및 final.mp4 출력 완료")
     except Exception as e:
         _log("오류: " + str(e))
         _update_stage(ep, num, state="error", ended_at=C.now_iso(), msg=str(e)[:240], pid=None)
         sys.exit(1)
 
 
+def _cli_pipeline(ep, start_num=1):
+    """start_num부터 8단계까지 순서대로 실행하며, 중간에 준비 안 됨/오류가 발생하면 즉시 멈춘다."""
+    start_num = max(1, min(8, int(start_num or 1)))
+    E.set_status(ep, "제작 중", f"{start_num}~8단계 순차 편집 진행 중")
+    for num in range(start_num, 9):
+        rdy, rdy_msg = check_ready(ep, num)
+        if not rdy:
+            _update_stage(ep, num, state="not_ready", ended_at=C.now_iso(), msg=f"순차 진행 대기 ({rdy_msg})", pid=None)
+            sys.exit(0)
+        lf = log_file(ep, num)
+        lf.parent.mkdir(parents=True, exist_ok=True)
+        lf.write_text(f"[{C.now_iso()}] {ep.upper()} {num}단계 (순차 파이프라인) 시작\n", encoding="utf-8")
+        _update_stage(ep, num, state="running", pid=os.getpid(), started_at=C.now_iso(), ended_at="", msg="순차 실행 중...")
+
+        def _log(msg, _lf=lf):
+            line = f"[{C.now_iso()}] {msg}\n"
+            with open(_lf, "a", encoding="utf-8") as f:
+                f.write(line)
+
+        try:
+            res_msg = _run_stage_impl(ep, num, _log)
+            _log("완료: " + str(res_msg))
+            _update_stage(ep, num, state="done", ended_at=C.now_iso(), msg=str(res_msg), pid=None)
+            if num == 8 and (C.ep_dir(ep) / "final.mp4").exists():
+                E.set_status(ep, "제작 완료", "1~8단계 순차 편집 및 final.mp4 출력 완료")
+        except Exception as e:
+            _log("오류: " + str(e))
+            _update_stage(ep, num, state="error", ended_at=C.now_iso(), msg=str(e)[:240], pid=None)
+            sys.exit(1)
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 4 and sys.argv[1] == "run":
         _cli_run(sys.argv[2], int(sys.argv[3]))
+    elif len(sys.argv) >= 3 and sys.argv[1] == "pipeline":
+        st_n = int(sys.argv[3]) if len(sys.argv) >= 4 else 1
+        _cli_pipeline(sys.argv[2], st_n)

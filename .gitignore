@@ -23,5 +23,8 @@ episodes/*/work/rendered/
 episodes/*/work/unsplash/
 episodes/*/work/*.wav
 episodes/*/work/*.mp3
+episodes/*/work/stills_sdr/
+episodes/*/meta.json
 episodes/*/final.mp4
 webapp/logs/
+webapp/state/
