@@ -13,6 +13,7 @@ __pycache__/
 *.MP3
 *.m4a
 source/drive_*/
+source/thumbs/
 source/stills/
 source/stills_sdr/
 source/all_audio.wav

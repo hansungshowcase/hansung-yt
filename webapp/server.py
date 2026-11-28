@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """한성쇼케이스 정보 유튜브 자동화 웹앱 서버 (127.0.0.1:47870, 경로 앞머리 /hansung).
 파이썬 표준 라이브러리만 사용 (http.server.ThreadingHTTPServer + BaseHTTPRequestHandler).
-로직남(logicnam_insta) 스타일 핵심 기능 탑재:
-- 상단 7종 외부 연동 상태 표시줄 (details.acct)
-- 영상 + 키워드 입력 → 제목 후보 5개 + 지식인사이드 1280x720 썸네일 3종(A/B/C) + 6단 흐름 대본 자동 생성
-- 품질·사실 규칙 게이트 (H01~H05)
-- 순차 4단계 아코디언 카드 (1.제목 컨펌 → 2.썸네일 선택·문구 재렌더·컨펌 → 3.대본 섹션별 부분 수정·바탕화면 .txt 복사·컨펌 → 4.1~8단계 순차 영상 편집)
+핵심 흐름:
+1. 구글 드라이브 폴더(1qP9Fmfj3nLa8V8wiqAc2u7I_pcm_cmuj 등)에 새 영상이 들어오면 자동으로 감지해 source/drive_*/ 로 내려받고 SDR 미리보기 스틸을 생성한다.
+2. 홈 화면에서 드라이브/보관함 영상을 미리보기로 보며 원하는 영상들을 체크해 선택하고 키워드(주제)를 입력하면,
+   선택한 영상 스틸 + 키워드를 기반으로 ① 제목 후보 5개 ② 1280x720 지식인사이드 썸네일 시안 3종(A/B/C) ③ 6단 구조 대본을 자동 생성한다.
+3. 회차 화면에서 반드시 순서대로 하나씩 컨펌(① 제목 컨펌 → ② 썸네일 컨펌 → ③ 대본 컨펌)해야 다음 단계가 열리고,
+   3단계 대본 컨펌까지 끝나야 ④ 1~8단계 순차 영상 편집(final.mp4 제작)으로 넘어간다.
 """
 import html
 import json
@@ -20,7 +21,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 WEBAPP = Path(__file__).resolve().parent
 if str(WEBAPP) not in sys.path:
@@ -37,6 +38,7 @@ HOST = "127.0.0.1"
 PORT = 47870
 PREFIX = "/hansung"
 DRIVE_STATE_FILE = C.STATE / "drive_status.json"
+DRIVE_SYNC_INTERVAL_SEC = 180  # 3분마다 드라이브 폴더 자동 감시 & 새 영상 자동 수집
 
 
 def esc(v, quote=False):
@@ -47,7 +49,7 @@ CSS = """
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#0E0F12;color:#F2F3F5;font:16px/1.65 -apple-system,'Pretendard','Malgun Gothic',sans-serif;padding-top:66px;padding-bottom:84px}
 a{color:#D4F25A;text-decoration:none}
-.wrap{max-width:1020px;margin:0 auto;padding:0 16px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
 header.top{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:12px;background:#0E0F12f2;border-bottom:1px solid #2a2c33;padding:0 20px;height:56px}
 header.top .lg{font-size:19px;font-weight:900;color:#D4F25A;white-space:nowrap}
 header.top .mdb{font-size:13px;font-weight:900;border-radius:999px;padding:3px 10px;background:#D4F25A;color:#0E0F12;white-space:nowrap}
@@ -108,9 +110,16 @@ details .in{padding:0 14px 14px}
 .cand-list{display:flex;flex-direction:column;gap:7px;margin:8px 0}
 .cand-item{display:flex;align-items:center;gap:10px;background:#12141a;border:1px solid #282b36;border-radius:11px;padding:10px 12px;cursor:pointer}
 .cand-item.on{border-color:#D4F25A;background:#1c2015}
-.drv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:210px;overflow:auto;padding:8px;background:#101217;border:1px solid #262933;border-radius:11px;margin:6px 0}
-.drv-item{display:flex;align-items:center;gap:7px;font-size:13.5px;background:#171a22;padding:6px 9px;border-radius:8px;cursor:pointer}
+.drv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:10px;max-height:360px;overflow:auto;padding:10px;background:#101217;border:1px solid #262933;border-radius:12px;margin:6px 0}
+.drv-card{display:flex;flex-direction:column;gap:6px;font-size:13px;background:#171a22;padding:8px;border-radius:10px;border:2px solid #252936;cursor:pointer;position:relative}
+.drv-card:has(input:checked){border-color:#D4F25A;background:#1c2016}
+.drv-card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:7px;background:#0a0b0e}
 .sec-card{background:#12141a;border:1px solid #252833;border-radius:12px;padding:12px 14px;margin:10px 0}
+.step-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+@media(max-width:680px){.step-flow{grid-template-columns:repeat(2,1fr)}}
+.sf-box{background:#13151b;border:1px solid #282b36;border-radius:12px;padding:10px 12px}
+.sf-box.cur{border:2px solid #D4F25A;background:#1b1f14}
+.sf-box.done{border-color:#1f7a4a;background:#122118}
 .lab{display:inline-block;font-size:12px;font-weight:900;background:#2a2c33;color:#fff;border-radius:6px;padding:2px 9px;margin-top:8px}
 .lab.say{background:#D4F25A;color:#0E0F12}
 .lab.scr{background:#3a4252;color:#dbe4f3}
@@ -131,7 +140,7 @@ function toast(msg, err){
   el.className='toast'+(err?' err':'');
   el.style.display='block';
   clearTimeout(window._tt);
-  window._tt=setTimeout(function(){el.style.display='none'}, 3600);
+  window._tt=setTimeout(function(){el.style.display='none'}, 3800);
 }
 async function api(path, body, after){
   try{
@@ -147,19 +156,34 @@ async function api(path, body, after){
     return null;
   }
 }
+function updateSelectedCount(){
+  var n=document.querySelectorAll('input[name="drv_vid"]:checked').length;
+  var el=document.getElementById('sel_vid_cnt');
+  if(el)el.textContent=n;
+}
+function selectFolderVids(folder, checked){
+  document.querySelectorAll('input[name="drv_vid"]').forEach(function(c){
+    if(!folder || c.getAttribute('data-folder')===folder) c.checked=checked;
+  });
+  updateSelectedCount();
+}
 async function createEpisodeForm(ev){
   ev.preventDefault();
   var kw=document.getElementById('new_kw').value.trim();
   if(!kw){toast('키워드 또는 영상 주제를 입력해 주세요.', true);return;}
+  var files=document.getElementById('new_files').files;
+  var chks=document.querySelectorAll('input[name="drv_vid"]:checked');
+  if(files.length===0 && chks.length===0){
+    toast('사용할 드라이브 영상을 1개 이상 체크하거나 영상 파일을 올려 주세요.', true);
+    return;
+  }
   var btn=document.getElementById('btn_create_ep');
   btn.disabled=true;
-  btn.textContent='⏳ 영상上传 및 기획 묶음 생성 시작 중...';
+  btn.textContent='⏳ 선택한 영상 분석 및 제목·썸네일·대본 생성 시작 중...';
   var fd=new FormData();
   fd.append('keyword', kw);
   fd.append('notes', document.getElementById('new_notes').value.trim());
-  var files=document.getElementById('new_files').files;
   for(var i=0;i<files.length;i++){fd.append('videos', files[i]);}
-  var chks=document.querySelectorAll('input[name="drv_vid"]:checked');
   for(var k=0;k<chks.length;k++){fd.append('drive_files', chks[k].value);}
   try{
     var r=await fetch(P+'/api/ep/create_multipart', {method:'POST', body:fd});
@@ -167,7 +191,7 @@ async function createEpisodeForm(ev){
     if(!j.ok){
       toast(j.error||'생성 실패', true);
       btn.disabled=false;
-      btn.textContent='✨ 제목 · 썸네일 · 대본 자동 생성 시작';
+      btn.textContent='✨ 선택한 영상 + 키워드로 제목·썸네일·대본 생성';
       return;
     }
     toast(j.message||'새 회차 생성을 시작했습니다.');
@@ -175,7 +199,7 @@ async function createEpisodeForm(ev){
   }catch(e){
     toast('업로드 오류: '+e, true);
     btn.disabled=false;
-    btn.textContent='✨ 제목 · 썸네일 · 대본 자동 생성 시작';
+    btn.textContent='✨ 선택한 영상 + 키워드로 제목·썸네일·대본 생성';
   }
 }
 """
@@ -196,7 +220,7 @@ def render_connection_bar():
     <details class="acct">
       <summary>
         <span>{dot} <b>외부 연동 · 제작 엔진 상태</b> ({ok_cnt}/{len(conns)} 정상)</span>
-        <span class="muted" style="font-size:13px">Claude · ElevenLabs · HeyGen · Unsplash · FFmpeg · HyperFrames · Drive</span>
+        <span class="muted" style="font-size:13px">Claude · ElevenLabs · HeyGen · Unsplash · FFmpeg · HyperFrames · Drive 자동감시</span>
       </summary>
       <div class="in">
         <div class="acct-grid">{items}</div>
@@ -224,23 +248,44 @@ def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
 <div id="toast" class="toast"></div>
 <div class="wrap">{conn_bar}{body_html}</div>
 <nav class="bot">
-  <a href="{PREFIX}" class="{'on' if nav=='home' else ''}">🏠 홈 · 새 영상 기획</a>
-  <a href="{PREFIX}/ep/{esc(cur_ep)}" class="{'on' if nav=='ep' else ''}">📋 {esc(cur_ep.upper())} 순차 컨펌</a>
+  <a href="{PREFIX}" class="{'on' if nav=='home' else ''}">🏠 홈 · 영상선택 · 기획</a>
+  <a href="{PREFIX}/ep/{esc(cur_ep)}" class="{'on' if nav=='ep' else ''}">📋 {esc(cur_ep.upper())} 단계별 컨펌</a>
   <a href="{PREFIX}/ep/{esc(cur_ep)}/produce" class="{'on' if nav=='produce' else ''}">🎬 {esc(cur_ep.upper())} 제작 8단계</a>
 </nav>
 <script>var P='{PREFIX}';{JS}{poll_js}</script>
 </body></html>"""
 
 
-# ---------------- 1) 홈 화면 (새 영상 + 키워드 입력 → 제목·썸네일·대본 생성 + 드라이브 + 회차 목록) ----------------
+# ---------------- 1) 홈 화면 (드라이브 자동 수집 영상 선택 + 키워드 입력 → 제목·썸네일·대본 생성) ----------------
 
 def _list_drive_source_videos():
-    files = sorted(list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")))
+    """source/drive_*/ 에 내려받은 영상들을 최신 폴더(1qP9F 우선) 순으로 정렬해 반환."""
+    files = sorted(
+        list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")) + list(C.SOURCE.glob("drive_*/*.mov")),
+        key=lambda p: (0 if "1qP9F" in p.parent.name else 1, -p.stat().st_mtime, p.name)
+    )
+    seen = set()
     out = []
     for f in files:
+        key = str(f.resolve()).lower()
+        if key in seen:
+            continue
+        seen.add(key)
         rel = str(f.relative_to(C.SOURCE)).replace("\\", "/")
         sz_mb = f.stat().st_size / 1e6
-        out.append({"rel": rel, "name": f.name, "folder": f.parent.name, "mb": sz_mb})
+        th_name = f"{f.parent.name}__{f.stem}.jpg"
+        has_th = (C.SOURCE / "thumbs" / th_name).exists()
+        folder_label = "정육쇼케이스 신규폴더(1qP9F)" if "1qP9F" in f.parent.name else (
+            "정육평대 폴더(10uD6)" if "10uD6" in f.parent.name else f.parent.name
+        )
+        out.append({
+            "rel": rel,
+            "name": f.name,
+            "folder": f.parent.name,
+            "folder_label": folder_label,
+            "mb": sz_mb,
+            "thumb": f"{PREFIX}/source_thumb/{esc(th_name)}" if has_th else "",
+        })
     return out
 
 
@@ -251,55 +296,10 @@ def render_home():
     drv_running = drv.get("state") == "running"
     src_vids = _list_drive_source_videos()
 
-    drv_checks = "".join(
-        f"<label class='drv-item'><input type='checkbox' name='drv_vid' value='{esc(v['rel'], True)}' {'checked' if i < 6 else ''}>"
-        f"<span><b>{esc(v['name'])}</b> <span class='muted' style='font-size:11.5px'>({v['mb']:.0f}MB)</span></span></label>"
-        for i, v in enumerate(src_vids)
-    ) or "<div class='muted'>보관된 드라이브 영상이 없습니다. 먼저 아래에서 드라이브 새 영상을 받거나 파일을 직접 올려 주세요.</div>"
-
-    create_card = f"""
-    <div class="card srcbox">
-      <div style="font-size:20px;font-weight:900;color:#D4F25A">🎬 새 영상 + 키워드로 회차 만들기 (① 제목 → ② 썸네일 → ③ 대본 → ④ 컨펌 후 순차 편집)</div>
-      <div class="muted" style="margin-top:4px">
-        촬영한 영상 파일을 직접 올리거나 보관된 드라이브 영상을 고른 뒤 <b>키워드(주제)</b>를 입력하면,
-        영상에서 HDR→SDR 실물 스틸을 뽑아 <b>① 지식인사이드형 제목 후보 5개 ② 1280×720 썸네일 시안 3종(A/B/C) ③ 6단 구조 대본</b>을 자동으로 만듭니다.
-      </div>
-      <form onsubmit="createEpisodeForm(event)" style="margin-top:12px">
-        <div class="r2">
-          <div>
-            <label style="font-weight:800;font-size:14.5px;color:#D4F25A">1. 핵심 키워드 / 영상 주제 (필수)</label>
-            <input type="text" id="new_kw" placeholder="예: 반찬 쇼케이스 성에·결로 안 생기게 고르는 5가지 기준" required>
-          </div>
-          <div>
-            <label style="font-weight:800;font-size:14.5px;color:#e4e7ee">2. 강조할 포인트 / 메모 (선택)</label>
-            <input type="text" id="new_notes" placeholder="예: 직냉식 vs 간냉식 비교, 김포 공장 맞춤 제작, 031-986-2458 안내">
-          </div>
-        </div>
-        <div style="margin-top:8px">
-          <label style="font-weight:800;font-size:14.5px;color:#e4e7ee">3-A. 내 PC/휴대폰에서 원본 영상 직접 업로드 (MP4 / MOV 다중 선택 가능)</label>
-          <input type="file" id="new_files" accept="video/*,.mov,.mp4,.m4v" multiple>
-        </div>
-        <div style="margin-top:8px">
-          <div class="row" style="justify-content:space-between">
-            <label style="font-weight:800;font-size:14.5px;color:#e4e7ee">3-B. 또는 보관된 드라이브 원본 영상에서 선택 ({len(src_vids)}개)</label>
-            <div class="row">
-              <button type="button" class="sm" style="min-height:30px;font-size:12.5px" onclick="document.querySelectorAll('input[name=drv_vid]').forEach(function(c,i){{c.checked=(i<6)}})">앞 6개 선택</button>
-              <button type="button" class="sm" style="min-height:30px;font-size:12.5px" onclick="document.querySelectorAll('input[name=drv_vid]').forEach(function(c){{c.checked=true}})">전체 선택</button>
-              <button type="button" class="sm" style="min-height:30px;font-size:12.5px" onclick="document.querySelectorAll('input[name=drv_vid]').forEach(function(c){{c.checked=false}})">선택 해제</button>
-            </div>
-          </div>
-          <div class="drv-grid">{drv_checks}</div>
-        </div>
-        <div class="row" style="margin-top:12px;justify-content:flex-end">
-          <button type="submit" id="btn_create_ep" class="pri">✨ 제목 · 썸네일 · 대본 자동 생성 시작</button>
-        </div>
-      </form>
-    </div>
-    """
-
+    # 드라이브 상태 요약
     drv_info = ""
     if drv.get("msg"):
-        drv_info += f"<div style='margin-top:10px;font-weight:800;color:#D4F25A'>{esc(drv.get('msg'))}</div>"
+        drv_info += f"<div style='margin-top:8px;font-weight:800;color:#D4F25A'>{esc(drv.get('msg'))} <span class='muted' style='font-size:12px;font-weight:400'>({esc(drv.get('updated_at',''))})</span></div>"
     if drv.get("folders"):
         rows = []
         for f in drv["folders"]:
@@ -308,34 +308,120 @@ def render_home():
             else:
                 new_names = ", ".join(n for _, n in (f.get("new") or [])[:8])
                 extra = f" ({new_names})" if new_names else ""
-                rows.append(f"<div class='li'>폴더 <b>{esc(f.get('note') or f['folder'][:8])}</b>: 전체 {int(f.get('total') or 0)}개 · <b>새 파일 {len(f.get('new') or [])}개</b>{esc(extra)}</div>")
+                rows.append(
+                    f"<div class='li'>폴더 <b>{esc(f.get('note') or f['folder'][:8])}</b> "
+                    f"(<code>{esc(f['folder'][:10])}…</code>): 드라이브 전체 {int(f.get('total') or 0)}개 · "
+                    f"<b>미수집 새 영상 {len(f.get('new') or [])}개</b>{esc(extra)}</div>"
+                )
         drv_info += "".join(rows)
-    if drv.get("log"):
-        drv_info += f"<pre class='log'>{esc(drv['log'])}</pre>"
+    if drv.get("log") and drv_running:
+        drv_info += f"<pre class='log'>{esc(drv['log'][-1800:])}</pre>"
 
     drive_card = f"""
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <div>
-          <div style="font-size:18px;font-weight:900;color:#D4F25A">☁ 구글 드라이브 소재 영상 확인 · 받기</div>
-          <div class="muted">PIPELINE.md 에 등록된 드라이브 폴더에서 <code>source/ids.txt</code>(현재 {len(known)}개 보관 중)에 없는 새 영상만 <code>source/drive_*</code> 로 받습니다.</div>
+          <div class="row">
+            <div style="font-size:18px;font-weight:900;color:#D4F25A">☁ 구글 드라이브 자동 동기화 보관함</div>
+            <span class="bd {'mk' if drv_running else 'ok'}">{'⏳ 새 영상 자동 내려받는 중...' if drv_running else f'🟢 자동 감시 켜짐 (3분 주기 · 총 {len(src_vids)}개 보관 중)'}</span>
+          </div>
+          <div class="muted" style="margin-top:2px">
+            연결된 폴더: <a href="https://drive.google.com/drive/folders/1qP9Fmfj3nLa8V8wiqAc2u7I_pcm_cmuj" target="_blank"><b>정육쇼케이스 폴더(1qP9F…) ↗</b></a> ·
+            <a href="https://drive.google.com/drive/folders/10uD6Im91oR7OjuZQjof0nHWGveVBzReQ" target="_blank">정육평대 폴더(10uD6…) ↗</a>
+            — 폴더에 새 영상이 올라오면 자동으로 가져와 아래 선택 목록에 추가합니다.
+          </div>
         </div>
         <div class="row">
-          <button type="button" class="sm" onclick="toast('드라이브 폴더를 확인하는 중...');api(P+'/api/drive/check',{{}},'reload')" {"disabled" if drv_running else ""}>🔍 드라이브 새 영상 확인</button>
-          <button type="button" class="pri sm" onclick="if(confirm('ids.txt 에 없는 새 영상을 드라이브에서 내려받을까요?'))api(P+'/api/drive/download',{{}},'reload')" {"disabled" if drv_running else ""}>⬇ 새 영상 받기</button>
+          <button type="button" class="sm" onclick="toast('드라이브 새 영상을 확인하고 자동으로 가져옵니다...');api(P+'/api/drive/sync_now',{{}},'reload')" {"disabled" if drv_running else ""}>🔄 지금 바로 확인 · 가져오기</button>
         </div>
       </div>
       {drv_info}
     </div>
     """
 
+    init_checked_cnt = min(6, len(src_vids))
+    drv_cards = []
+    for i, v in enumerate(src_vids):
+        th_box = (
+            f"<img src='{v['thumb']}' alt='{esc(v['name'])}' loading='lazy'>"
+            if v["thumb"]
+            else "<div style='aspect-ratio:16/9;background:#101218;border-radius:7px;display:flex;align-items:center;justify-content:center' class='muted'>🎬 영상 소재</div>"
+        )
+        drv_cards.append(f"""
+        <label class="drv-card">
+          {th_box}
+          <div class="row" style="justify-content:space-between;gap:4px">
+            <input type="checkbox" name="drv_vid" value="{esc(v['rel'], True)}" data-folder="{esc(v['folder'], True)}" {"checked" if i < 6 else ""} onchange="updateSelectedCount()">
+            <b style="font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{esc(v['name'], True)}">{esc(v['name'])}</b>
+            <span class="muted" style="font-size:11.5px">{v['mb']:.0f}MB</span>
+          </div>
+          <div class="row" style="justify-content:space-between;font-size:11.5px">
+            <span class="muted">{esc(v['folder_label'])}</span>
+            <a href="{PREFIX}/source_media/{esc(v['rel'])}" target="_blank" onclick="event.stopPropagation()" style="font-size:11.5px">▶ 원본보기</a>
+          </div>
+        </label>
+        """)
+
+    drv_grid_html = "".join(drv_cards) or (
+        "<div class='muted' style='padding:14px'>아직 내려받은 드라이브 영상이 없습니다. 잠시 기다리시거나 위 [🔄 지금 바로 확인 · 가져오기]를 눌러 주세요.</div>"
+    )
+
+    create_card = f"""
+    <div class="card srcbox">
+      <div style="font-size:20px;font-weight:900;color:#D4F25A">🎬 1단계: 드라이브 영상 선택 + 키워드 입력 → 제목 · 썸네일 · 대본 만들기</div>
+      <div class="muted" style="margin-top:4px">
+        자동으로 가져온 드라이브 영상 중 이번 회차에 쓸 영상을 체크하고 <b>키워드(주제)</b>를 입력하면,
+        <b>① 제목 → ② 썸네일 → ③ 대본</b>을 생성합니다. 생성이 끝나면 대표님이 <b>하나씩 순서대로 컨펌</b>하셔야 다음 단계로 넘어갑니다.
+      </div>
+      <form onsubmit="createEpisodeForm(event)" style="margin-top:12px">
+        <div style="margin-top:4px">
+          <div class="row" style="justify-content:space-between">
+            <label style="font-weight:900;font-size:15px;color:#D4F25A">
+              ① 사용할 드라이브 영상 선택 (현재 <span id="sel_vid_cnt">{init_checked_cnt}</span>개 선택됨 / 전체 {len(src_vids)}개)
+            </label>
+            <div class="row">
+              <button type="button" class="sm" style="min-height:30px;font-size:12.5px" onclick="selectFolderVids('drive_1qP9F', true)">정육쇼케이스(1qP9F) 전체 선택</button>
+              <button type="button" class="sm" style="min-height:30px;font-size:12.5px" onclick="document.querySelectorAll('input[name=drv_vid]').forEach(function(c,i){{c.checked=(i<6)}});updateSelectedCount()">최신 6개 선택</button>
+              <button type="button" class="sm" style="min-height:30px;font-size:12.5px" onclick="selectFolderVids('', true)">전체 선택</button>
+              <button type="button" class="sm" style="min-height:30px;font-size:12.5px" onclick="selectFolderVids('', false)">선택 해제</button>
+            </div>
+          </div>
+          <div class="drv-grid">{drv_grid_html}</div>
+        </div>
+
+        <div style="margin-top:10px">
+          <label style="font-weight:800;font-size:14px;color:#cfd4df">또는 내 PC/휴대폰에서 추가 영상 파일 직접 업로드 (선택)</label>
+          <input type="file" id="new_files" accept="video/*,.mov,.mp4,.m4v" multiple>
+        </div>
+
+        <div class="r2" style="margin-top:8px">
+          <div>
+            <label style="font-weight:900;font-size:15px;color:#D4F25A">② 핵심 키워드 / 영상 주제 입력 (필수)</label>
+            <input type="text" id="new_kw" placeholder="예: 정육 쇼케이스 라지에이터 청소와 설치 현장에서 꼭 볼 체크리스트" required>
+          </div>
+          <div>
+            <label style="font-weight:800;font-size:14.5px;color:#e4e7ee">③ 강조할 포인트 / 메모 (선택)</label>
+            <input type="text" id="new_notes" placeholder="예: 라지에이터 먼지 청소 주기, 설치 현장 수평·배선 확인">
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px;justify-content:flex-end">
+          <button type="submit" id="btn_create_ep" class="pri">✨ 선택한 영상 + 키워드로 제목·썸네일·대본 생성</button>
+        </div>
+      </form>
+    </div>
+    """
+
     ep_cards = []
     any_gen_running = False
-    for ep in eps:
+    for ep in reversed(eps):
         s = E.summary(ep)
         meta = G.get_meta(ep)
         cfm = meta.get("confirm") or {}
-        c_cnt = sum(1 for k in ("title", "thumb", "script") if cfm.get(k))
+        c_title = bool(cfm.get("title"))
+        c_thumb = bool(cfm.get("thumb"))
+        c_script = bool(cfm.get("script"))
+        c_cnt = sum([c_title, c_thumb, c_script])
         if meta.get("gen_state") == "running":
             any_gen_running = True
         st_list = S.get_stages_state(ep)
@@ -349,6 +435,12 @@ def render_home():
             if s["has_thumb"]
             else '<div style="aspect-ratio:16/9;background:#22252e;border-radius:12px;display:flex;align-items:center;justify-content:center" class="muted">썸네일 생성 중...</div>'
         )
+        next_action_txt = (
+            "1단계: 제목 컨펌 대기" if not c_title else
+            "2단계: 썸네일 컨펌 대기" if not c_thumb else
+            "3단계: 대본 컨펌 대기" if not c_script else
+            "4단계: 컨펌 완료 (영상 편집 가능)"
+        )
         ep_cards.append(f"""
         <div class="card">
           <div class="ep-row">
@@ -357,33 +449,34 @@ def render_home():
               <div class="row" style="margin-bottom:6px">
                 <b style="font-size:18px;color:#D4F25A">{esc(ep.upper())}</b>
                 <span class="bd {esc(s['kind'])}">{esc(s['status'])}</span>
-                <span class="bd {'ok' if c_cnt==3 else 'unk'}">순차 컨펌 {c_cnt}/3 ({'제목✓' if cfm.get('title') else '제목·'} {'썸네일✓' if cfm.get('thumb') else '썸네일·'} {'대본✓' if cfm.get('script') else '대본'})</span>
+                <span class="bd {'ok' if c_cnt==3 else 'wait'}">순차 컨펌 {c_cnt}/3 · {esc(next_action_txt)}</span>
                 {"<span class='bd done'>final.mp4 완료</span>" if s["has_final"] else ""}
               </div>
               <div style="font-size:19px;font-weight:900;margin-bottom:6px;line-height:1.38">
                 <a href="{PREFIX}/ep/{esc(ep)}" style="color:#fff">{esc(s['title'] or '(제목 생성 중)')}</a>
               </div>
-              <div class="muted">대사 {s['chars']:,}자 · 예상 약 {mins}분 (초당 6.9자 기준)</div>
+              <div class="muted">키워드: <b>{esc(meta.get('keyword') or '-')}</b> · 대사 {s['chars']:,}자 (약 {mins}분)</div>
               <div class="steps" title="제작 8단계 진행률">{bars}</div>
               <div class="row" style="margin-top:10px">
-                <a class="btn pri sm" href="{PREFIX}/ep/{esc(ep)}">📋 1.제목 → 2.썸네일 → 3.대본 순차 컨펌</a>
-                <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}/produce">🎬 4. 순차 영상 편집 (8단계)</a>
+                <a class="btn pri sm" href="{PREFIX}/ep/{esc(ep)}">📋 {esc(next_action_txt)} →</a>
+                <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}/produce">🎬 제작 8단계</a>
               </div>
             </div>
           </div>
         </div>
         """)
 
-    body = create_card + drive_card + f"<h2>회차별 제작 카드 ({len(eps)}편)</h2>" + ("".join(ep_cards) or "<div class='card muted'>등록된 회차가 없습니다.</div>")
+    body = drive_card + create_card + f"<h2>회차별 제작 카드 ({len(eps)}편)</h2>" + ("".join(ep_cards) or "<div class='card muted'>등록된 회차가 없습니다.</div>")
     cur_ep = eps[-1] if eps else "ep01"
-    return page_wrap("한성쇼케이스 유튜브 자동화 홈", body, nav="home", cur_ep=cur_ep, auto_poll_sec=3 if (drv_running or any_gen_running) else 0)
+    return page_wrap("한성쇼케이스 유튜브 자동화 홈", body, nav="home", cur_ep=cur_ep, auto_poll_sec=4 if (drv_running or any_gen_running) else 0)
 
 
-# ---------------- 2) 회차 순차 컨펌 화면 (로직남 direct_reel_card 4단계 아코디언 구조) ----------------
+# ---------------- 2) 회차 순차 컨펌 화면 (반드시 1.제목 → 2.썸네일 → 3.대본 → 4.편집 순서대로 잠금 해제) ----------------
 
 def _split_script_sections(md):
     """script.md 본문을 섹션별(## 소제목 단위)로 쪼개 개별 부분 수정 UI를 붙일 수 있게 한다."""
-    head, body = (md.split("\n---", 1) + [""])[:2] if "\n---" in md else ("", md)
+    head, rest = (md.split("\n---", 1) + [""])[:2] if "\n---" in md else ("", md)
+    body = rest.split("\n---\n", 1)[0] if "\n---\n" in rest else rest
     blocks = re.split(r"(?m)^(?=## )", body.lstrip("\r\n"))
     blocks = [b for b in blocks if b.strip()]
     return head, blocks
@@ -397,9 +490,9 @@ def render_ep_detail(ep):
     meta = G.get_meta(ep)
     cfm = meta.get("confirm") or {"title": False, "thumb": False, "script": False}
     c_title = bool(cfm.get("title"))
-    c_thumb = bool(cfm.get("thumb"))
-    c_script = bool(cfm.get("script"))
-    c_all = (c_title and c_thumb and c_script) or (s["status"] in S.ALLOWED_RUN_STATUSES)
+    c_thumb = bool(cfm.get("thumb")) and c_title
+    c_script = bool(cfm.get("script")) and c_title and c_thumb
+    c_all = (c_title and c_thumb and c_script)
 
     gen_state = meta.get("gen_state") or "done"
     gen_running = (gen_state == "running")
@@ -414,11 +507,38 @@ def render_ep_detail(ep):
         for r in rules
     )
 
-    # 어느 단계 아코디언을 기본으로 열어둘지 결정 (순차 진행)
-    open_s1 = "open" if not c_title else ""
-    open_s2 = "open" if (c_title and not c_thumb) else ""
-    open_s3 = "open" if (c_title and c_thumb and not c_script) else ""
-    open_s4 = "open" if c_all else ""
+    # 현재 진행해야 할 순차 단계 계산
+    cur_step = 1 if not c_title else (2 if not c_thumb else (3 if not c_script else 4))
+    open_s1 = "open" if cur_step == 1 else ""
+    open_s2 = "open" if cur_step == 2 else ""
+    open_s3 = "open" if cur_step == 3 else ""
+    open_s4 = "open" if cur_step == 4 else ""
+
+    # 상단 4단계 순차 스텝퍼 표시
+    stepper_html = f"""
+    <div class="step-flow">
+      <div class="sf-box {'done' if c_title else ('cur' if cur_step==1 else '')}">
+        <div style="font-size:12.5px;color:#bcc0c8">STEP 1</div>
+        <div style="font-weight:900;font-size:15.5px;color:{'#9be6b2' if c_title else '#D4F25A'}">① 제목 선택 · 컨펌</div>
+        <div class="muted" style="font-size:12.5px">{'✓ 컨펌 완료' if c_title else '👉 지금 컨펌해 주세요'}</div>
+      </div>
+      <div class="sf-box {'done' if c_thumb else ('cur' if cur_step==2 else '')}">
+        <div style="font-size:12.5px;color:#bcc0c8">STEP 2</div>
+        <div style="font-weight:900;font-size:15.5px;color:{'#9be6b2' if c_thumb else ('#D4F25A' if cur_step==2 else '#888')}">② 썸네일 선택 · 컨펌</div>
+        <div class="muted" style="font-size:12.5px">{'✓ 컨펌 완료' if c_thumb else ('👉 지금 컨펌해 주세요' if cur_step==2 else '🔒 1단계 제목 컨펌 후 열림')}</div>
+      </div>
+      <div class="sf-box {'done' if c_script else ('cur' if cur_step==3 else '')}">
+        <div style="font-size:12.5px;color:#bcc0c8">STEP 3</div>
+        <div style="font-weight:900;font-size:15.5px;color:{'#9be6b2' if c_script else ('#D4F25A' if cur_step==3 else '#888')}">③ 대본 검토 · 컨펌</div>
+        <div class="muted" style="font-size:12.5px">{'✓ 컨펌 완료' if c_script else ('👉 지금 컨펌해 주세요' if cur_step==3 else '🔒 2단계 썸네일 컨펌 후 열림')}</div>
+      </div>
+      <div class="sf-box {'cur' if cur_step==4 else ''}">
+        <div style="font-size:12.5px;color:#bcc0c8">STEP 4</div>
+        <div style="font-weight:900;font-size:15.5px;color:{'#D4F25A' if c_all else '#888'}">④ 1~8단계 영상 편집</div>
+        <div class="muted" style="font-size:12.5px">{'🔓 잠금 해제됨 (편집 시작)' if c_all else '🔒 1~3단계 모두 컨펌 후 열림'}</div>
+      </div>
+    </div>
+    """
 
     # --- 1단계: 제목 후보 선택 & 직접 편집 & 컨펌 ---
     cands = meta.get("title_candidates") or ([s["title"]] if s["title"] else [])
@@ -522,7 +642,7 @@ def render_ep_detail(ep):
     if gen_running:
         gen_banner = f"""
         <div class="card srcbox" style="background:#232110">
-          <div style="font-size:18px;font-weight:900;color:#D4F25A">⏳ AI가 영상 스틸과 키워드로 기획 묶음을 생성하고 있습니다...</div>
+          <div style="font-size:18px;font-weight:900;color:#D4F25A">⏳ AI가 선택한 영상 스틸과 키워드로 기획 묶음을 생성하고 있습니다...</div>
           <div class="muted" style="margin-top:4px">{esc(meta.get('gen_msg') or '잠시만 기다려 주세요 (자동으로 새로고침됩니다)...')}</div>
         </div>
         """
@@ -542,27 +662,42 @@ def render_ep_detail(ep):
         )
         fb_html = f"<details><summary>수정 요청 · 피드백 기록 ({len(fb_items)}건)</summary><div class='in'>{rows}</div></details>"
 
+    thumb_confirm_btn = (
+        f"""<button type="button" class="{'ok' if c_thumb else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">
+          {"✓ 2. 썸네일 컨펌됨 (해제)" if c_thumb else "✓ 2. 썸네일 컨펌 완료 (3단계 대본으로 →)"}
+        </button>"""
+        if c_title
+        else """<button type="button" class="sm" disabled title="1단계 제목을 먼저 컨펌해 주세요">🔒 1단계 제목을 먼저 컨펌해 주세요</button>"""
+    )
+
+    script_confirm_btn = (
+        f"""<button type="button" class="{'ok' if c_script else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:{'false' if c_script else 'true'},auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">
+          {"✓ 3. 대본 컨펌됨 (해제)" if c_script else "✓ 3. 대본 최종 컨펌 완료 (4단계 영상 편집 시작 →)"}
+        </button>"""
+        if (c_title and c_thumb)
+        else """<button type="button" class="sm" disabled title="1단계 제목과 2단계 썸네일을 먼저 순서대로 컨펌해 주세요">🔒 1·2단계를 먼저 컨펌해 주세요</button>"""
+    )
+
     body = f"""
     {gen_banner}
     <div class="card srcbox">
       <div class="row" style="justify-content:space-between">
         <div class="row">
-          <b style="font-size:21px;color:#D4F25A">{esc(ep.upper())} 순차 기획 · 컨펌 카드</b>
+          <b style="font-size:21px;color:#D4F25A">{esc(ep.upper())} 단계별 순차 컨펌 카드</b>
           <span class="bd {esc(s['kind'])}">{esc(s['status'])}</span>
-          <span class="bd {'ok' if c_title else 'unk'}">1.제목 {'✓' if c_title else '대기'}</span>
-          <span class="bd {'ok' if c_thumb else 'unk'}">2.썸네일 {'✓' if c_thumb else '대기'}</span>
-          <span class="bd {'ok' if c_script else 'unk'}">3.대본 {'✓' if c_script else '대기'}</span>
         </div>
         <div class="row">
           <label class="row" style="font-size:13.5px;color:#cfd4df;cursor:pointer">
             <input type="checkbox" id="chk_auto_edit" {"checked" if meta.get("auto_edit_on_confirm", True) else ""}>
-            <span>3가지 모두 컨펌 시 바로 순차 영상 편집 시작</span>
+            <span>3단계(대본)까지 컨펌 완료 시 바로 순차 영상 편집 시작</span>
           </label>
         </div>
       </div>
-      <div class="muted" style="margin-top:6px">{esc(s['status_line'])}</div>
-      <div class="row" style="margin-top:12px">
-        <button type="button" class="pri" onclick="api(P+'/api/ep/confirm',{{ep:'{esc(ep)}',auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">✓ 제목 · 썸네일 · 대본 일괄 컨펌 완료</button>
+      <div class="muted" style="margin-top:4px">
+        반드시 <b>① 제목 컨펌 → ② 썸네일 컨펌 → ③ 대본 컨펌</b>을 하나씩 순서대로 눌러야 다음 단계로 넘어가며, 3가지가 모두 컨펌되면 <b>④ 영상 편집(1~8단계)</b>이 시작됩니다.
+      </div>
+      {stepper_html}
+      <div class="row" style="margin-top:8px">
         <button type="button" class="sm" onclick="api(P+'/api/ep/undo',{{ep:'{esc(ep)}'}},'reload')">↩ 직전 상태로 되돌리기</button>
         <button type="button" class="sm" onclick="api(P+'/api/ep/copy_txt',{{ep:'{esc(ep)}'}})">📋 대본 .txt 바탕화면 저장</button>
         <button type="button" class="sm" onclick="api(P+'/api/ep/make_report',{{ep:'{esc(ep)}'}},'reload')">🔄 묶음 HTML 다시 만들기</button>
@@ -584,16 +719,16 @@ def render_ep_detail(ep):
     <details class="stage-box" {open_s1}>
       <summary>
         <span class="bd {'ok' if c_title else 'wait'}">1단계</span>
-        <span style="font-size:17px">① 유튜브 제목 (지식인사이드 형식)</span>
-        <span class="bd {'ok' if c_title else 'unk'}">{'컨펌 완료 ✓' if c_title else '컨펌 대기'}</span>
+        <span style="font-size:17px">① 유튜브 제목 선택 · 컨펌 (지식인사이드 형식)</span>
+        <span class="bd {'ok' if c_title else 'wait'}">{'✓ 1단계 컨펌 완료' if c_title else '👉 1단계 컨펌 대기'}</span>
       </summary>
       <div class="in">
-        <div class="muted" style="margin-bottom:6px">현재 확정 제목 (후보를 클릭하거나 아래 입력창에서 직접 고칠 수 있습니다):</div>
+        <div class="muted" style="margin-bottom:6px">아래 AI 추천 제목 후보 5개 중 하나를 클릭해 고르거나 입력창에서 직접 수정한 뒤 <b>[✓ 1. 제목 컨펌 완료]</b>를 눌러 주세요:</div>
         <div class="row">
           <input type="text" id="title_inp" value="{esc(s['title'], True)}" style="flex:1;font-weight:800;font-size:17px">
-          <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">제목 저장</button>
+          <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">제목 수정 반영</button>
           <button type="button" class="{'ok' if c_title else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:{'false' if c_title else 'true'},auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">
-            {"✓ 1. 제목 컨펌됨 (해제)" if c_title else "✓ 1. 제목 컨펌 완료"}
+            {"✓ 1. 제목 컨펌됨 (해제)" if c_title else "✓ 1. 제목 컨펌 완료 (2단계 썸네일로 →)"}
           </button>
         </div>
         <div class="muted" style="margin-top:8px">AI 추천 제목 후보 ({len(cands)}개):</div>
@@ -604,16 +739,15 @@ def render_ep_detail(ep):
     <!-- ② 2단계: 썸네일 -->
     <details class="stage-box" {open_s2}>
       <summary>
-        <span class="bd {'ok' if c_thumb else 'wait'}">2단계</span>
-        <span style="font-size:17px">② 썸네일 (1280×720 지식인사이드 규격 · 시안 선택 및 문구 재렌더링)</span>
-        <span class="bd {'ok' if c_thumb else 'unk'}">{'컨펌 완료 ✓' if c_thumb else '컨펌 대기'}</span>
+        <span class="bd {'ok' if c_thumb else ('wait' if c_title else 'unk')}">2단계</span>
+        <span style="font-size:17px">② 썸네일 시안 선택 · 문구 수정 · 컨펌 (1280×720)</span>
+        <span class="bd {'ok' if c_thumb else ('wait' if c_title else 'unk')}">{'✓ 2단계 컨펌 완료' if c_thumb else ('👉 2단계 컨펌 대기' if c_title else '🔒 1단계 제목 컨펌 필요')}</span>
       </summary>
       <div class="in">
+        {"" if c_title else "<div class='card' style='background:#332312;border-color:#8a6220'><b>🔒 1단계(제목)를 먼저 컨펌해 주세요.</b> 제목이 확정되면 2단계 썸네일 컨펌 버튼이 활성화됩니다.</div>"}
         <div class="row" style="justify-content:space-between">
           <div class="muted">현재 대표 썸네일 (<code>episodes/{esc(ep)}/thumbnail.jpg</code> · 선택 시안: <b>{esc(chosen_tid)}</b>)</div>
-          <button type="button" class="{'ok' if c_thumb else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">
-            {"✓ 2. 썸네일 컨펌됨 (해제)" if c_thumb else "✓ 2. 썸네일 컨펌 완료"}
-          </button>
+          {thumb_confirm_btn}
         </div>
         {f'<img class="thumb-big" src="{PREFIX}/media/{esc(ep)}/thumbnail.jpg?t={ts_now}" alt="썸네일">' if s["has_thumb"] else '<div class="muted">thumbnail.jpg 파일이 없습니다. 아래 버튼으로 시안을 렌더링해 주세요.</div>'}
 
@@ -669,18 +803,17 @@ def render_ep_detail(ep):
     <!-- ③ 3단계: 대본 -->
     <details class="stage-box" {open_s3}>
       <summary>
-        <span class="bd {'ok' if c_script else 'wait'}">3단계</span>
-        <span style="font-size:17px">③ 대본 (6단 흐름 · 대사 {s['chars']:,}자 · 약 {m_part}분 {s_part}초)</span>
-        <span class="bd {'ok' if c_script else 'unk'}">{'컨펌 완료 ✓' if c_script else '컨펌 대기'}</span>
+        <span class="bd {'ok' if c_script else ('wait' if (c_title and c_thumb) else 'unk')}">3단계</span>
+        <span style="font-size:17px">③ 대본 검토 · 섹션별 부분 수정 · 컨펌 (대사 {s['chars']:,}자 · 약 {m_part}분 {s_part}초)</span>
+        <span class="bd {'ok' if c_script else ('wait' if (c_title and c_thumb) else 'unk')}">{'✓ 3단계 컨펌 완료' if c_script else ('👉 3단계 컨펌 대기' if (c_title and c_thumb) else '🔒 1·2단계 컨펌 필요')}</span>
       </summary>
       <div class="in">
+        {"" if (c_title and c_thumb) else "<div class='card' style='background:#332312;border-color:#8a6220'><b>🔒 1단계(제목)와 2단계(썸네일)를 먼저 순서대로 컨펌해 주세요.</b> 그다음 3단계 대본 최종 컨펌 버튼이 열립니다.</div>"}
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
           <div class="muted">각 섹션 오른쪽의 <b>[✏ 이 섹션만 부분 수정]</b>을 누르면 전체 재작성 없이 해당 문단만 고칠 수 있습니다.</div>
           <div class="row">
             <button type="button" class="sm" onclick="api(P+'/api/ep/copy_txt',{{ep:'{esc(ep)}'}})">📋 대본 .txt 바탕화면 저장</button>
-            <button type="button" class="{'ok' if c_script else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:{'false' if c_script else 'true'},auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">
-              {"✓ 3. 대본 컨펌됨 (해제)" if c_script else "✓ 3. 대본 컨펌 완료"}
-            </button>
+            {script_confirm_btn}
           </div>
         </div>
         <details><summary>대본 머리말 / 구성 메모 보기</summary><div class="in">{head_html}</div></details>
@@ -693,14 +826,14 @@ def render_ep_detail(ep):
       <summary>
         <span class="bd {'ok' if c_all else 'unk'}">4단계</span>
         <span style="font-size:17px">④ 컨펌 완료 후 순차 영상 편집 · 제작 8단계</span>
-        <span class="bd {'ok' if c_all else 'unk'}">{'편집 잠금 해제됨 ✓' if c_all else '🔒 1~3단계 컨펌 대기'}</span>
+        <span class="bd {'ok' if c_all else 'unk'}">{'🔓 편집 잠금 해제됨 ✓' if c_all else '🔒 1~3단계 순차 컨펌 대기'}</span>
       </summary>
       <div class="in">
         {f'''
         <div class="card" style="background:#152419;border-color:#1f7a4a;margin-top:4px">
           <div class="row" style="justify-content:space-between">
             <div>
-              <b>✓ 제목 · 썸네일 · 대본 컨펌이 완료되었습니다.</b>
+              <b>✓ 1.제목 → 2.썸네일 → 3.대본 순차 컨펌이 모두 완료되었습니다!</b>
               <div class="muted">아래 버튼을 누르면 1단계(전사·컷 구간)부터 8단계(final.mp4 출력)까지 순차적으로 편집이 진행됩니다.</div>
             </div>
             <div class="row">
@@ -713,10 +846,10 @@ def render_ep_detail(ep):
           <div class="steps">{bars}</div>
           {stage_mini_rows}
         </div>
-        ''' if c_all else f'''
+        ''' if c_all else '''
         <div class="card" style="background:#332312;border-color:#8a6220;margin-top:4px">
-          <b>🔒 아직 컨펌이 끝나지 않았습니다.</b>
-          <div class="muted">위의 <b>① 제목 → ② 썸네일 → ③ 대본</b>을 순서대로 컨펌(또는 상단 [일괄 컨펌 완료] 클릭)하시면 이 단계가 열리고 순차 영상 편집이 시작됩니다.</div>
+          <b>🔒 아직 1~3단계 순차 컨펌이 끝나지 않았습니다.</b>
+          <div class="muted">위의 <b>① 제목 컨펌 → ② 썸네일 컨펌 → ③ 대본 컨펌</b>을 하나씩 순서대로 완료하시면 이 단계가 열리고 영상 편집이 시작됩니다.</div>
         </div>
         '''}
       </div>
@@ -737,7 +870,7 @@ def render_ep_detail(ep):
     </div>
     {fb_html}
     """
-    return page_wrap(f"{ep.upper()} 순차 컨펌 · 편집", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if (gen_running or any_stage_running) else 0)
+    return page_wrap(f"{ep.upper()} 단계별 컨펌 · 편집", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if (gen_running or any_stage_running) else 0)
 
 
 # ---------------- 3) 제작 8단계 상세 화면 ----------------
@@ -759,7 +892,7 @@ def render_produce(ep):
         f"""<div class='card' style='background:#152419;border-color:#1f7a4a'>
           <div class="row" style="justify-content:space-between">
             <div>
-              <b>✓ 컨펌 완료 상태입니다.</b> 1~8단계를 한 번에 순차 실행하거나 단계별로 실행할 수 있습니다. (현재 상태: <b>{esc(s['status'])}</b>)
+              <b>✓ 1.제목 · 2.썸네일 · 3.대본 순차 컨펌 완료 상태입니다.</b> 1~8단계를 한 번에 순차 실행하거나 단계별로 실행할 수 있습니다. (현재 상태: <b>{esc(s['status'])}</b>)
             </div>
             <button type="button" class="pri sm" {"disabled" if any_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'reload')">
               {"⏳ 순차 편집 실행 중..." if any_running else "▶ 1~8단계 순차 편집 시작"}
@@ -767,7 +900,7 @@ def render_produce(ep):
           </div>
         </div>"""
         if can_run
-        else f"<div class='card' style='background:#332312;border-color:#8a6220'><b>🔒 아직 컨펌 전입니다 (현재 상태: {esc(s['status'])}).</b> <a href='{PREFIX}/ep/{esc(ep)}'>[{esc(ep.upper())} 순차 컨펌 화면]</a>에서 제목·썸네일·대본을 먼저 <b>컨펌 완료</b>로 바꾼 뒤에 실행 버튼이 열립니다.</div>"
+        else f"<div class='card' style='background:#332312;border-color:#8a6220'><b>🔒 아직 1~3단계 순차 컨펌 전입니다 (현재 상태: {esc(s['status'])}).</b> <a href='{PREFIX}/ep/{esc(ep)}'>[{esc(ep.upper())} 단계별 컨펌 화면]</a>에서 ① 제목 → ② 썸네일 → ③ 대본을 순서대로 컨펌한 뒤에 실행 버튼이 열립니다.</div>"
     )
 
     if s["has_final"]:
@@ -836,7 +969,7 @@ def render_produce(ep):
       <div class="row" style="justify-content:space-between">
         <div>
           <div style="font-size:18px;font-weight:900">📺 유튜브 채널 업로드 (수동 승인 전용)</div>
-          <div class="muted">자동 업로드 금지 규칙에 따라 사장님이 직접 버튼을 누르실 때만 동작합니다.</div>
+          <div class="muted">자동 업로드 금지 규칙에 따라 대표님이 직접 버튼을 누르실 때만 동작합니다.</div>
         </div>
         <button type="button" class="sm" onclick="api(P+'/api/ep/upload_youtube',{{ep:'{esc(ep)}'}}) ">유튜브 업로드</button>
       </div>
@@ -850,7 +983,7 @@ def render_produce(ep):
           <div style="font-size:20px;font-weight:900">{esc(ep.upper())} 제작 8단계 · {esc(s['title'])}</div>
           <div class="muted">회차 상태: <b>{esc(s['status'])}</b></div>
         </div>
-        <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}">← 순차 컨펌 화면</a>
+        <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}">← 단계별 컨펌 화면</a>
       </div>
       <div class="steps">{bars}</div>
     </div>
@@ -859,32 +992,86 @@ def render_produce(ep):
     return page_wrap(f"{ep.upper()} 제작 8단계", body, nav="produce", cur_ep=ep, auto_poll_sec=3 if any_running else 0)
 
 
-# ---------------- 드라이브 백그라운드 작업 & 멀티파트 파서 ----------------
+# ---------------- 드라이브 자동 감시 & 백그라운드 다운로드 워커 ----------------
 
-def _drive_download_worker():
+_DRIVE_LOCK = threading.Lock()
+
+
+def _ensure_all_source_thumbs():
+    """보관된 모든 드라이브 영상에 대해 미리보기 썸네일(source/thumbs/*.jpg)이 없으면 생성한다."""
+    files = sorted(
+        list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")) + list(C.SOURCE.glob("drive_*/*.mov"))
+    )
+    for f in files:
+        try:
+            D.ensure_video_thumb(f)
+        except Exception:
+            pass
+
+
+def _drive_sync_once(trigger="자동 감시"):
+    """드라이브 폴더들을 확인하고 새 파일이 있으면 즉시 내려받고 썸네일까지 만든다."""
+    if not _DRIVE_LOCK.acquire(blocking=False):
+        return 0
     logs = []
-
-    def _log(m):
-        logs.append(str(m))
-        C.write_json(DRIVE_STATE_FILE, {"state": "running", "msg": str(m), "log": "\n".join(logs), "updated_at": C.now_iso()})
-
     try:
-        _log("드라이브 새 영상 내려받기를 시작합니다...")
+        res = D.check()
+        new_cnt = sum(len(r.get("new") or []) for r in res)
+        if new_cnt == 0:
+            _ensure_all_source_thumbs()
+            C.write_json(DRIVE_STATE_FILE, {
+                "state": "done",
+                "msg": f"[{trigger}] 드라이브 최신 상태입니다 (미수집 새 파일 0개)",
+                "folders": res,
+                "log": "",
+                "updated_at": C.now_ko()
+            })
+            return 0
+
+        def _log(m):
+            logs.append(str(m))
+            C.write_json(DRIVE_STATE_FILE, {
+                "state": "running",
+                "msg": f"[{trigger}] 새 영상 {new_cnt}개 발견 → 자동 수집 중: {m}",
+                "folders": res,
+                "log": "\n".join(logs),
+                "updated_at": C.now_ko()
+            })
+
+        _log(f"드라이브 새 영상 {new_cnt}개 자동 내려받기를 시작합니다...")
         got = D.download_new(log=_log)
+        _ensure_all_source_thumbs()
+        res_after = D.check()
         C.write_json(DRIVE_STATE_FILE, {
             "state": "done",
-            "msg": f"드라이브 내려받기 완료 (새로 받은 파일 {got}개)",
+            "msg": f"[{trigger}] 드라이브 새 영상 {got}개 자동 가져오기 완료!",
+            "folders": res_after,
             "log": "\n".join(logs),
-            "updated_at": C.now_iso()
+            "updated_at": C.now_ko()
         })
+        return got
     except Exception as e:
         logs.append("오류: " + str(e))
         C.write_json(DRIVE_STATE_FILE, {
             "state": "error",
-            "msg": f"드라이브 내려받기 실패: {str(e)[:180]}",
+            "msg": f"[{trigger}] 드라이브 동기화 오류: {str(e)[:180]}",
             "log": "\n".join(logs),
-            "updated_at": C.now_iso()
+            "updated_at": C.now_ko()
         })
+        return 0
+    finally:
+        _DRIVE_LOCK.release()
+
+
+def _drive_auto_watcher_loop():
+    """서버 기동 직후 및 3분마다 드라이브 폴더(1qP9F... 등)를 확인해 새 영상을 자동으로 가져온다."""
+    time.sleep(1.5)
+    while True:
+        try:
+            _drive_sync_once(trigger="자동 감시")
+        except Exception:
+            pass
+        time.sleep(DRIVE_SYNC_INTERVAL_SEC)
 
 
 def _parse_multipart(content_type, raw_bytes):
@@ -923,7 +1110,7 @@ def _parse_multipart(content_type, raw_bytes):
 
 
 def _save_script_txt_to_desktop(ep):
-    """로직남 스타일: 현재 회차의 제목 + 대본을 바탕화면에 .txt 파일로 복사한다."""
+    """현재 회차의 제목 + 대본을 바탕화면에 .txt 파일로 복사한다."""
     md = E.read_script(ep)
     s = E.summary(ep)
     desk = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
@@ -966,7 +1153,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         pu = urlparse(self.path)
-        path = pu.path.rstrip("/") or "/"
+        path = unquote(pu.path.rstrip("/") or "/")
         qs = parse_qs(pu.query)
 
         if path == "/":
@@ -982,6 +1169,7 @@ class Handler(BaseHTTPRequestHandler):
                 "service": "hansung_yt_webapp",
                 "port": PORT,
                 "episodes": E.list_eps(),
+                "drive": C.read_json(DRIVE_STATE_FILE, {}),
                 "connections": R.check_connections(),
             })
         if path == PREFIX + "/api/stages":
@@ -1004,6 +1192,37 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_html(render_ep_detail(ep))
             if len(rest) == 2 and rest[1] == "produce":
                 return self._send_html(render_produce(ep))
+
+        if path.startswith(PREFIX + "/source_thumb/"):
+            fn = Path(path[len(PREFIX + "/source_thumb/"):]).name
+            fpath = (C.SOURCE / "thumbs" / fn).resolve()
+            if fpath.is_file() and (C.SOURCE / "thumbs").resolve() in fpath.parents:
+                data = fpath.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            self.send_error(404)
+            return
+
+        if path.startswith(PREFIX + "/source_media/"):
+            rel = path[len(PREFIX + "/source_media/"):]
+            parts = [p for p in rel.split("/") if p and p not in (".", "..")]
+            base = C.SOURCE.resolve()
+            fpath = (base / "/".join(parts)).resolve()
+            if fpath.is_file() and base in fpath.parents:
+                ctype = mimetypes.guess_type(str(fpath))[0] or "application/octet-stream"
+                data = fpath.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            self.send_error(404)
+            return
 
         if path.startswith(PREFIX + "/media/"):
             rel = path[len(PREFIX + "/media/"):]
@@ -1036,7 +1255,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length") or 0)
             ctype = self.headers.get("Content-Type") or ""
 
-            # 멀티파트 영상 업로드 + 키워드 생성
+            # 멀티파트 영상 업로드 + 드라이브 영상 선택 + 키워드 생성
             if path == PREFIX + "/api/ep/create_multipart":
                 raw_bytes = self.rfile.read(length) if length > 0 else b""
                 fields, files = _parse_multipart(ctype, raw_bytes)
@@ -1060,44 +1279,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({
                     "ok": True,
                     "ep": ep,
-                    "message": f"{ep.upper()} 회차 생성을 시작했습니다 (제목 후보 5개 + 썸네일 3종 + 6단 대본)."
+                    "message": f"{ep.upper()} 회차 생성을 시작했습니다 (선택 영상 {len(saved_paths)+len(drv_files)}개 + 키워드 '{kw}')."
                 })
 
             raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
             data = json.loads(raw or "{}")
 
-            if path == PREFIX + "/api/drive/check":
-                res = D.check()
-                new_cnt = sum(len(r.get("new") or []) for r in res)
-                msg = f"드라이브 확인 완료: 새 파일 {new_cnt}개" if new_cnt else "드라이브 확인 완료: 새로 올라온 파일이 없습니다 (모두 ids.txt 에 있음)."
-                C.write_json(DRIVE_STATE_FILE, {"state": "done", "msg": msg, "folders": res, "updated_at": C.now_iso()})
-                return self._send_json({"ok": True, "folders": res, "new_count": new_cnt, "message": msg})
-
-            if path == PREFIX + "/api/drive/download":
+            if path in (PREFIX + "/api/drive/check", PREFIX + "/api/drive/download", PREFIX + "/api/drive/sync_now"):
                 cur = C.read_json(DRIVE_STATE_FILE, {}) or {}
                 if cur.get("state") == "running":
-                    return self._send_json({"ok": True, "message": "이미 내려받는 중입니다."})
-                threading.Thread(target=_drive_download_worker, daemon=True).start()
-                return self._send_json({"ok": True, "message": "드라이브 새 영상 내려받기를 시작했습니다."})
-
-            if path == PREFIX + "/api/ep/confirm":
-                ep = data.get("ep") or ""
-                if not C.valid_ep(ep):
-                    return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
-                auto_edit = bool(data.get("auto_edit", False))
-                new_line = E.set_status(ep, "컨펌 완료", "제목·썸네일·대본 컨펌, 제작 8단계 진행 가능")
-                if meta_p := G.meta_path(ep):
-                    if meta_p.exists():
-                        meta = G.get_meta(ep)
-                        meta["confirm"] = {"title": True, "thumb": True, "script": True}
-                        meta["auto_edit_on_confirm"] = auto_edit
-                        G.save_meta(ep, meta)
-                msg = f"{ep.upper()} 제목·썸네일·대본 컨펌 완료로 상태 줄을 변경했습니다."
-                if auto_edit:
-                    ok_p, p_msg = S.start_pipeline(ep, 1)
-                    if ok_p:
-                        msg += f" → {p_msg}"
-                return self._send_json({"ok": True, "status_line": new_line, "message": msg})
+                    return self._send_json({"ok": True, "message": "이미 드라이브에서 새 영상을 가져오는 중입니다."})
+                threading.Thread(target=_drive_sync_once, kwargs={"trigger": "수동 동기화"}, daemon=True).start()
+                return self._send_json({"ok": True, "message": "구글 드라이브 새 영상 확인 및 자동 가져오기를 시작했습니다."})
 
             if path == PREFIX + "/api/ep/confirm_part":
                 ep = data.get("ep") or ""
@@ -1107,24 +1300,65 @@ class Handler(BaseHTTPRequestHandler):
                 if not C.valid_ep(ep) or part not in ("title", "thumb", "script"):
                     return self._send_json({"ok": False, "error": "회차 또는 단계 항목이 올바르지 않습니다."})
                 meta = G.get_meta(ep)
-                meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
-                meta["confirm"][part] = val
+                cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+
+                # 엄격한 순차 컨펌 게이트: 1.제목 -> 2.썸네일 -> 3.대본 순서 강제
+                if val:
+                    if part == "thumb" and not cfm.get("title"):
+                        return self._send_json({"ok": False, "error": "1단계(유튜브 제목)를 먼저 컨펌하셔야 2단계(썸네일)를 컨펌할 수 있습니다."})
+                    if part == "script" and (not cfm.get("title") or not cfm.get("thumb")):
+                        return self._send_json({"ok": False, "error": "1단계(제목)와 2단계(썸네일)를 먼저 순서대로 컨펌하셔야 3단계(대본)를 컨펌할 수 있습니다."})
+                else:
+                    # 이전 단계를 컨펌 해제하면 이후 단계도 자동으로 컨펌 해제
+                    if part == "title":
+                        cfm["thumb"] = False
+                        cfm["script"] = False
+                    elif part == "thumb":
+                        cfm["script"] = False
+
+                cfm[part] = val
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
-                cfm = meta["confirm"]
-                part_ko = {"title": "1. 제목", "thumb": "2. 썸네일", "script": "3. 대본"}[part]
+
+                part_ko = {"title": "1단계(제목)", "thumb": "2단계(썸네일)", "script": "3단계(대본)"}[part]
                 if cfm.get("title") and cfm.get("thumb") and cfm.get("script"):
-                    E.set_status(ep, "컨펌 완료", "제목·썸네일·대본 3단계 순차 컨펌 완료")
-                    msg = f"{part_ko} 컨펌 완료! 3가지 모두 컨펌되어 편집 잠금이 해제되었습니다."
+                    E.set_status(ep, "컨펌 완료", "1.제목 → 2.썸네일 → 3.대본 순차 컨펌 완료")
+                    msg = f"{part_ko} 컨펌 완료! 3가지 모두 순차 컨펌되어 4단계 영상 편집이 열렸습니다."
                     if auto_edit:
                         ok_p, p_msg = S.start_pipeline(ep, 1)
                         if ok_p:
                             msg += f" ({p_msg})"
                     return self._send_json({"ok": True, "message": msg})
+                else:
+                    # 만약 이전에 컨펌 완료였다가 해제한 경우 컨펌 대기로 복귀
+                    cur_st, _ = E.status_of(E.read_script(ep))
+                    if cur_st == "컨펌 완료":
+                        E.set_status(ep, "컨펌 대기", f"{part_ko} 컨펌 해제됨")
+                next_hint = (
+                    "이제 2단계(썸네일)를 확인하고 컨펌해 주세요." if (part == "title" and val) else
+                    "이제 3단계(대본)를 확인하고 컨펌해 주세요." if (part == "thumb" and val) else ""
+                )
                 return self._send_json({
                     "ok": True,
-                    "message": f"{part_ko} {'컨펌 완료' if val else '컨펌 해제'}되었습니다."
+                    "message": f"{part_ko} {'컨펌 완료!' if val else '컨펌 해제됨.'} {next_hint}".strip()
                 })
+
+            if path == PREFIX + "/api/ep/confirm":
+                ep = data.get("ep") or ""
+                if not C.valid_ep(ep):
+                    return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
+                auto_edit = bool(data.get("auto_edit", False))
+                new_line = E.set_status(ep, "컨펌 완료", "제목·썸네일·대본 컨펌, 제작 8단계 진행 가능")
+                meta = G.get_meta(ep)
+                meta["confirm"] = {"title": True, "thumb": True, "script": True}
+                meta["auto_edit_on_confirm"] = auto_edit
+                G.save_meta(ep, meta)
+                msg = f"{ep.upper()} 제목·썸네일·대본 컨펌 완료로 상태 줄을 변경했습니다."
+                if auto_edit:
+                    ok_p, p_msg = S.start_pipeline(ep, 1)
+                    if ok_p:
+                        msg += f" → {p_msg}"
+                return self._send_json({"ok": True, "status_line": new_line, "message": msg})
 
             if path == PREFIX + "/api/ep/select_title":
                 ep = data.get("ep") or ""
@@ -1234,7 +1468,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == PREFIX + "/api/ep/upload_youtube":
                 return self._send_json({
                     "ok": True,
-                    "message": "유튜브 자동 업로드는 아직 연결되지 않았습니다 (사장님 별도 지시 시에만 수동 업로드 진행)."
+                    "message": "유튜브 자동 업로드는 아직 연결되지 않았습니다 (대표님 별도 지시 시에만 수동 업로드 진행)."
                 })
 
             return self._send_json({"ok": False, "error": f"알 수 없는 요청: {path}"}, 404)
@@ -1246,6 +1480,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     C.STATE.mkdir(parents=True, exist_ok=True)
     C.LOGS.mkdir(parents=True, exist_ok=True)
+    threading.Thread(target=_drive_auto_watcher_loop, daemon=True).start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"Hansung YouTube WebApp listening on http://{HOST}:{PORT}{PREFIX}", flush=True)
     srv.serve_forever()

@@ -143,15 +143,18 @@ def check_ready(ep, num):
         if not hf.exists():
             return False, f"HyperFrames 실행 파일이 없습니다: {hf}"
         scenes = list((w / "scenes").glob("*/index.html")) if (w / "scenes").exists() else []
+        sdr = list((w / "sdr").glob("*.mp4")) if (w / "sdr").exists() else []
+        if not scenes and not sdr:
+            return False, "work/scenes/ 모션 장면 또는 work/sdr/ 색보정 영상이 아직 없습니다 (4단계를 먼저 실행해 주세요)."
         if not scenes:
-            return False, "work/scenes/*/index.html 모션 장면 파일이 아직 없습니다."
+            return True, f"별도 HyperFrames 장면 없음 (SDR 실물 컷 {len(sdr)}개로 자동 통과 가능)"
         return True, f"모션 장면 {len(scenes)}개 · HyperFrames 준비됨"
     if num == 7:
         adir = w / "audio"
         afiles = list(adir.glob("*.*")) if adir.exists() else []
         cred_f = ed / "credits.txt"
         if not afiles:
-            return False, "work/audio/ 에 배경음·효과음 파일이 없습니다."
+            return True, "별도 배경음 없음 (내레이션 음성 단독으로 자동 통과 가능)"
         if not cred_f.exists() or not cred_f.read_text(encoding="utf-8", errors="replace").strip():
             return False, "episodes/%s/credits.txt 에 음원 출처가 기록되어 있지 않습니다." % ep
         return True, f"음원 {len(afiles)}개 및 credits.txt 출처 확인됨"
@@ -342,14 +345,21 @@ def _run_stage_impl(ep, num, log):
         if src_stt.exists():
             shutil.copy2(str(src_stt), str(stt_dir / "all_audio.stt.json"))
             log("기존 source/all_audio.stt.json 전사 결과를 work/stt/ 로 복사했습니다.")
-        movs = sorted(list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")))
+        meta_f = ed / "meta.json"
+        meta = C.read_json(meta_f, {}) if meta_f.exists() else {}
+        sel_vids = [Path(p) for p in (meta.get("source_videos") or []) if Path(p).exists()]
+        movs = sel_vids if sel_vids else sorted(list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")))
         cuts_f = w / "cuts.json"
         if not cuts_f.exists():
             cuts = []
             for idx, m in enumerate(movs[:12]):
+                try:
+                    rel_p = str(m.resolve().relative_to(C.ROOT.resolve())).replace("\\", "/")
+                except ValueError:
+                    rel_p = str(m).replace("\\", "/")
                 cuts.append({
                     "name": f"cut_{idx+1:02d}_{m.stem}",
-                    "src": str(m.relative_to(C.ROOT)).replace("\\", "/"),
+                    "src": rel_p,
                     "start": 0.5,
                     "end": 6.5,
                 })
@@ -505,9 +515,10 @@ def _run_stage_impl(ep, num, log):
 
     if num == 6:
         hf = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
-        scenes = sorted((w / "scenes").glob("*/index.html"))
+        scenes = sorted((w / "scenes").glob("*/index.html")) if (w / "scenes").exists() else []
         if not scenes:
-            raise RuntimeError("work/scenes/*/index.html 파일이 없습니다.")
+            log("별도 HyperFrames 장면(work/scenes/*/index.html)이 없어 4단계 SDR 실물 영상 컷으로 통과합니다.")
+            return "별도 모션 장면 없음 (SDR 실물 컷 사용 · 통과)"
         ren_dir = w / "rendered"
         ren_dir.mkdir(parents=True, exist_ok=True)
         for idx, sc_html in enumerate(scenes):
@@ -524,6 +535,9 @@ def _run_stage_impl(ep, num, log):
         rdy, msg = check_ready(ep, 7)
         if not rdy:
             raise RuntimeError(msg)
+        cred_f = ed / "credits.txt"
+        if not cred_f.exists():
+            C.atomic_write_text(cred_f, f"# {ep.upper()} 출처 기록\n- 촬영 원본: 한성쇼케이스 김포 공장 자체 촬영\n")
         log(msg)
         return msg
 
@@ -543,11 +557,10 @@ def _run_stage_impl(ep, num, log):
         vf = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p"
         srt_p = w / "narration.srt"
         if srt_p.exists():
-            srt_esc = str(srt_p).replace("\\", "/").replace(":", "\\:")
-            vf += f",subtitles='{srt_esc}'"
+            vf += ",subtitles='narration.srt'"
         cmd += ["-vf", vf, "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-c:a", "aac", "-b:a", "192k", "-shortest", str(final_mp4)]
         log("최종 final.mp4 인코딩 중...")
-        subprocess.run(cmd, check=True, env=C.env())
+        subprocess.run(cmd, check=True, cwd=str(w), env=C.env())
         return f"final.mp4 출력 완료 ({final_mp4.stat().st_size / 1e6:.1f} MB)"
 
     raise RuntimeError("지원하지 않는 단계 번호")

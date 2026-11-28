@@ -53,13 +53,15 @@ def title_of(md):
 def dialogue_chars(md):
     """'**대사**' 아래 문단 글자 수(공백 포함, 로직남 실측 속도 초당 6.9자 기준 길이 추정에 씀)."""
     body = md.split("\n---", 1)[1] if "\n---" in md else md
+    if "\n---\n" in body:
+        body = body.split("\n---\n", 1)[0]
     n, on = 0, False
     for raw in body.splitlines():
         s = raw.strip()
         if s.startswith("**대사**"):
             on = True
             continue
-        if s.startswith("**") and s.endswith("**") or s.startswith("#"):
+        if (s.startswith("**") and s.endswith("**")) or s.startswith("#") or s == "---":
             on = False
             continue
         if on and s and not s.startswith("- "):
