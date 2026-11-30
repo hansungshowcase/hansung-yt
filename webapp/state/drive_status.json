@@ -1,0 +1,22 @@
+{
+  "state": "done",
+  "msg": "[자동 감시] 드라이브 최신 상태입니다 (미수집 새 파일 0개)",
+  "folders": [
+    {
+      "folder": "1qP9Fmfj3nLa8V8wiqAc2u7I_pcm_cmuj",
+      "note": "정육쇼케이스 · 신규 소재 자동 수집 폴더",
+      "total": 26,
+      "new": [],
+      "error": ""
+    },
+    {
+      "folder": "10uD6Im91oR7OjuZQjof0nHWGveVBzReQ",
+      "note": "정육평대 세로영상",
+      "total": 18,
+      "new": [],
+      "error": ""
+    }
+  ],
+  "log": "",
+  "updated_at": "2026-11-30 13:32"
+}

@@ -1,0 +1,47 @@
+{
+  "ep": "ep01",
+  "keyword": "정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'",
+  "source_videos": [],
+  "gen_state": "done",
+  "gen_msg": "",
+  "auto_edit_on_confirm": true,
+  "confirm": {
+    "title": false,
+    "thumb": false,
+    "script": false
+  },
+  "title_candidates": [
+    "정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'ㅣ쇼케이스 클래스 EP.01 (한성쇼케이스 김포 공장)"
+  ],
+  "chosen_title": "정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'ㅣ쇼케이스 클래스 EP.01 (한성쇼케이스 김포 공장)",
+  "chosen_thumb": "A",
+  "thumb_variants": [
+    {
+      "id": "A",
+      "label": "제조사",
+      "quote_white": "가격만 보면 ",
+      "quote_green": "후회합니다",
+      "line1": "정육 쇼케이스 사기 전",
+      "line2": "꼭 봐야 할 '7가지'",
+      "line2_color": "MINT"
+    },
+    {
+      "id": "B",
+      "label": "김포공장",
+      "quote_white": "모르고 사면 ",
+      "quote_green": "전기세 폭탄",
+      "line1": "쇼케이스 고를 때",
+      "line2": "절대 놓치면 안 될 기준",
+      "line2_color": "GOLD"
+    },
+    {
+      "id": "C",
+      "label": "현장공개",
+      "quote_white": "고기 색이 변하는 ",
+      "quote_green": "진짜 이유",
+      "line1": "직냉식 vs 간냉식",
+      "line2": "우리 매장 정답은?",
+      "line2_color": "MINT"
+    }
+  ]
+}

@@ -10,17 +10,32 @@ from pathlib import Path
 
 WEBAPP = Path(__file__).resolve().parent.parent          # hansung_yt/webapp
 ROOT = WEBAPP.parent                                     # hansung_yt
-EPISODES = ROOT / "episodes"
 SOURCE = ROOT / "source"
 TOOLS = ROOT / "tools"
-STATE = WEBAPP / "state"
-LOGS = WEBAPP / "logs"
+if os.environ.get("VERCEL"):
+    import shutil
+    _TMP_BASE = Path("/tmp/hansung_yt")
+    EPISODES = _TMP_BASE / "episodes"
+    STATE = _TMP_BASE / "state"
+    LOGS = _TMP_BASE / "logs"
+    if not EPISODES.exists() and (ROOT / "episodes").exists():
+        shutil.copytree(ROOT / "episodes", EPISODES, dirs_exist_ok=True)
+    if not STATE.exists() and (WEBAPP / "state").exists():
+        shutil.copytree(WEBAPP / "state", STATE, dirs_exist_ok=True)
+    EPISODES.mkdir(parents=True, exist_ok=True)
+    STATE.mkdir(parents=True, exist_ok=True)
+    LOGS.mkdir(parents=True, exist_ok=True)
+else:
+    EPISODES = ROOT / "episodes"
+    STATE = WEBAPP / "state"
+    LOGS = WEBAPP / "logs"
 
 PYTHON = r"C:\Users\123123\AppData\Local\Programs\Python\Python313\python.exe"
 FFMPEG_DIR = r"C:\Users\123123\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0.2-full_build\bin"
 CRED_PS1 = Path.home() / ".claude" / "tools" / "cred.ps1"
 HYPERFRAMES = Path(r"C:\Users\123123\AgentWork\logicnam_insta\tools\hyperframes")
-FONT_DIR = Path(r"C:\Users\123123\AgentWork\logicnam_insta\fonts")
+_LOCAL_FONTS = Path(r"C:\Users\123123\AgentWork\logicnam_insta\fonts")
+FONT_DIR = _LOCAL_FONTS if _LOCAL_FONTS.exists() else (WEBAPP / "fonts")
 
 # 로직남 목소리 (PIPELINE.md '목소리' 절)
 VOICE_ID = "10fade2c248642a5a0ad06c81408bb89"

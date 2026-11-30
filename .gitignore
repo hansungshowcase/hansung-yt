@@ -13,9 +13,7 @@ __pycache__/
 *.MP3
 *.m4a
 source/drive_*/
-source/thumbs/
 source/stills/
-source/stills_sdr/
 source/all_audio.wav
 _test/*.wav
 episodes/*/work/cuts/
@@ -25,7 +23,5 @@ episodes/*/work/unsplash/
 episodes/*/work/*.wav
 episodes/*/work/*.mp3
 episodes/*/work/stills_sdr/
-episodes/*/meta.json
 episodes/*/final.mp4
 webapp/logs/
-webapp/state/

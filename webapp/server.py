@@ -286,6 +286,8 @@ def _list_drive_source_videos():
             "mb": sz_mb,
             "thumb": f"{PREFIX}/source_thumb/{esc(th_name)}" if has_th else "",
         })
+    if not out:
+        return C.read_json(C.SOURCE / "drive_catalog.json", []) or []
     return out
 
 
@@ -1126,12 +1128,17 @@ class Handler(BaseHTTPRequestHandler):
         return
 
     def _same_origin_ok(self):
+        req_host = (self.headers.get("Host") or "").split(":")[0].lower()
         for hdr in ("Origin", "Referer"):
             v = (self.headers.get(hdr) or "").strip()
             if v:
                 p = urlparse(v)
                 host = (p.hostname or "").lower()
-                if host not in ("127.0.0.1", "localhost") and not host.endswith(".ts.net"):
+                if (
+                    host not in ("127.0.0.1", "localhost", req_host)
+                    and not host.endswith(".ts.net")
+                    and not host.endswith(".vercel.app")
+                ):
                     return False
         return True
 
