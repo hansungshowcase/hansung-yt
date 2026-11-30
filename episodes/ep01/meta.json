@@ -6,9 +6,9 @@
   "gen_msg": "",
   "auto_edit_on_confirm": true,
   "confirm": {
-    "title": false,
-    "thumb": false,
-    "script": false
+    "title": true,
+    "thumb": true,
+    "script": true
   },
   "title_candidates": [
     "정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'ㅣ쇼케이스 클래스 EP.01 (한성쇼케이스 김포 공장)"
