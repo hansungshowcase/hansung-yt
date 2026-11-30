@@ -161,7 +161,10 @@ details .in{padding:4px 16px 16px}
 .drv-card{display:flex;flex-direction:column;gap:8px;font-size:16px;background:#171a22;padding:10px;border-radius:12px;border:2px solid #282c38;cursor:pointer;position:relative}
 .drv-card:has(input:checked){border-color:#D4F25A;background:#1d2215}
 .drv-card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#0a0b0e}
-.sec-card{background:#12141a;border:1px solid #282c36;border-radius:14px;padding:14px 16px;margin:12px 0}
+.sec-card{background:#141720;border:2px solid #2d3242;border-left:7px solid #D4F25A;border-radius:18px;padding:24px 28px;margin:20px 0}
+.sec-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid #2b3040;flex-wrap:wrap}
+.sec-title{font-size:25px;font-weight:900;color:#D4F25A;margin:0;letter-spacing:-.3px}
+.sec-h{display:none}
 .step-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
 @media(max-width:680px){.step-flow{grid-template-columns:repeat(2,1fr)}}
 .sf-box{background:#13151b;border:2px solid #282b36;border-radius:14px;padding:12px 14px}
@@ -174,9 +177,11 @@ details .in{padding:4px 16px 16px}
 .lab{display:inline-block;font-size:15.5px;font-weight:900;background:#2a2c33;color:#fff;border-radius:8px;padding:3px 11px;margin-top:8px}
 .lab.say{background:#D4F25A;color:#0E0F12}
 .lab.scr{background:#3a4252;color:#dbe4f3}
-.sayp{font-size:18px;line-height:1.8;margin:8px 0 12px;color:#f3f4f6;white-space:pre-wrap}
-.li{font-size:16.5px;color:#d0d5e0;padding-left:12px;border-left:3px solid #353945;margin:6px 0}
-.mdh1{font-size:20px;font-weight:900;color:#D4F25A;margin-bottom:6px}
+.sayp{font-size:23.5px;line-height:2.08;font-weight:500;margin:14px 0 18px;color:#ffffff;white-space:pre-wrap;word-break:keep-all;letter-spacing:-.2px}
+.script-wrap.xl .sayp{font-size:27px;line-height:2.15}
+.script-wrap.xl .sec-title{font-size:28px}
+.li{font-size:21px;line-height:1.9;color:#e8ecf5;padding-left:14px;border-left:4px solid #D4F25A;margin:10px 0}
+.mdh1{font-size:22px;font-weight:900;color:#D4F25A;margin-bottom:6px}
 pre.log{white-space:pre-wrap;word-break:break-word;background:#0b0c0e;border:1px solid #252830;border-radius:10px;padding:12px 14px;font:16px/1.6 Consolas,'Malgun Gothic',monospace;color:#cfd4df;max-height:240px;overflow:auto;margin:8px 0 0}
 .vplayer{width:100%;max-width:860px;aspect-ratio:16/9;background:#000;border-radius:14px;display:block;margin:12px auto}
 .toast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#D4F25A;color:#0E0F12;padding:15px 26px;border-radius:14px;font-weight:900;font-size:18px;display:none;z-index:80;box-shadow:0 8px 26px rgba(0,0,0,.6)}
@@ -184,6 +189,20 @@ pre.log{white-space:pre-wrap;word-break:break-word;background:#0b0c0e;border:1px
 """
 
 JS = """
+(function(){
+  if(location.hostname.indexOf('vercel.app')>=0){
+    fetch('http://127.0.0.1:47870/hansung/health',{mode:'cors'}).then(function(r){
+      if(r && r.ok) location.replace('http://127.0.0.1:47870'+location.pathname+location.search);
+    }).catch(function(){});
+  }
+})();
+function toggleScriptFontSize(){
+  var w=document.getElementById('script_reader_box');
+  if(!w)return;
+  w.classList.toggle('xl');
+  var btn=document.getElementById('btn_font_xl');
+  if(btn) btn.textContent=w.classList.contains('xl')?'🔍 기본 큰 글씨로 보기':'🔍 글자 왕크게 보기 (+)';
+}
 function toast(msg, err){
   var el=document.getElementById('toast');
   if(!el)return;
@@ -694,22 +713,26 @@ def render_ep_detail(ep):
         </div>
         """)
 
-    # --- ③ 대본 ---
+    # --- ③ 대본 (70~80대 직원분들도 돋보기 없이 한눈에 읽고 고치기 쉬운 왕글씨 원고지 레이아웃) ---
     _, sec_blocks = _split_script_sections(md)
     sec_html_list = []
     for idx, blk in enumerate(sec_blocks):
+        first_ln = blk.splitlines()[0].lstrip("# ").strip() if blk.splitlines() else f"{idx+1}번째 단락"
         _, rendered_blk = E.render_script_html("---\n" + blk)
         cur_say_txt = _extract_section_dialogue_text(blk)
         sec_html_list.append(f"""
         <div class="sec-card">
-          <div class="row" style="justify-content:flex-end">
-            <button type="button" class="sm" onclick="var bx=document.getElementById('pfix_{idx}');bx.style.display=(bx.style.display==='none'?'block':'none')">✏ 문단 수정</button>
+          <div class="sec-top">
+            <h3 class="sec-title">{esc(first_ln)}</h3>
+            <button type="button" class="sm" style="font-size:18px;min-height:48px;padding:0 18px;background:#262b38;border:1px solid #454d63" onclick="var bx=document.getElementById('pfix_{idx}');bx.style.display=(bx.style.display==='none'?'block':'none')">✏ 이 부분 글자 고치기</button>
           </div>
           <div>{rendered_blk}</div>
-          <div id="pfix_{idx}" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #323644">
-            <textarea id="pfix_inp_{idx}" style="min-height:120px">{esc(cur_say_txt)}</textarea>
-            <div class="row" style="justify-content:flex-end;margin-top:6px">
-              <button type="button" class="pri sm" onclick="var v=document.getElementById('pfix_inp_{idx}').value.trim();if(!v){{toast('내용을 입력해 주세요',true);return;}}api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},direct_text:v,instruction:v}},'reload')">문단 저장</button>
+          <div id="pfix_{idx}" style="display:none;margin-top:16px;padding-top:16px;border-top:2px dashed #3a4052">
+            <div style="font-size:19px;font-weight:800;color:#D4F25A;margin-bottom:8px">👇 아래 네모 칸에서 글자를 직접 고치신 뒤 [고친 글자 저장]을 누르세요</div>
+            <textarea id="pfix_inp_{idx}" style="min-height:190px;font-size:22.5px;line-height:1.95;padding:16px;border:2px solid #D4F25A">{esc(cur_say_txt)}</textarea>
+            <div class="row" style="justify-content:flex-end;margin-top:10px">
+              <button type="button" class="sm" onclick="document.getElementById('pfix_{idx}').style.display='none'">닫기</button>
+              <button type="button" class="pri" style="font-size:20px;min-height:54px;padding:0 26px" onclick="var v=document.getElementById('pfix_inp_{idx}').value.trim();if(!v){{toast('내용을 입력해 주세요',true);return;}}api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},direct_text:v,instruction:v}},'reload')">✓ 고친 글자 저장</button>
             </div>
           </div>
         </div>
@@ -726,21 +749,32 @@ def render_ep_detail(ep):
           <div class="muted" style="margin-top:4px">{esc(meta.get('gen_msg') or '')}</div>
         </div>
         """
+    elif gen_state == "error":
+        gen_banner = f"""
+        <div class="card" style="background:#261313;border-color:#a32d2d">
+          <div style="font-size:18px;font-weight:900;color:#ff9d9d">⚠ {esc(meta.get('gen_msg') or '생성 실패, 로컬에서 다시 시도해 주세요.')}</div>
+        </div>
+        """
 
+    thumb_locked = G.is_thumb_locked(ep, meta)
+    mins_est = round(s["chars"] / 6.9 / 60, 1) if s["chars"] else 0
     body = f"""
-    {render_ep_switcher(ep, "")}
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      {render_ep_switcher(ep, "")}
+      <button type="button" class="sm" onclick="toast('바탕화면에 최종본 파일을 저장하고 브라우저로 엽니다...');api(P+'/api/ep/export_desktop',{{ep:'{esc(ep)}'}})">📂 바탕화면에 최종본 파일 저장 · 열기</button>
+    </div>
     {gen_banner}
 
     <!-- ① 유튜브 제목 -->
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <b style="font-size:21px;color:#D4F25A">① 유튜브 제목</b>
-        <button type="button" class="{'ok' if c_title else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:true,auto_edit:false}},'reload')">
+        <b style="font-size:23px;color:#D4F25A">① 유튜브 제목</b>
+        <button type="button" class="{'ok' if c_title else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:{'false' if c_title else 'true'},auto_edit:false}},'reload')">
           {"✓ 제목 확정됨" if c_title else "✓ 이 제목으로 확정"}
         </button>
       </div>
       <div class="row" style="margin-bottom:10px">
-        <input type="text" id="title_inp" value="{esc(s['title'], True)}" style="flex:1;font-weight:800;font-size:19px">
+        <input type="text" id="title_inp" value="{esc(s['title'], True)}" style="flex:1;font-weight:800;font-size:21px;min-height:56px">
         <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">제목 수정 저장</button>
       </div>
       <div class="cand-list">{cand_rows}</div>
@@ -749,9 +783,9 @@ def render_ep_detail(ep):
     <!-- ② 썸네일 문구 3개 -->
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <b style="font-size:21px;color:#D4F25A">② 썸네일 문구 3개 (A / B / C)</b>
-        <button type="button" class="{'ok' if c_thumb else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:true,auto_edit:false}},'reload')">
-          {"✓ 썸네일 확정됨" if c_thumb else "✓ 선택한 썸네일 확정"}
+        <b style="font-size:23px;color:#D4F25A">② 썸네일 문구 3개 (A / B / C)</b>
+        <button type="button" class="{'ok' if c_thumb else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:false}},'reload')">
+          {"🔒 썸네일 확정됨 (잠금)" if thumb_locked else ("✓ 썸네일 확정됨" if c_thumb else "✓ 선택한 썸네일 확정")}
         </button>
       </div>
       <div class="alt-grid">{"".join(var_cards)}</div>
@@ -790,18 +824,22 @@ def render_ep_detail(ep):
 
     <!-- ③ 대본 -->
     <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <b style="font-size:21px;color:#D4F25A">③ 유튜브 대본</b>
+      <div class="row" style="justify-content:space-between;margin-bottom:14px">
         <div class="row">
-          <button type="button" class="{'ok' if c_script else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:true,auto_edit:false}},'reload')">
+          <b style="font-size:24px;color:#D4F25A">③ 유튜브 대본 (원고)</b>
+          <span class="bd unk" style="font-size:17px">{s['chars']:,}자 · 약 {mins_est}분 분량</span>
+          <button type="button" id="btn_font_xl" class="sm" onclick="toggleScriptFontSize()">🔍 글자 왕크게 보기 (+)</button>
+        </div>
+        <div class="row">
+          <button type="button" class="{'ok' if c_script else 'pri'}" style="font-size:19px" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:{'false' if c_script else 'true'},auto_edit:false}},'reload')">
             {"✓ 대본 확정됨" if c_script else "✓ 대본 확정"}
           </button>
-          <button type="button" class="pri" {"disabled" if any_stage_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
-            {"⏳ 영상 제작 중..." if any_stage_running else "🎬 영상 제작 시작 →"}
+          <button type="button" class="pri" style="font-size:19px" {"disabled" if (any_stage_running or not (c_title and c_thumb and c_script)) else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
+            {"⏳ 영상 제작 중..." if any_stage_running else ("🎬 영상 제작 시작 →" if (c_title and c_thumb and c_script) else "🔒 제목·썸네일·대본 확정 후 제작")}
           </button>
         </div>
       </div>
-      <div>{"".join(sec_html_list)}</div>
+      <div id="script_reader_box" class="script-wrap">{"".join(sec_html_list)}</div>
     </div>
     """
     return page_wrap(f"{ep.upper()} 제목 · 썸네일 · 대본", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if (gen_running or any_stage_running) else 0)
@@ -816,11 +854,26 @@ def render_produce(ep):
     st_list = S.get_stages_state(ep)
     any_running = any(x["state"] == "running" for x in st_list)
     done_cnt = sum(1 for x in st_list if x["state"] == "done")
+    need_paid_approval = S.is_tts_paid_approval_needed(ep)
 
     bars = "".join(
         "<i class='%s'></i>" % ("on" if x["state"] == "done" else "cur" if x["state"] == "running" else "err" if x["state"] == "error" else "")
         for x in st_list
     )
+
+    paid_tts_box = ""
+    if need_paid_approval:
+        paid_tts_box = f"""
+        <div class="card" style="background:#332312;border-color:#D4F25A">
+          <div class="row" style="justify-content:space-between">
+            <div>
+              <b style="color:#D4F25A">⚠ HeyGen 무료 음성 기간(~2026-11-30) 종료 안내</b>
+              <div class="muted" style="margin-top:4px">3단계 목소리 생성 시 유료 모델(heygen-voice-1) 크레딧이 차감됩니다. 진행하시려면 오른쪽 승인 버튼을 눌러 주세요.</div>
+            </div>
+            <button type="button" class="pri sm" onclick="api(P+'/api/ep/approve_paid_tts',{{ep:'{esc(ep)}',allow:true}},'reload')">✓ 유료 음성 모델 사용 승인</button>
+          </div>
+        </div>
+        """
 
     if s["has_final"]:
         final_p = C.ep_dir(ep) / "final.mp4"
@@ -847,11 +900,12 @@ def render_produce(ep):
 
     body = f"""
     {render_ep_switcher(ep, "/produce")}
+    {paid_tts_box}
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <div>
           <b style="font-size:21px;color:#D4F25A">{esc(ep.upper())} · {esc(s['title'])}</b>
-          <div class="muted" style="margin-top:4px">진행률: {done_cnt} / 8단계 완료</div>
+          <div class="muted" style="margin-top:4px">상태: <b>{esc(s['status'])}</b> · 진행률: {done_cnt} / 8단계 완료</div>
         </div>
         <div class="row">
           <button type="button" class="pri" style="min-height:54px;font-size:18px;padding:0 24px" {"disabled" if any_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'reload')">
@@ -1139,6 +1193,7 @@ class Handler(BaseHTTPRequestHandler):
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
@@ -1424,6 +1479,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not C.valid_ep(ep):
                     return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
                 meta = G.get_meta(ep)
+                if G.is_thumb_locked(ep, meta):
+                    return self._send_json({"ok": False, "error": "확정된 썸네일(thumbnail.jpg)은 잠겨 있어 덮어쓸 수 없습니다. (EP01 확정본 보호)"})
                 meta["chosen_thumb"] = vid
                 G.save_meta(ep, meta)
                 ed = C.ep_dir(ep)
@@ -1438,8 +1495,10 @@ class Handler(BaseHTTPRequestHandler):
                 ep = data.get("ep") or ""
                 if not C.valid_ep(ep):
                     return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
-                vid = str(data.get("variant_id") or "A").upper()
                 meta = G.get_meta(ep)
+                if G.is_thumb_locked(ep, meta):
+                    return self._send_json({"ok": False, "error": "확정된 썸네일(thumbnail.jpg)은 잠겨 있어 다시 그리기로 덮어쓸 수 없습니다."})
+                vid = str(data.get("variant_id") or "A").upper()
                 t_vars = meta.get("thumb_variants") or []
                 target_v = next((v for v in t_vars if str(v.get("id")).upper() == vid), None)
                 if not target_v:
@@ -1466,6 +1525,25 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json({"ok": False, "error": "수정할 내용을 입력해 주세요."})
                 G.partial_rewrite_section(ep, sec_idx, inst, direct_text=direct_txt)
                 return self._send_json({"ok": True, "message": "문단을 수정했습니다."})
+
+            if path == PREFIX + "/api/ep/export_desktop":
+                ep = data.get("ep") or ""
+                if not C.valid_ep(ep):
+                    return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
+                dst_html, dst_md = G.export_final_bundle_to_desktop(ep, open_browser=True)
+                return self._send_json({
+                    "ok": True,
+                    "message": f"바탕화면 내보내기 완료: {dst_html.name}, {dst_md.name}"
+                })
+
+            if path == PREFIX + "/api/ep/approve_paid_tts":
+                ep = data.get("ep") or ""
+                if not C.valid_ep(ep):
+                    return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
+                meta = G.get_meta(ep)
+                meta["allow_paid_tts"] = bool(data.get("allow", True))
+                G.save_meta(ep, meta)
+                return self._send_json({"ok": True, "message": "HeyGen 유료 음성 모델 사용이 승인되었습니다."})
 
             if path == PREFIX + "/api/ep/copy_txt":
                 ep = data.get("ep") or ""
@@ -1507,19 +1585,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == PREFIX + "/api/stage/run":
                 ep = data.get("ep") or ""
                 num = int(data.get("num") or 0)
-                if C.valid_ep(ep) and E.summary(ep)["status"] not in S.ALLOWED_RUN_STATUSES:
-                    E.set_status(ep, "컨펌 완료", "영상 제작 시작")
                 ok, msg = S.start_stage(ep, num)
                 return self._send_json({"ok": ok, "message": msg if ok else "", "error": "" if ok else msg})
 
             if path == PREFIX + "/api/stage/run_all":
                 ep = data.get("ep") or ""
                 start_num = int(data.get("start_num") or 1)
-                if C.valid_ep(ep) and E.summary(ep)["status"] not in S.ALLOWED_RUN_STATUSES:
-                    meta = G.get_meta(ep)
-                    meta["confirm"] = {"title": True, "thumb": True, "script": True}
-                    G.save_meta(ep, meta)
-                    E.set_status(ep, "컨펌 완료", "영상 제작 시작")
                 ok, msg = S.start_pipeline(ep, start_num)
                 return self._send_json({"ok": ok, "message": msg if ok else "", "error": "" if ok else msg})
 

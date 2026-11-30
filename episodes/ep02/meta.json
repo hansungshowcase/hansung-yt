@@ -1,0 +1,62 @@
+{
+  "ep": "ep02",
+  "keyword": "정육 쇼케이스 돈 아끼고 제대로 고르는 6가지 실전 기준",
+  "notes": "직냉식 간냉식 차이, 쇼윙목적과 보관목적 구분, 꼭 필요한 제품만 구매, 조명은 영업담당자 추천, 저렴하게 구매하려면 기성 사이즈 선택, A/S 최우선 체크 및 판매처 직접 방문",
+  "source_videos": [
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0366.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0367.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0370.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0373.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0376.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0381.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0382.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0384.MOV"
+  ],
+  "gen_state": "done",
+  "gen_msg": "",
+  "auto_edit_on_confirm": false,
+  "confirm": {
+    "title": false,
+    "thumb": false,
+    "script": false
+  },
+  "title_candidates": [
+    "정육 쇼케이스 호구 안 잡히고 돈 아끼는 '6가지' 실전 기준ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
+    "정육 쇼케이스 사기 전 모르면 돈 버리는 '6가지' 핵심 기준ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
+    "쇼케이스 견적 받을 때 비용 확 줄이는 '6가지' 현실 조언ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
+    "직냉식·간냉식부터 기성 사이즈까지, 쇼케이스 잘 고르는 '6가지'ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
+    "매장 오픈 전 쇼케이스 판매처에 직접 가봐야 하는 '6가지' 이유ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)"
+  ],
+  "chosen_title": "정육 쇼케이스 호구 안 잡히고 돈 아끼는 '6가지' 실전 기준ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
+  "chosen_thumb": "A",
+  "thumb_variants": [
+    {
+      "id": "A",
+      "label": "제조사",
+      "quote_white": "모르고 사면 ",
+      "quote_green": "돈 버립니다",
+      "line1": "정육 쇼케이스 고를 때",
+      "line2": "꼭 봐야 할 '6가지'",
+      "line2_color": "MINT"
+    },
+    {
+      "id": "B",
+      "label": "제조사",
+      "quote_white": "비싸게 사지 ",
+      "quote_green": "마세요",
+      "line1": "쇼케이스 구매 전",
+      "line2": "돈 아끼는 '6가지'",
+      "line2_color": "GOLD"
+    },
+    {
+      "id": "C",
+      "label": "제조사",
+      "quote_white": "공장에 직접 ",
+      "quote_green": "오시는 이유",
+      "line1": "실패 없는 쇼케이스",
+      "line2": "실전 기준 '6가지'",
+      "line2_color": "MINT"
+    }
+  ],
+  "rule_warnings": []
+}

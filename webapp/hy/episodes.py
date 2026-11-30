@@ -93,8 +93,19 @@ def _inline(s):
     return s
 
 
+def _split_for_easy_reading(paragraph_text):
+    """70~80대 직원분들이 읽기 편하도록 긴 문단을 2문장 단위로 호흡을 나누어 반환한다."""
+    sents = [s.strip() for s in re.split(r"(?<=[.?!。])\s+", paragraph_text.strip()) if s.strip()]
+    if len(sents) <= 2:
+        return [paragraph_text.strip()]
+    chunks = []
+    for i in range(0, len(sents), 2):
+        chunks.append(" ".join(sents[i:i + 2]))
+    return chunks
+
+
 def render_script_html(md):
-    """script.md 를 화면용 HTML 로. 머리말(--- 위)과 본문을 나눈다. 대본 흐름이 바뀌어도(## 소제목이 달라져도) 그대로 보이게 일반 규칙만 쓴다."""
+    """script.md 를 화면용 HTML 로. 70~80대도 돋보기 없이 술술 읽히도록 소제목을 큼직하게, 대사를 2문장 호흡 단위로 나누어 표시한다."""
     head, body = (md.split("\n---", 1) + [""])[:2] if "\n---" in md else ("", md)
     out_head = []
     for raw in head.splitlines():
@@ -103,7 +114,7 @@ def render_script_html(md):
             out_head.append("<div class='mdh1'>%s</div>" % _inline(s[2:]))
         elif s.startswith("- "):
             if s.startswith("- 상태:") or s.startswith("- 제목:"):
-                continue   # 상태·제목은 따로 크게 보인다
+                continue
             out_head.append("<div class='li'>%s</div>" % _inline(s[2:]))
         elif s.strip():
             out_head.append("<p>%s</p>" % _inline(s))
@@ -116,13 +127,13 @@ def render_script_html(md):
             continue
         if st.startswith("### "):
             skip_screen = False
-            out.append("<h4>%s</h4>" % _inline(st[4:]))
+            out.append("<h4 class='sec-h'>%s</h4>" % _inline(st[4:]))
         elif st.startswith("## "):
             skip_screen = False
-            out.append("<h3>%s</h3>" % _inline(st[3:]))
+            out.append("<h3 class='sec-h'>%s</h3>" % _inline(st[3:]))
         elif st.startswith("# "):
             skip_screen = False
-            out.append("<h3>%s</h3>" % _inline(st[2:]))
+            out.append("<h3 class='sec-h'>%s</h3>" % _inline(st[2:]))
         elif st.startswith("**대사**"):
             skip_screen = False
         elif st.startswith("**화면**"):
@@ -134,7 +145,8 @@ def render_script_html(md):
         elif st.startswith("- ") or re.match(r"^\d+\. ", st):
             out.append("<div class='li'>%s</div>" % _inline(st[2:] if st.startswith("- ") else st))
         else:
-            out.append("<p class='sayp'>%s</p>" % _inline(st))
+            for chunk in _split_for_easy_reading(st):
+                out.append("<p class='sayp'>%s</p>" % _inline(chunk))
     return "".join(out_head), "".join(out)
 
 

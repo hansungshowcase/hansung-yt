@@ -8,7 +8,7 @@
   "confirm": {
     "title": true,
     "thumb": true,
-    "script": true
+    "script": false
   },
   "title_candidates": [
     "정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'ㅣ쇼케이스 클래스 EP.01 (한성쇼케이스 김포 공장)"
@@ -43,5 +43,6 @@
       "line2": "우리 매장 정답은?",
       "line2_color": "MINT"
     }
-  ]
+  ],
+  "thumb_locked": true
 }

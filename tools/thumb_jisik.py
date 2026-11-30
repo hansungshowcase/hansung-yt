@@ -182,21 +182,21 @@ def arrow(canvas, p0, p1, color=GOLD, width=20, head=54):
                (right[0] + 4 * math.cos(ang), right[1] + 4 * math.sin(ang))], fill=color)
 
 
-def quote(canvas, parts, center_x=700, top=21, glyph_h=60):
+def quote(canvas, parts, center_x=697, top=21, glyph_h=60):
     parts = [("\u201c", WHITE)] + parts + [("\u201d", WHITE)]
-    lay = fit_line(parts, glyph_h, 900, stroke=5, sx=1.0, track=-0.02)
+    lay = fit_line(parts, glyph_h, 670, stroke=5, sx=1.0, track=-0.02)
     return glow_paste(canvas, lay, center_x, top, glow=10, alpha=200)
 
 
 def label(canvas, text, left=76, top=37, glyph_h=80):
-    lay = fit_line([(text, WHITE)], glyph_h, 420, stroke=5, sx=0.95)
+    lay = fit_line([(text, WHITE)], glyph_h, 240, stroke=5, sx=0.95)
     canvas.alpha_composite(Image.new("RGBA", (1, 1)), (0, 0))
-    glow_paste(canvas, lay, left + lay.width / 2, top, glow=10, alpha=200)
+    return glow_paste(canvas, lay, left + lay.width / 2, top, glow=10, alpha=200)
 
 
 def bangs(canvas, right=1232, top=62, glyph_h=92):
     lay = fit_line([("!!", WHITE)], glyph_h, 200, stroke=5, sx=1.0, track=-0.08)
-    glow_paste(canvas, lay, right - lay.width / 2, top, glow=10, alpha=200)
+    return glow_paste(canvas, lay, right - lay.width / 2, top, glow=10, alpha=200)
 
 
 def bottom_two_lines(canvas, line1, line2, h1=108, h2=138, top1=432, top2=558, max_w=1210):
@@ -205,3 +205,46 @@ def bottom_two_lines(canvas, line1, line2, h1=108, h2=138, top1=432, top2=558, m
     glow_paste(canvas, l1, W / 2, top1)
     glow_paste(canvas, l2, W / 2, top2)
     return l1.size, l2.size
+
+
+def inspect_variant_layout(variant):
+    """3-3: 글자 잘림 및 상자 겹침(왼쪽 위 꼬리표 vs 위 따옴표 문구 vs 오른쪽 !!, 하단 1~2줄) 자동 좌표 검사."""
+    lbl_txt = str(variant.get("label") or "제조사")[:5]
+    qw = str(variant.get("quote_white") or "")
+    qg = str(variant.get("quote_green") or "")
+    l1_txt = str(variant.get("line1") or "")
+    l2_txt = str(variant.get("line2") or "")
+
+    lbl_lay = fit_line([(lbl_txt, WHITE)], 80, 240, stroke=5, sx=0.95)
+    lbl_box = (76, 37, 76 + lbl_lay.width, 37 + lbl_lay.height)
+
+    q_parts = [("\u201c", WHITE), (qw, WHITE), (qg, GREEN), ("\u201d", WHITE)]
+    q_lay = fit_line(q_parts, 60, 670, stroke=5, sx=1.0, track=-0.02)
+    q_x0 = int(697 - q_lay.width / 2)
+    q_box = (q_x0, 21, q_x0 + q_lay.width, 21 + q_lay.height)
+
+    b_lay = fit_line([("!!", WHITE)], 92, 200, stroke=5, sx=1.0, track=-0.08)
+    b_box = (1232 - b_lay.width, 62, 1232, 62 + b_lay.height)
+
+    l1_lay = fit_line([(l1_txt, GREEN)], 108, 1210)
+    l1_x0 = int(W / 2 - l1_lay.width / 2)
+    l1_box = (l1_x0, 432, l1_x0 + l1_lay.width, 432 + l1_lay.height)
+
+    l2_lay = fit_line([(l2_txt, MINT)], 138, 1210)
+    l2_x0 = int(W / 2 - l2_lay.width / 2)
+    l2_box = (l2_x0, 558, l2_x0 + l2_lay.width, 558 + l2_lay.height)
+
+    # 1) 왼쪽 위 꼬리표 vs 위 따옴표 문구 겹침 검사
+    if lbl_box[2] > q_box[0] - 4:
+        return {"ok": False, "reason": f"왼쪽 위 꼬리표({lbl_box[2]}px)와 위 따옴표 문구({q_box[0]}px)가 겹칩니다."}
+    # 2) 위 따옴표 문구 vs 오른쪽 '!!' 겹침 검사
+    if q_box[2] > b_box[0] + 10 and q_box[3] > b_box[1]:
+        return {"ok": False, "reason": f"위 따옴표 문구({q_box[2]}px)와 오른쪽 '!!'({b_box[0]}px)가 겹칩니다."}
+    # 3) 화면 밖 잘림 검사
+    for name, bx in (("꼬리표", lbl_box), ("따옴표 문구", q_box), ("1줄", l1_box), ("2줄", l2_box)):
+        if bx[0] < 10 or bx[2] > W - 10 or bx[1] < 4 or bx[3] > H - 4:
+            return {"ok": False, "reason": f"{name} 글자가 화면 가장자리에서 잘립니다: {bx}"}
+    # 4) 하단 1줄 vs 2줄 세로 겹침 검사
+    if l1_box[3] > l2_box[1] + 6:
+        return {"ok": False, "reason": f"하단 1줄({l1_box[3]}px)과 2줄({l2_box[1]}px)이 세로로 겹칩니다."}
+    return {"ok": True, "reason": "레이아웃 좌표 정상"}
