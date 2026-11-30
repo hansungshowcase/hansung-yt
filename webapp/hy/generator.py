@@ -356,41 +356,55 @@ GEN_SCHEMA = {
 }
 
 
-def _call_claude_structured(prompt, schema, model="claude-sonnet-5-5", timeout=360):
+DEFAULT_SCRIPT_MODEL = "claude-fable-5-2"
+FALLBACK_SCRIPT_MODEL = "claude-opus-5-5"
+
+
+def _call_claude_structured(prompt, schema, model=DEFAULT_SCRIPT_MODEL, timeout=420):
     exe = R.find_claude_exe()
     if not exe:
         raise RuntimeError("생성 실패, 로컬에서 다시 시도해 주세요 (Claude CLI 실행 파일을 찾을 수 없습니다).")
     sys_msg = (
-        "이 대화는 한성쇼케이스 정보 유튜브 자동화 웹앱의 기획 생성 단계다. "
-        "제공된 사전 조사 보고서(소비자 질문, 네이버 검색량, 인기 영상 구조, 웹서치 심층 사실, 확인된 사실표, EP01 기준 대본)를 바탕으로 "
+        "이 대화는 한성쇼케이스 정보 유튜브 자동화 웹앱의 최상위 원고 기획 생성 단계다. "
+        "초등학생이 읽어도 한 번에 머릿속에 그림이 그려지고 이해될 만큼 쉽고 구체적인 비유와 현장 상황으로 풀어서 원고를 작성하라. "
+        "'실패를 막는다', '실전 기준', '비규격', '선도' 같은 추상적이고 뜬구름 잡는 말 대신, "
+        "'고기가 바람에 말라서 까맣게 변해 못 팔게 되는 일', '똑같은 크기 냉장고를 백만 원 더 비싸게 주고 사는 일', "
+        "'한여름에 고장 나서 몇백만 원어치 고기를 다 버리는 일'처럼 누구나 바로 알아듣는 쉬운 말로 풀어서 설명하라. "
         "요청된 JSON 스키마에 맞는 구조화 출력만 즉시 반환하라."
     )
-    cmd = [
-        exe, "-p",
-        "--output-format", "json",
-        "--json-schema", json.dumps(schema, ensure_ascii=False, separators=(",", ":")),
-        "--strict-mcp-config",
-        "--model", model,
-        "--max-turns", "4",
-        "--tools", "",
-        "--append-system-prompt", sys_msg,
-        "--settings", json.dumps({"env": {"CLAUDE_CODE_EFFORT_LEVEL": ""}})
-    ]
+    models_to_try = [model]
+    if model != FALLBACK_SCRIPT_MODEL:
+        models_to_try.append(FALLBACK_SCRIPT_MODEL)
+
     flags = 0x08000000 if os.name == "nt" else 0
-    r = subprocess.run(
-        cmd, input=prompt, capture_output=True, text=True,
-        encoding="utf-8", errors="replace", timeout=timeout,
-        cwd=str(C.ROOT), env=C.env(), creationflags=flags
-    )
-    if r.returncode != 0:
-        raise RuntimeError(f"생성 실패, 로컬에서 다시 시도해 주세요 (Claude 호출 오류: {(r.stderr or r.stdout or '')[:200]})")
-    out = json.loads(r.stdout)
-    if isinstance(out, dict) and isinstance(out.get("structured_output"), dict):
-        return out["structured_output"]
-    if isinstance(out, dict) and "result" in out:
-        res = out["result"]
-        return res if isinstance(res, dict) else json.loads(res)
-    return out
+    last_err = ""
+    for cur_model in models_to_try:
+        cmd = [
+            exe, "-p",
+            "--output-format", "json",
+            "--json-schema", json.dumps(schema, ensure_ascii=False, separators=(",", ":")),
+            "--strict-mcp-config",
+            "--model", cur_model,
+            "--max-turns", "4",
+            "--tools", "",
+            "--append-system-prompt", sys_msg,
+            "--settings", json.dumps({"env": {"CLAUDE_CODE_EFFORT_LEVEL": "high"}})
+        ]
+        r = subprocess.run(
+            cmd, input=prompt, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=timeout,
+            cwd=str(C.ROOT), env=C.env(), creationflags=flags
+        )
+        if r.returncode == 0 and (r.stdout or "").strip():
+            out = json.loads(r.stdout)
+            if isinstance(out, dict) and isinstance(out.get("structured_output"), dict):
+                return out["structured_output"]
+            if isinstance(out, dict) and "result" in out:
+                res = out["result"]
+                return res if isinstance(res, dict) else json.loads(res)
+            return out
+        last_err = (r.stderr or r.stdout or "")[:200]
+    raise RuntimeError(f"생성 실패, 로컬에서 다시 시도해 주세요 (Claude 호출 오류: {last_err})")
 
 
 def _sanitize_dialogue_text(txt):
@@ -477,10 +491,18 @@ def _build_generation_prompt(ep, keyword, notes, vnames, research_brief):
 - 대표님이 전달하고자 하는 핵심 메모(방향성): {notes or '(소비자 질문 조사 및 사실표 기준)'}
 - 선택한 실사 촬영 영상 소재: {', '.join(vnames) if vnames else '드라이브 정육쇼케이스 실물 촬영본'}
 
-[가장 중요한 원고 작성 원칙 — 절대 메모를 그대로 복붙하지 말 것!]
+[가장 중요한 원고 작성 원칙 1 — 초등학생이 읽어도 한 번에 머릿속에 그림이 그려지는 쉬운 말로 쓸 것!]
+- **'실패를 막는다', '실전 기준', '비규격 주문제작', '대면 판매', '선도 유지', '고정비', '결로', '색온도' 같은 추상적이거나 어려운 전문용어를 설명 없이 던지지 마라!**
+- "실패를 막는다"가 대체 무슨 실패를 막는다는 건지 초등학생도 바로 알 수 있게 구체적인 상황으로 말해라:
+  · 예: "아침에 썰어 놓은 고기가 오후에 바짝 말라 까맣게 변해서 못 팔게 되는 일", "똑같은 크기 냉장고인데 백만 원씩 더 비싸게 주고 사는 일", "한여름에 냉장고가 멈췄는데 고쳐 주는 사람이 안 와서 안에 든 몇백만 원어치 고기를 다 버리는 일"
+- 모든 기술 용어는 일상 비유로 쉽게 풀어라:
+  · 직냉식 vs 간냉식: "직냉식은 냉장고 벽과 바닥이 얼음장처럼 직접 차가워지는 방식이라 안에서 바람이 안 붑니다. 그래서 랩 안 씌운 생고기를 그냥 접시에 담아 놔도 안 마르고 촉촉해요. 대신 벽에 하얀 살얼음이 끼니까 살얼음을 혼자 녹여 주는 기능(자동 제상)만 확인하시면 됩니다. 반대로 간냉식은 안에서 찬 바람이 솔솔 부는 방식이라 살얼음은 안 끼지만, 바람을 계속 맞으니까 랩 안 씌운 생고기는 두세 시간만 지나도 겉이 바짝 말라 버립니다."
+  · 기성 사이즈: "옷도 내 몸에 맞춰 양복점에서 따로 지어 입으면 비싸고, 이미 만들어져 나온 기성복을 사면 훨씬 싸잖아요. 정육점 냉장고도 공장에서 철판이랑 유리를 미리 맞춰 놓는 기본 크기(4자 1200, 5자 1500, 6자 1800, 8자 2400)가 있습니다."
+
+[가장 중요한 원고 작성 원칙 2 — 절대 메모를 그대로 복붙하지 말 것!]
 - 위에 적힌 '핵심 메모'는 대표님이 영상에 담고 싶은 핵심 골자를 거칠게 적어 둔 메모다.
 - **절대로** 대사 안에 `"오늘 요청하신 '...' 내용을 중심으로"` 라거나 `"첫 번째 기준은 '...'입니다"` 처럼 메모 원문을 따옴표에 넣어 그대로 읽는 엉터리 템플릿 문장을 쓰지 마라!
-- 반드시 방송 작가가 원고를 쓰듯, 대표님이 적어 주신 메모의 각 항목을 완전히 소화해서 **실제 카메라 앞에서 매장 대표님과 눈을 맞추고 이야기하듯 자연스럽고 깊이 있는 구어체 방송 원고(대본)**로 풀어서 써라. (왜 그런 차이가 나는지, 매장에서 실제로 어떻게 보셔야 하는지, 어떤 가게면 어느 쪽을 골라야 돈을 아끼는지 구체적인 이유와 현장 상황으로 풀어낼 것!)
+- 반드시 방송 작가가 원고를 쓰듯, 대표님이 적어 주신 메모의 각 항목을 완전히 소화해서 **실제 카메라 앞에서 매장 대표님과 눈을 맞추고 이야기하듯 쉽고 자연스러운 구어체 방송 원고(대본)**로 풀어서 써라.
 
 [필수 규칙 — PIPELINE.md 및 인수인계서 2-4 / 3-1 기준 (절대 준수)]
 1. **깊이 있는 사실 기반 정보 전달 (`content-research-and-sourcing` FACTS + 홈페이지·블로그 + 웹서치 심층 사실 결합)**:
@@ -617,7 +639,7 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
         save_meta(ep, meta)
 
         prompt = _build_generation_prompt(ep, keyword, notes, vnames, research_brief)
-        pkg = _call_claude_structured(prompt, GEN_SCHEMA, model="claude-sonnet-5-5", timeout=360)
+        pkg = _call_claude_structured(prompt, GEN_SCHEMA, model=DEFAULT_SCRIPT_MODEL, timeout=420)
 
         ep_num = re.sub(r"\D", "", ep) or "02"
         cands = [_sanitize_heading_or_visual(c) for c in (pkg.get("title_candidates") or []) if str(c).strip()]
@@ -813,6 +835,7 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text=""):
         prompt = (
             f"아래는 한성쇼케이스 유튜브 대본({ep.upper()}) 중 {idx+1}번째 섹션 하나다.\n"
             f"탑재된 클로드 코드 마케팅 스킬(writing-style-and-tone STYLE · educational-content-and-how-to TEACH · scripting-and-storyboarding SCENE · brand-review)과 대표님의 부분 수정 지시에 맞게 **이 섹션만** 수정하여 동일한 마크다운 형식(`## 소제목` -> `**대사**` -> `**화면**`)으로 반환하라.\n"
+            f"- **초등학생이 읽어도 한 번에 머릿속에 그림이 그려지고 이해될 만큼 쉬운 말과 일상 비유로 써라.** ('실패를 막는다', '실전 기준', '비규격', '선도' 같은 추상어 대신 '고기가 말라서 못 팔게 되는 일', '냉장고 값을 백만 원 더 내는 일'처럼 구체적으로 설명할 것)\n"
             f"- 호칭은 무조건 '대표님'('사장님'·'여러분' 금지).\n"
             f"- 100% 정보성 유지(전화번호·판매 유도 금지, 구매 정보 편에 청소·설치·온도유지 사용 요령 금지).\n"
             f"- 금지어(또한·통해·다양한·함께·놓치지 마세요 등), 대조문('~가 아니라'), 줄표(—)·말줄임(…)·물결(~) 절대 금지.\n"
@@ -821,7 +844,7 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text=""):
             f"[부분 수정 지시]\n{instruction}\n\n"
             f"[현재 섹션 원문]\n{target_blk}\n"
         )
-        res = _call_claude_structured(prompt, schema, model="claude-sonnet-5-5", timeout=180)
+        res = _call_claude_structured(prompt, schema, model=DEFAULT_SCRIPT_MODEL, timeout=240)
         new_blk = str(res.get("section_markdown") or "").strip()
         if not new_blk.startswith("## "):
             new_blk = first_line + "\n" + new_blk
