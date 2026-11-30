@@ -307,39 +307,22 @@ async function publishToYoutube(ep){
 
 
 def render_connection_bar():
-    """상단 외부 연동 · 채널 상태 표시줄."""
-    conns = R.check_connections()
-    ok_cnt = sum(1 for c in conns if c["ok"])
-    yt_c = conns[0] if conns else {"ok": False, "detail": ""}
-    dot = "🟢" if ok_cnt == len(conns) else "🟡"
-    items = "".join(
-        f"<div class='acct-item'><b>{'🟢' if c['ok'] else '🔴'} {esc(c['name'])}</b>"
-        f"<div class='muted' style='margin-top:3px'>{esc(c['detail'])}</div></div>"
-        for c in conns
-    )
-    yt_badge = (
-        f"<span class='bd ok'>📺 유튜브 채널 연결됨</span>"
-        if yt_c["ok"]
-        else f"<a href='{PREFIX}/accounts' class='bd fix' onclick='event.stopPropagation()'>🔴 유튜브 채널 연결하기 →</a>"
-    )
+    """유튜브 계정이 이미 연결되어 있으면 화면에 아무것도 표시하지 않는다."""
+    yt_st = Y.get_account_status(force_check=False)
+    if yt_st.get("connected"):
+        return ""
     return f"""
-    <details class="acct">
-      <summary>
-        <span>{dot} <b>유튜브 채널 · 영상 제작 도구 연결 상태</b> ({ok_cnt}/{len(conns)}개 정상)</span>
-        {yt_badge}
-      </summary>
-      <div class="in">
-        <div class="acct-grid">{items}</div>
-        <div class="row" style="justify-content:flex-end;margin-top:10px">
-          <a href="{PREFIX}/accounts" class="btn sm">🔗 유튜브 계정 연결 관리 화면으로 이동 →</a>
-        </div>
+    <div class="card" style="background:#261515;border-color:#a32d2d;padding:12px 16px;margin-bottom:14px">
+      <div class="row" style="justify-content:space-between">
+        <b style="color:#ff9d9d">🔴 유튜브 채널 미연결</b>
+        <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri sm">유튜브 계정 연결하기 →</a>
       </div>
-    </details>
+    </div>
     """
 
 
 def render_ep_switcher(cur_ep, suffix=""):
-    """회차 빠른 전환 탭바 (1회차, 2회차...)."""
+    """회차 빠른 전환 탭바 (EP01, EP02...)."""
     eps = E.list_eps()
     if not eps:
         return ""
@@ -349,7 +332,7 @@ def render_ep_switcher(cur_ep, suffix=""):
         on = "on" if e == cur_ep else ""
         tabs.append(
             f"<a href='{PREFIX}/ep/{esc(e)}{suffix}' class='{on}'>"
-            f"{esc(e.upper())} · {esc((s['title'] or '기획중')[:20])} ({esc(s['status'])})</a>"
+            f"{esc(e.upper())} · {esc((s['title'] or '기획중')[:22])}</a>"
         )
     return f"<div class='ep-tabs'>{''.join(tabs)}</div>"
 
@@ -362,25 +345,20 @@ def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
     eps = E.list_eps()
     if not cur_ep or cur_ep not in eps:
         cur_ep = eps[-1] if eps else "ep01"
-    src_cnt = len(_list_drive_source_videos())
-    hist = Y.list_publish_history()
-    pub_cnt = sum(1 for h in hist if h["yt_state"] == "published")
     yt_st = Y.get_account_status(force_check=False)
     yt_ok = bool(yt_st.get("connected"))
-    yt_ch = yt_st.get("channel") or {}
 
     ep_links = "".join(
         f"<a href='{PREFIX}/ep/{esc(e)}' class='{'on' if e == cur_ep else ''}'>{esc(e.upper())}</a>"
         for e in eps
     )
+    # 유튜브 계정이 연결된 상태면 계정 박스/메뉴를 아예 숨김
     side_acct_box = (
-        f"<a href='{PREFIX}/accounts' style='display:block;background:#132218;border:2px solid #1f7a4a;border-radius:14px;padding:12px 14px;color:#fff'>"
-        f"<div style='font-size:16px;color:#8de3a8;font-weight:900'>🟢 유튜브 채널 연결됨</div>"
-        f"<div style='font-weight:900;font-size:17px;margin-top:3px'>{esc(yt_ch.get('title') or '한성쇼케이스')}</div></a>"
+        ""
         if yt_ok
-        else f"<a href='{PREFIX}/accounts' style='display:block;background:#261515;border:2px solid #a32d2d;border-radius:14px;padding:12px 14px;color:#fff'>"
-             f"<div style='font-size:16px;color:#ff9d9d;font-weight:900'>🔴 유튜브 채널 미연결</div>"
-             f"<div style='font-weight:900;font-size:16.5px;margin-top:3px;color:#D4F25A'>여기를 눌러 채널 연결 →</div></a>"
+        else f"<div class='side-acct'><a href='{PREFIX}/oauth/start' onclick='return openGoogleOAuthPopup(event)' style='display:block;background:#261515;border:2px solid #a32d2d;border-radius:14px;padding:12px 14px;color:#fff'>"
+             f"<div style='font-size:15px;color:#ff9d9d;font-weight:900'>🔴 유튜브 계정 미연결</div>"
+             f"<div style='font-weight:900;font-size:16px;margin-top:3px;color:#D4F25A'>채널 연결하기 →</div></a></div>"
     )
 
     return f"""<!doctype html>
@@ -391,48 +369,31 @@ def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
 </head><body>
 <header class="top">
   <a href="{PREFIX}" class="lg">한성쇼케이스 유튜브</a>
-  <span class="mdb">유튜브 자동제작</span>
   <div class="pg">{esc(title)}</div>
 </header>
 <nav class="side">
   <div class="brand">
     <a href="{PREFIX}" class="b-title">한성쇼케이스 유튜브</a>
-    <span class="b-sub">유튜브 영상 자동제작</span>
   </div>
 
-  <div class="sec-lbl">1. 영상 기획 · 보관함</div>
-  <a href="{PREFIX}" class="nav-it {'on' if nav=='home' else ''}">
-    <span class="ic">🏠</span><span>전체 현황 (홈)</span><span class="sub">{len(eps)}편</span>
-  </a>
-  <a href="{PREFIX}/plan" class="nav-it {'on' if nav=='plan' else ''}">
+  <a href="{PREFIX}/plan" class="nav-it {'on' if nav in ('home','plan') else ''}">
     <span class="ic">✨</span><span>새 영상 만들기</span>
   </a>
-  <a href="{PREFIX}/sources" class="nav-it {'on' if nav=='sources' else ''}">
-    <span class="ic">📁</span><span>현장 영상 보관함</span><span class="sub">{src_cnt}개</span>
-  </a>
-
-  <div class="sec-lbl">2. 대본 승인 · 영상 제작</div>
   <a href="{PREFIX}/ep/{esc(cur_ep)}" class="nav-it {'on' if nav=='ep' else ''}">
-    <span class="ic">📋</span><span>제목·썸네일·대본 승인</span><span class="sub">{esc(cur_ep.upper())}</span>
+    <span class="ic">📋</span><span>제목 · 썸네일 · 대본</span><span class="sub">{esc(cur_ep.upper())}</span>
   </a>
   <a href="{PREFIX}/ep/{esc(cur_ep)}/produce" class="nav-it {'on' if nav=='produce' else ''}">
-    <span class="ic">🎬</span><span>영상 자동 제작</span><span class="sub">8단계</span>
+    <span class="ic">🎬</span><span>영상 제작 · 완성본</span>
   </a>
-
-  <div class="sec-lbl">3. 유튜브 올리기 · 설정</div>
   <a href="{PREFIX}/history" class="nav-it {'on' if nav=='history' else ''}">
-    <span class="ic">📜</span><span>발행 내역 · 업로드</span><span class="sub">{pub_cnt}/{len(eps)}</span>
-  </a>
-  <a href="{PREFIX}/accounts" class="nav-it {'on' if nav=='accounts' else ''}">
-    <span class="ic">🔗</span><span>유튜브 계정 연결</span><span class="sub">{'완료' if yt_ok else '필요'}</span>
+    <span class="ic">📺</span><span>유튜브 업로드 · 내역</span>
   </a>
 
   <div class="side-ep">
-    <div class="sec-lbl" style="padding-top:0">회차 바로 선택</div>
+    <div class="sec-lbl" style="padding-top:0">작업 회차 선택</div>
     <div class="side-ep-list">{ep_links}</div>
   </div>
-
-  <div class="side-acct">{side_acct_box}</div>
+  {side_acct_box}
 </nav>
 <div id="toast" class="toast"></div>
 <div class="wrap">{conn_bar}{body_html}</div>
@@ -459,8 +420,8 @@ def _list_drive_source_videos():
         sz_mb = f.stat().st_size / 1e6
         th_name = f"{f.parent.name}__{f.stem}.jpg"
         has_th = (C.SOURCE / "thumbs" / th_name).exists()
-        folder_label = "정육쇼케이스 신규 폴더" if "1qP9F" in f.parent.name else (
-            "정육평대 영상 폴더" if "10uD6" in f.parent.name else "현장 촬영 폴더"
+        folder_label = "정육쇼케이스" if "1qP9F" in f.parent.name else (
+            "정육평대" if "10uD6" in f.parent.name else "현장 영상"
         )
         out.append({
             "rel": rel,
@@ -474,172 +435,13 @@ def _list_drive_source_videos():
         raw_cat = C.read_json(C.SOURCE / "drive_catalog.json", []) or []
         for item in raw_cat:
             fl = str(item.get("folder_label") or "")
-            item["folder_label"] = re.sub(r"\([^)]*\)", "", fl).strip() or "현장 촬영 폴더"
+            item["folder_label"] = re.sub(r"\([^)]*\)", "", fl).strip() or "현장 영상"
         return raw_cat
     return out
 
 
-# ---------------- 1) 대시보드 (전체 현황 + 회차별 진행 카드) ----------------
-
-def render_home():
-    eps = E.list_eps()
-    drv = C.read_json(DRIVE_STATE_FILE, {}) or {}
-    drv_running = drv.get("state") == "running"
-    src_vids = _list_drive_source_videos()
-    hist = Y.list_publish_history()
-    yt_st = Y.get_account_status(force_check=False)
-    yt_ok = bool(yt_st.get("connected"))
-    yt_ch = yt_st.get("channel") or {}
-
-    ep_cards = []
-    any_gen_running = False
-    confirmed_cnt = 0
-    final_cnt = 0
-    pub_cnt = sum(1 for h in hist if h["yt_state"] == "published")
-
-    for ep in reversed(eps):
-        s = E.summary(ep)
-        meta = G.get_meta(ep)
-        cfm = meta.get("confirm") or {}
-        c_title = bool(cfm.get("title"))
-        c_thumb = bool(cfm.get("thumb"))
-        c_script = bool(cfm.get("script"))
-        c_cnt = sum([c_title, c_thumb, c_script])
-        if c_cnt == 3:
-            confirmed_cnt += 1
-        if s["has_final"]:
-            final_cnt += 1
-        if meta.get("gen_state") == "running":
-            any_gen_running = True
-        st_list = S.get_stages_state(ep)
-        bars = "".join(
-            "<i class='%s'></i>" % ("on" if x["state"] == "done" else "cur" if x["state"] == "running" else "err" if x["state"] == "error" else "")
-            for x in st_list
-        )
-        mins = round(s["chars"] / 6.9 / 60, 1) if s["chars"] else 0
-        th_html = (
-            f'<a href="{PREFIX}/ep/{esc(ep)}"><img src="{PREFIX}/media/{esc(ep)}/thumbnail.jpg?t={int(s["mtime"])}" alt="{esc(ep)}"></a>'
-            if s["has_thumb"]
-            else '<div style="aspect-ratio:16/9;background:#22252e;border-radius:12px;display:flex;align-items:center;justify-content:center" class="muted">썸네일 준비 중...</div>'
-        )
-        next_action_txt = (
-            "지금 할 일: 1단계 제목 승인하기" if not c_title else
-            "지금 할 일: 2단계 썸네일 승인하기" if not c_thumb else
-            "지금 할 일: 3단계 대본 승인하기" if not c_script else
-            ("지금 할 일: 유튜브에 영상 올리기" if s["has_final"] else "지금 할 일: 영상 자동 제작 시작하기")
-        )
-        next_action_href = (
-            f"{PREFIX}/ep/{esc(ep)}" if c_cnt < 3 else
-            (f"{PREFIX}/history" if s["has_final"] else f"{PREFIX}/ep/{esc(ep)}/produce")
-        )
-        rec = Y.get_publish_record(ep)
-        yt_badge = (
-            f"<a href='{esc(rec.get('url'))}' target='_blank' class='bd done'>📺 유튜브 게시 완료 ↗</a>"
-            if rec.get("url")
-            else ("<span class='bd ok'>🎬 완성 영상 준비됨 (업로드 가능)</span>" if s["has_final"] else "<span class='bd unk'>유튜브 올리기 전</span>")
-        )
-        ep_cards.append(f"""
-        <div class="card">
-          <div class="ep-row">
-            <div>{th_html}</div>
-            <div>
-              <div class="row" style="margin-bottom:8px">
-                <b style="font-size:21px;color:#D4F25A">{esc(ep.upper())}</b>
-                <span class="bd {esc(s['kind'])}">{esc(s['status'])}</span>
-                <span class="bd {'ok' if c_cnt==3 else 'wait'}">승인 단계 {c_cnt}/3 완료</span>
-                {yt_badge}
-              </div>
-              <div style="font-size:21px;font-weight:900;margin-bottom:8px;line-height:1.4">
-                <a href="{PREFIX}/ep/{esc(ep)}" style="color:#fff">{esc(s['title'] or '(제목 생성 중)')}</a>
-              </div>
-              <div class="muted">주제: <b>{esc(meta.get('keyword') or '-')}</b> · 대본 길이 {s['chars']:,}자 (약 {mins}분 분량)</div>
-              <div class="steps" title="영상 제작 8단계 진행률">{bars}</div>
-              <div class="row" style="margin-top:12px">
-                <a class="btn pri" href="{next_action_href}">👉 {esc(next_action_txt)} →</a>
-                <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}">📋 제목·썸네일·대본 보기</a>
-                <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}/produce">🎬 영상 제작 화면</a>
-              </div>
-            </div>
-          </div>
-        </div>
-        """)
-
-    acct_alert = (
-        f"""<div class="card" style="background:#132218;border-color:#1f7a4a">
-          <div class="row" style="justify-content:space-between">
-            <div>
-              <b style="color:#8de3a8;font-size:19px">🟢 한성쇼케이스 유튜브 채널 연결됨: {esc(yt_ch.get('title'))}</b>
-              <div class="muted" style="margin-top:4px">구독자 {esc(yt_ch.get('subscriber_count','0'))}명 · 총 영상 {esc(yt_ch.get('video_count','0'))}개 · 완성된 영상을 [발행 내역] 메뉴에서 바로 유튜브에 올릴 수 있습니다.</div>
-            </div>
-            <a href="{PREFIX}/accounts" class="btn sm">계정 연결 설정 보기</a>
-          </div>
-        </div>"""
-        if yt_ok
-        else f"""<div class="card" style="background:#261717;border-color:#a32d2d">
-          <div class="row" style="justify-content:space-between">
-            <div>
-              <b style="color:#ff9d9d;font-size:19px">🔴 한성쇼케이스 유튜브 채널 로그인이 아직 안 되어 있습니다</b>
-              <div class="muted" style="margin-top:4px">대본·썸네일·목소리·영상 제작 도구는 모두 정상입니다. 완성된 영상을 유튜브에 바로 올리시려면 오른쪽 버튼을 눌러 한성쇼케이스 유튜브 계정으로 로그인해 주세요.</div>
-            </div>
-            <div class="row">
-              <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri">🔑 구글 로그인으로 유튜브 채널 연결하기 →</a>
-              <a href="{PREFIX}/accounts" class="btn sm">연결 상태 보기</a>
-            </div>
-          </div>
-        </div>"""
-    )
-
-    body = f"""
-    <div class="page-hd">
-      <div>
-        <h1>🏠 한성쇼케이스 유튜브 전체 현황</h1>
-        <div class="ph-sub">왼쪽 메뉴에서 원하는 작업을 고르시거나, 아래 회차 카드에서 <b>[👉 지금 할 일]</b> 노란 버튼을 누르시면 다음 순서로 바로 이동합니다.</div>
-      </div>
-      <div class="row">
-        <a href="{PREFIX}/plan" class="btn pri">✨ 새 영상 만들기</a>
-        <a href="{PREFIX}/history" class="btn">📜 발행 내역 · 유튜브 올리기</a>
-      </div>
-    </div>
-
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <div class="k-lbl">📁 현장 촬영 영상</div>
-        <div class="k-val">{len(src_vids)}개</div>
-        <div class="k-sub">구글 드라이브 자동 수집</div>
-      </div>
-      <div class="kpi-card">
-        <div class="k-lbl">📋 전체 기획 회차</div>
-        <div class="k-val">{len(eps)}편</div>
-        <div class="k-sub">대본 승인 완료 {confirmed_cnt}편</div>
-      </div>
-      <div class="kpi-card">
-        <div class="k-lbl">🎬 완성된 영상</div>
-        <div class="k-val">{final_cnt}편</div>
-        <div class="k-sub">고화질 가로형 영상</div>
-      </div>
-      <div class="kpi-card">
-        <div class="k-lbl">📺 유튜브 게시 완료</div>
-        <div class="k-val">{pub_cnt}편</div>
-        <div class="k-sub">{'채널 정상 연결됨' if yt_ok else '유튜브 계정 연결 대기'}</div>
-      </div>
-    </div>
-
-    {acct_alert}
-
-    <div class="row" style="justify-content:space-between;margin-top:20px">
-      <h2 style="margin:0">회차별 진행 현황 ({len(eps)}편)</h2>
-      <a href="{PREFIX}/plan" class="btn pri">+ 새 회차 영상 만들기</a>
-    </div>
-    {"".join(ep_cards) or "<div class='card muted'>등록된 회차가 없습니다.</div>"}
-    """
-    cur_ep = eps[-1] if eps else "ep01"
-    return page_wrap("전체 현황 (홈)", body, nav="home", cur_ep=cur_ep, auto_poll_sec=4 if (drv_running or any_gen_running) else 0)
-
-
-# ---------------- 1-B) 새 영상 기획 · 생성 화면 (/hansung/plan) ----------------
-
-def render_plan(preselect_rel=""):
-    eps = E.list_eps()
+def _render_create_form_card(preselect_rel=""):
+    """영상 선택 + 키워드 + 간략한 내용 → 제목·썸네일 문구 3개·대본 생성 폼."""
     src_vids = _list_drive_source_videos()
     init_checked_cnt = 0
     drv_cards = []
@@ -650,175 +452,141 @@ def render_plan(preselect_rel=""):
         th_box = (
             f"<img src='{v['thumb']}' alt='{esc(v['name'])}' loading='lazy'>"
             if v["thumb"]
-            else "<div style='aspect-ratio:16/9;background:#101218;border-radius:7px;display:flex;align-items:center;justify-content:center' class='muted'>🎬 현장 영상</div>"
+            else "<div style='aspect-ratio:16/9;background:#101218;border-radius:7px;display:flex;align-items:center;justify-content:center' class='muted'>🎬 영상</div>"
         )
         drv_cards.append(f"""
         <label class="drv-card" data-folder="{esc(v['folder'], True)}">
           {th_box}
           <div class="row" style="justify-content:space-between;gap:6px">
             <input type="checkbox" name="drv_vid" value="{esc(v['rel'], True)}" data-folder="{esc(v['folder'], True)}" {"checked" if is_chk else ""} onchange="updateSelectedCount()">
-            <b style="font-size:16.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{esc(v['name'], True)}">{esc(v['name'])}</b>
-            <span class="muted">{v['mb']:.0f}MB</span>
-          </div>
-          <div class="row" style="justify-content:space-between">
-            <span class="muted">{esc(v['folder_label'])}</span>
-            <a href="{PREFIX}/source_media/{esc(v['rel'])}" target="_blank" onclick="event.stopPropagation()">▶ 영상 보기</a>
+            <b style="font-size:15.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{esc(v['name'], True)}">{esc(v['name'])}</b>
+            <a href="{PREFIX}/source_media/{esc(v['rel'])}" target="_blank" onclick="event.stopPropagation()" style="font-size:14px">▶보기</a>
           </div>
         </label>
         """)
 
-    drv_grid_html = "".join(drv_cards) or "<div class='muted' style='padding:14px'>보관된 현장 영상이 없습니다.</div>"
-    body = f"""
-    <div class="page-hd">
-      <div>
-        <h1>✨ 새 영상 만들기 (제목 · 썸네일 · 대본 자동 작성)</h1>
-        <div class="ph-sub">① 사용할 현장 영상을 고르고 → ② 주제를 누르거나 입력한 뒤 → ③ 맨 아래 노란 버튼을 누르시면 제목 5개, 썸네일 3종, 대본이 자동으로 만들어집니다.</div>
-      </div>
-      <a href="{PREFIX}/sources" class="btn sm">📁 현장 영상 보관함 전체보기</a>
-    </div>
-
+    drv_grid_html = "".join(drv_cards) or "<div class='muted' style='padding:12px'>보관된 현장 영상이 없습니다.</div>"
+    return f"""
     <div class="card srcbox">
       <form onsubmit="createEpisodeForm(event)">
         <div class="row" style="justify-content:space-between">
-          <label style="font-weight:900;font-size:20px;color:#D4F25A">
-            ① 이번 영상에 쓸 현장 촬영 영상 고르기 (현재 <span id="sel_vid_cnt">{init_checked_cnt}</span>개 선택됨 / 전체 {len(src_vids)}개)
+          <label style="font-weight:900;font-size:19px;color:#D4F25A">
+            ① 영상 고르기 (<span id="sel_vid_cnt">{init_checked_cnt}</span>개 선택됨)
           </label>
           <div class="row">
-            <button type="button" class="sm flt-btn pri" data-f="" onclick="filterDriveCards('')">전체 폴더 보기</button>
-            <button type="button" class="sm flt-btn" data-f="drive_1qP9F" onclick="filterDriveCards('drive_1qP9F')">정육쇼케이스 신규 폴더</button>
-            <button type="button" class="sm flt-btn" data-f="drive_10uD6" onclick="filterDriveCards('drive_10uD6')">정육평대 영상 폴더</button>
-            <button type="button" class="sm" onclick="document.querySelectorAll('input[name=drv_vid]').forEach(function(c,i){{c.checked=(i<6)}});updateSelectedCount()">최신 6개 자동 선택</button>
-            <button type="button" class="sm" onclick="selectFolderVids('', false)">선택 모두 해제</button>
+            <button type="button" class="sm flt-btn pri" data-f="" onclick="filterDriveCards('')">전체 ({len(src_vids)})</button>
+            <button type="button" class="sm flt-btn" data-f="drive_1qP9F" onclick="filterDriveCards('drive_1qP9F')">정육쇼케이스</button>
+            <button type="button" class="sm flt-btn" data-f="drive_10uD6" onclick="filterDriveCards('drive_10uD6')">정육평대</button>
+            <button type="button" class="sm" onclick="document.querySelectorAll('input[name=drv_vid]').forEach(function(c,i){{c.checked=(i<6)}});updateSelectedCount()">최신 6개 선택</button>
+            <button type="button" class="sm" onclick="selectFolderVids('', false)">전체 해제</button>
           </div>
         </div>
         <div class="drv-grid" style="margin-top:10px">{drv_grid_html}</div>
 
-        <div style="margin-top:18px;padding-top:14px;border-top:1px solid #282c36">
-          <label style="font-weight:900;font-size:20px;color:#D4F25A">② 어떤 주제로 영상을 만들까요? (아래 추천 주제 버튼을 누르면 자동 입력됩니다)</label>
-          <div class="topic-chips">
-            <button type="button" class="sm" onclick="fillPresetTopic('정육 쇼케이스 라지에이터 청소와 여름철 온도 관리법','한 달 1회 라지에이터 먼지 청소, 기계실 통풍 간격 확보')">👆 라지에이터 청소 · 온도 관리법</button>
-            <button type="button" class="sm" onclick="fillPresetTopic('설치 현장에서 꼭 확인해야 할 쇼케이스 체크리스트 5가지','바닥 수평 맞추기, 배수 호스 물 빠짐, 단독 전원 콘센트 확인')">👆 설치 현장 필수 체크리스트 5가지</button>
-            <button type="button" class="sm" onclick="fillPresetTopic('정육점 직냉식 vs 간냉식 쇼케이스 우리 매장 선택 기준','고기 수분·색감 유지 비교, 대면형과 오픈형 매장별 추천')">👆 직냉식 vs 간냉식 선택 기준</button>
-            <button type="button" class="sm" onclick="fillPresetTopic('여름철 쇼케이스 유리창 습기·결로 생기는 진짜 이유와 해결법','복층 페어 유리 단열 확인, 매장 습도와 문 밀착 점검')">👆 유리창 습기 · 결로 해결법</button>
-            <button type="button" class="sm" onclick="fillPresetTopic('중고 쇼케이스 살 때 속지 않고 상태 확인하는 방법','콤프레서 소리, 제조 연식 명판, 가스 배관 누설 확인법')">👆 중고 쇼케이스 고를 때 확인법</button>
+        <div class="r2" style="margin-top:16px;padding-top:14px;border-top:1px solid #282c36">
+          <div>
+            <label style="font-weight:900;font-size:18px;color:#D4F25A">② 키워드</label>
+            <input type="text" id="new_kw" placeholder="예: 정육 쇼케이스 구매 체크리스트 7가지" required>
           </div>
-          <div class="r2">
-            <div>
-              <label style="font-weight:800;font-size:17px;color:#fff">영상 주제 (직접 수정하셔도 됩니다)</label>
-              <input type="text" id="new_kw" placeholder="예: 정육 쇼케이스 라지에이터 청소와 설치 현장 체크리스트" required>
-            </div>
-            <div>
-              <label style="font-weight:800;font-size:17px;color:#e4e7ee">추가로 강조할 내용 (비워두셔도 됩니다)</label>
-              <input type="text" id="new_notes" placeholder="예: 먼지 청소 주기, 설치 현장 수평·배선 확인">
-            </div>
+          <div>
+            <label style="font-weight:900;font-size:18px;color:#D4F25A">③ 간략한 내용 (어떤 내용으로 할지)</label>
+            <input type="text" id="new_notes" placeholder="예: 직냉식·간냉식 차이, 라지에이터 위치, 유리 결로, LED 조명, A/S 확인법">
           </div>
         </div>
 
-        <details style="margin-top:12px">
-          <summary>📁 내 컴퓨터나 휴대폰에 있는 영상 파일 추가로 올리기 (선택사항)</summary>
-          <div class="in">
-            <input type="file" id="new_files" accept="video/*" multiple>
-          </div>
-        </details>
-
-        <div class="row" style="margin-top:18px;justify-content:flex-end">
-          <button type="submit" id="btn_create_ep" class="pri" style="min-height:60px;font-size:20px;padding:0 28px">✨ 선택한 영상으로 제목 · 썸네일 · 대본 한 번에 만들기 →</button>
+        <div class="row" style="margin-top:14px;justify-content:space-between">
+          <input type="file" id="new_files" accept="video/*" multiple style="display:none">
+          <button type="button" class="sm" onclick="document.getElementById('new_files').click()">+ 내 컴퓨터 영상 추가</button>
+          <button type="submit" id="btn_create_ep" class="pri" style="min-height:56px;font-size:19px;padding:0 28px">✨ 제목 · 썸네일 문구 3개 · 대본 만들기 →</button>
         </div>
       </form>
     </div>
     """
-    cur_ep = eps[-1] if eps else "ep01"
-    return page_wrap("새 영상 만들기", body, nav="plan", cur_ep=cur_ep)
 
 
-# ---------------- 1-C) 드라이브 소재 보관함 화면 (/hansung/sources) ----------------
+# ---------------- 1) 홈 & 새 영상 만들기 ----------------
 
-def render_sources():
+def render_home():
     eps = E.list_eps()
     drv = C.read_json(DRIVE_STATE_FILE, {}) or {}
     drv_running = drv.get("state") == "running"
-    src_vids = _list_drive_source_videos()
-    cnt_1qp = sum(1 for v in src_vids if "1qP9F" in v["folder"])
-    cnt_10u = sum(1 for v in src_vids if "10uD6" in v["folder"])
+    any_gen_running = False
 
-    drv_info = ""
-    if drv.get("msg"):
-        clean_msg = re.sub(r"\([^)]*\)", "", str(drv.get("msg") or "")).strip()
-        drv_info += f"<div style='margin-top:8px;font-weight:800;color:#D4F25A'>{esc(clean_msg)} <span class='muted'>({esc(drv.get('updated_at',''))})</span></div>"
-
-    cards = []
-    for v in src_vids:
-        th_box = (
-            f"<img src='{v['thumb']}' alt='{esc(v['name'])}' loading='lazy'>"
-            if v["thumb"]
-            else "<div style='aspect-ratio:16/9;background:#101218;border-radius:7px;display:flex;align-items:center;justify-content:center' class='muted'>🎬 현장 영상</div>"
+    ep_cards = []
+    for ep in reversed(eps):
+        s = E.summary(ep)
+        meta = G.get_meta(ep)
+        if meta.get("gen_state") == "running":
+            any_gen_running = True
+        rec = Y.get_publish_record(ep)
+        th_html = (
+            f'<a href="{PREFIX}/ep/{esc(ep)}"><img src="{PREFIX}/media/{esc(ep)}/thumbnail.jpg?t={int(s["mtime"])}" alt="{esc(ep)}"></a>'
+            if s["has_thumb"]
+            else '<div style="aspect-ratio:16/9;background:#22252e;border-radius:12px;display:flex;align-items:center;justify-content:center" class="muted">썸네일</div>'
         )
-        cards.append(f"""
-        <div class="drv-card" data-folder="{esc(v['folder'], True)}" style="cursor:default">
-          {th_box}
-          <div class="row" style="justify-content:space-between;gap:6px">
-            <b style="font-size:17px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{esc(v['name'], True)}">{esc(v['name'])}</b>
-            <span class="bd unk">{v['mb']:.0f}MB</span>
-          </div>
-          <div class="muted">{esc(v['folder_label'])}</div>
-          <div class="row" style="justify-content:space-between;margin-top:6px">
-            <a href="{PREFIX}/source_media/{esc(v['rel'])}" target="_blank" class="btn sm">▶ 원본 보기</a>
-            <a href="{PREFIX}/plan?vid={esc(v['rel'])}" class="btn pri sm">✨ 이 영상으로 제작</a>
+        yt_badge = (
+            f"<a href='{esc(rec.get('url'))}' target='_blank' class='bd done'>📺 유튜브 업로드 완료 ↗</a>"
+            if rec.get("url")
+            else ("<span class='bd ok'>🎬 완성본 있음</span>" if s["has_final"] else "")
+        )
+        ep_cards.append(f"""
+        <div class="card">
+          <div class="ep-row">
+            <div>{th_html}</div>
+            <div>
+              <div class="row" style="margin-bottom:6px">
+                <b style="font-size:20px;color:#D4F25A">{esc(ep.upper())}</b>
+                {yt_badge}
+              </div>
+              <div style="font-size:20px;font-weight:900;margin-bottom:10px">
+                <a href="{PREFIX}/ep/{esc(ep)}" style="color:#fff">{esc(s['title'] or '(제목 생성 중)')}</a>
+              </div>
+              <div class="row">
+                <a class="btn pri sm" href="{PREFIX}/ep/{esc(ep)}">📋 제목 · 썸네일 문구 3개 · 대본 열기</a>
+                <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}/produce">🎬 영상 제작</a>
+                <a class="btn sm" href="{PREFIX}/history">📺 유튜브 올리기</a>
+              </div>
+            </div>
           </div>
         </div>
         """)
 
     body = f"""
-    <div class="page-hd">
-      <div>
-        <h1>📁 현장 촬영 영상 보관함 (총 {len(src_vids)}개)</h1>
-        <div class="ph-sub">구글 드라이브 폴더 2곳에 새 현장 영상을 올리시면 3분마다 자동으로 이곳에 가져옵니다.</div>
-      </div>
-      <div class="row">
-        <button type="button" class="pri" onclick="toast('구글 드라이브에서 새 영상을 확인하고 가져옵니다...');api(P+'/api/drive/sync_now',{{}},'reload')" {"disabled" if drv_running else ""}>
-          {"⏳ 새 영상 가져오는 중..." if drv_running else "🔄 지금 새 영상 확인 · 가져오기"}
-        </button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <div>
-          <b style="font-size:19px;color:#D4F25A">☁ 자동 연결된 구글 드라이브 폴더 (2곳)</b>
-          <div class="muted" style="margin-top:6px;line-height:1.8">
-            1) <a href="https://drive.google.com/drive/folders/1qP9Fmfj3nLa8V8wiqAc2u7I_pcm_cmuj" target="_blank"><b>① 정육쇼케이스 신규 촬영 폴더 열기 ↗</b></a> (현재 {cnt_1qp}개 보관 중)<br>
-            2) <a href="https://drive.google.com/drive/folders/10uD6Im91oR7OjuZQjof0nHWGveVBzReQ" target="_blank"><b>② 정육평대 촬영 영상 폴더 열기 ↗</b></a> (현재 {cnt_10u}개 보관 중)
-          </div>
-        </div>
-        <span class="bd {'mk' if drv_running else 'ok'}">{'⏳ 새 영상 확인 중' if drv_running else '🟢 3분마다 자동 수집 켜짐'}</span>
-      </div>
-      {drv_info}
-    </div>
-
-    <div class="row" style="justify-content:space-between;margin:16px 0 10px">
-      <div class="row">
-        <button type="button" class="sm flt-btn pri" data-f="" onclick="filterDriveCards('')">전체 영상 보기 ({len(src_vids)}개)</button>
-        <button type="button" class="sm flt-btn" data-f="drive_1qP9F" onclick="filterDriveCards('drive_1qP9F')">① 정육쇼케이스 신규 폴더 ({cnt_1qp}개)</button>
-        <button type="button" class="sm flt-btn" data-f="drive_10uD6" onclick="filterDriveCards('drive_10uD6')">② 정육평대 영상 폴더 ({cnt_10u}개)</button>
-      </div>
-      <a href="{PREFIX}/plan" class="btn pri">✨ 여러 영상 골라서 새 회차 만들기 →</a>
-    </div>
-
-    <div class="drv-grid full">{"".join(cards)}</div>
+    {_render_create_form_card()}
+    <h2 style="margin:20px 0 10px">작업 중인 회차 ({len(eps)}편)</h2>
+    {"".join(ep_cards) or "<div class='card muted'>등록된 회차가 없습니다.</div>"}
     """
     cur_ep = eps[-1] if eps else "ep01"
-    return page_wrap("현장 영상 보관함", body, nav="sources", cur_ep=cur_ep, auto_poll_sec=4 if drv_running else 0)
+    return page_wrap("새 영상 만들기", body, nav="home", cur_ep=cur_ep, auto_poll_sec=4 if (drv_running or any_gen_running) else 0)
 
 
-# ---------------- 2) 회차 순차 컨펌 화면 (반드시 1.제목 → 2.썸네일 → 3.대본 → 4.편집 순서대로 잠금 해제) ----------------
+def render_plan(preselect_rel=""):
+    eps = E.list_eps()
+    cur_ep = eps[-1] if eps else "ep01"
+    return page_wrap("새 영상 만들기", _render_create_form_card(preselect_rel), nav="plan", cur_ep=cur_ep)
+
+
+def render_sources():
+    return render_plan()
+
+
+# ---------------- 2) 제목 · 썸네일 문구 3개 · 대본 작업 화면 (/hansung/ep/<ep>) ----------------
 
 def _split_script_sections(md):
-    """script.md 본문을 섹션별(## 소제목 단위)로 쪼개 개별 부분 수정 UI를 붙일 수 있게 한다."""
+    """script.md 본문을 섹션별(## 소제목 단위)로 쪼개고 내부 확인용 근거 섹션은 제외한다."""
     head, rest = (md.split("\n---", 1) + [""])[:2] if "\n---" in md else ("", md)
     body = rest.split("\n---\n", 1)[0] if "\n---\n" in rest else rest
     blocks = re.split(r"(?m)^(?=## )", body.lstrip("\r\n"))
-    blocks = [b for b in blocks if b.strip()]
-    return head, blocks
+    clean_blocks = []
+    for b in blocks:
+        b_str = b.strip()
+        if not b_str:
+            continue
+        first_line = b_str.splitlines()[0]
+        if "근거" in first_line or "확인이 필요한 사실" in first_line:
+            continue
+        clean_blocks.append(b_str)
+    return head, clean_blocks
 
 
 def render_ep_detail(ep):
@@ -829,70 +597,26 @@ def render_ep_detail(ep):
     meta = G.get_meta(ep)
     cfm = meta.get("confirm") or {"title": False, "thumb": False, "script": False}
     c_title = bool(cfm.get("title"))
-    c_thumb = bool(cfm.get("thumb")) and c_title
-    c_script = bool(cfm.get("script")) and c_title and c_thumb
-    c_all = (c_title and c_thumb and c_script)
+    c_thumb = bool(cfm.get("thumb"))
+    c_script = bool(cfm.get("script"))
 
     gen_state = meta.get("gen_state") or "done"
     gen_running = (gen_state == "running")
 
-    # 품질·사실 규칙 게이트
-    rules = R.check_episode_rules(ep)
-    pass_cnt = sum(1 for r in rules if r["ok"])
-    rule_items = "".join(
-        f"<div class='rule-item {'pass' if r['ok'] else 'warn'}'>"
-        f"<div><b>{'✓' if r['ok'] else '⚠'} [{esc(r['id'])}] {esc(r['title'])}</b></div>"
-        f"<div class='muted' style='margin-top:4px'>{esc(r['detail'])}</div></div>"
-        for r in rules
-    )
-
-    # 현재 진행해야 할 순차 단계 계산
-    cur_step = 1 if not c_title else (2 if not c_thumb else (3 if not c_script else 4))
-    open_s1 = "open" if cur_step == 1 else ""
-    open_s2 = "open" if cur_step == 2 else ""
-    open_s3 = "open" if cur_step == 3 else ""
-    open_s4 = "open" if cur_step == 4 else ""
-
-    # 상단 4단계 순차 스텝퍼 표시
-    stepper_html = f"""
-    <div class="step-flow">
-      <div class="sf-box {'done' if c_title else ('cur' if cur_step==1 else '')}">
-        <div style="font-size:16px;color:#c7ccd6;font-weight:800">순서 1</div>
-        <div style="font-weight:900;font-size:18px;color:{'#9be6b2' if c_title else '#D4F25A'}">① 제목 승인</div>
-        <div class="muted">{'✓ 승인 완료' if c_title else '👉 지금 승인해 주세요'}</div>
-      </div>
-      <div class="sf-box {'done' if c_thumb else ('cur' if cur_step==2 else '')}">
-        <div style="font-size:16px;color:#c7ccd6;font-weight:800">순서 2</div>
-        <div style="font-weight:900;font-size:18px;color:{'#9be6b2' if c_thumb else ('#D4F25A' if cur_step==2 else '#999')}">② 썸네일 승인</div>
-        <div class="muted">{'✓ 승인 완료' if c_thumb else ('👉 지금 승인해 주세요' if cur_step==2 else '🔒 1단계 제목 승인 후 열림')}</div>
-      </div>
-      <div class="sf-box {'done' if c_script else ('cur' if cur_step==3 else '')}">
-        <div style="font-size:16px;color:#c7ccd6;font-weight:800">순서 3</div>
-        <div style="font-weight:900;font-size:18px;color:{'#9be6b2' if c_script else ('#D4F25A' if cur_step==3 else '#999')}">③ 대본 승인</div>
-        <div class="muted">{'✓ 승인 완료' if c_script else ('👉 지금 승인해 주세요' if cur_step==3 else '🔒 2단계 썸네일 승인 후 열림')}</div>
-      </div>
-      <div class="sf-box {'cur' if cur_step==4 else ''}">
-        <div style="font-size:16px;color:#c7ccd6;font-weight:800">순서 4</div>
-        <div style="font-weight:900;font-size:18px;color:{'#D4F25A' if c_all else '#999'}">④ 영상 자동 제작</div>
-        <div class="muted">{'🔓 제작 시작 가능' if c_all else '🔒 1~3단계 모두 승인 후 열림'}</div>
-      </div>
-    </div>
-    """
-
-    # --- 1단계: 제목 후보 선택 & 직접 편집 & 컨펌 ---
+    # --- ① 유튜브 제목 ---
     cands = meta.get("title_candidates") or ([s["title"]] if s["title"] else [])
     if s["title"] and s["title"] not in cands:
         cands = [s["title"]] + cands
     cand_rows = "".join(
         f"""<div class="cand-item {'on' if c == s['title'] else ''}" onclick="document.getElementById('title_inp').value={json.dumps(c, ensure_ascii=False)};api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:{json.dumps(c, ensure_ascii=False)}}},'reload')">
-          <span class="bd {'ok' if c == s['title'] else 'unk'}">후보 {idx+1}</span>
+          <span class="bd {'ok' if c == s['title'] else 'unk'}">{idx+1}</span>
           <span style="font-weight:800;flex:1">{esc(c)}</span>
-          {"<span class='bd wait'>현재 선택됨</span>" if c == s["title"] else "<span class='muted'>누르면 이 제목으로 변경</span>"}
+          {"<span class='bd ok'>선택됨</span>" if c == s["title"] else ""}
         </div>"""
         for idx, c in enumerate(cands)
     )
 
-    # --- 2단계: 썸네일 시안 선택 & 실시간 문구 수정 재렌더링 & 컨펌 ---
+    # --- ② 썸네일 문구 3개 (A / B / C) ---
     t_vars = meta.get("thumb_variants") or []
     chosen_tid = str(meta.get("chosen_thumb") or "A").upper()
     cur_tv = next((v for v in t_vars if str(v.get("id")).upper() == chosen_tid), t_vars[0] if t_vars else {
@@ -902,402 +626,157 @@ def render_ep_detail(ep):
     ts_now = int(time.time())
 
     var_cards = []
-    for v in t_vars[:3]:
-        vid = str(v.get("id") or "A").upper()
+    for idx, v in enumerate(t_vars[:3]):
+        vid = str(v.get("id") or ("A", "B", "C")[idx]).upper()
         vf_name = f"thumbnail_{vid}.jpg"
         vf_exists = (C.ep_dir(ep) / vf_name).exists()
         img_url = f"{PREFIX}/media/{esc(ep)}/{esc(vf_name)}?t={ts_now}" if vf_exists else f"{PREFIX}/media/{esc(ep)}/thumbnail.jpg?t={ts_now}"
         is_on = (vid == chosen_tid)
+        q_txt = f"{v.get('quote_white','')}{v.get('quote_green','')}".strip()
+        l1_txt = str(v.get("line1") or "").strip()
+        l2_txt = str(v.get("line2") or "").strip()
         var_cards.append(f"""
-        <div class="{'v-on' if is_on else ''}" style="background:#12141a;padding:12px;border-radius:14px;border:2px solid {'#D4F25A' if is_on else '#282c36'}">
-          <img src="{img_url}" alt="시안 {esc(vid)}">
-          <div class="row" style="justify-content:space-between;margin-top:8px">
-            <b style="font-size:18px">시안 {esc(vid)} ({esc(v.get('label',''))})</b>
+        <div class="{'v-on' if is_on else ''}" style="background:#12141a;padding:14px;border-radius:14px;border:2px solid {'#D4F25A' if is_on else '#282c36'}">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <b style="font-size:18px;color:#D4F25A">썸네일 문구 {idx+1} ({esc(vid)}안)</b>
             <button type="button" class="sm {'pri' if is_on else ''}" onclick="api(P+'/api/ep/select_thumb',{{ep:'{esc(ep)}',variant_id:'{esc(vid)}'}},'reload')">
-              {"✓ 현재 선택된 표지" if is_on else f"시안 {esc(vid)}로 선택하기"}
+              {"✓ 선택됨" if is_on else "이 문구 선택"}
             </button>
           </div>
-          <div class="muted" style="margin-top:6px">
-            "{esc(v.get('quote_white',''))}{esc(v.get('quote_green',''))}" / {esc(v.get('line1',''))} · {esc(v.get('line2',''))}
+          <div style="background:#181b22;border:1px solid #2b303c;border-radius:10px;padding:10px 12px;margin-bottom:10px;line-height:1.55">
+            {f'<div style="font-size:15.5px;color:#cfd4df">"{esc(q_txt)}"</div>' if q_txt else ''}
+            <div style="font-size:18px;font-weight:900;color:#7be382">{esc(l1_txt)}</div>
+            <div style="font-size:20px;font-weight:900;color:#fff">{esc(l2_txt)}</div>
           </div>
+          <img src="{img_url}" alt="썸네일 {esc(vid)}" style="border-radius:10px;width:100%">
         </div>
         """)
 
-    alts_html = ""
-
-    # --- 3단계: 대본 섹션별 보기 & 섹션별 부분 수정 & 바탕화면 저장 & 컨펌 ---
-    head_html, _ = E.render_script_html(md)
+    # --- ③ 대본 ---
     _, sec_blocks = _split_script_sections(md)
-    mins = round(s["chars"] / 6.9 / 60, 1) if s["chars"] else 0
-    sec_total = int(round(s["chars"] / 6.9)) if s["chars"] else 0
-    m_part, s_part = divmod(sec_total, 60)
-
     sec_html_list = []
     for idx, blk in enumerate(sec_blocks):
-        first_ln = blk.splitlines()[0].lstrip("# ").strip() if blk.splitlines() else f"문단 {idx+1}"
         _, rendered_blk = E.render_script_html("---\n" + blk)
         sec_html_list.append(f"""
         <div class="sec-card">
-          <div class="row" style="justify-content:space-between">
-            <span class="bd unk">대본 {idx+1}/{len(sec_blocks)}번째 문단</span>
-            <button type="button" class="sm" onclick="var bx=document.getElementById('pfix_{idx}');bx.style.display=(bx.style.display==='none'?'block':'none')">✏ 이 문단만 내용 고치기</button>
+          <div class="row" style="justify-content:flex-end">
+            <button type="button" class="sm" onclick="var bx=document.getElementById('pfix_{idx}');bx.style.display=(bx.style.display==='none'?'block':'none')">✏ 문단 수정</button>
           </div>
           <div>{rendered_blk}</div>
-          <div id="pfix_{idx}" style="display:none;margin-top:12px;padding-top:12px;border-top:1px dashed #323644">
-            <div class="muted" style="margin-bottom:6px"><b>[{esc(first_ln)}]</b> 문단만 고칩니다 (다른 문단은 그대로 유지됩니다).</div>
+          <div id="pfix_{idx}" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #323644">
             <div class="row">
-              <input type="text" id="pfix_inp_{idx}" placeholder="예: 말투를 더 친근하게 바꾸고, 여름철 습기 사례를 한 줄 추가해 줘" style="flex:1">
-              <button type="button" class="pri sm" onclick="var v=document.getElementById('pfix_inp_{idx}').value.trim();if(!v){{toast('고칠 내용을 입력해 주세요',true);return;}}toast('해당 문단만 고치는 중...');api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},instruction:v}},'reload')">이 문단 수정 적용</button>
+              <input type="text" id="pfix_inp_{idx}" placeholder="수정할 내용을 입력해 주세요" style="flex:1">
+              <button type="button" class="pri sm" onclick="var v=document.getElementById('pfix_inp_{idx}').value.trim();if(!v){{toast('내용을 입력해 주세요',true);return;}}toast('수정 중...');api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},instruction:v}},'reload')">적용</button>
             </div>
           </div>
         </div>
         """)
 
-    # --- 4단계: 컨펌 완료 후 1~8단계 순차 영상 편집 ---
     st_list = S.get_stages_state(ep)
     any_stage_running = any(x["state"] == "running" for x in st_list)
-    bars = "".join(
-        "<i class='%s'></i>" % ("on" if x["state"] == "done" else "cur" if x["state"] == "running" else "err" if x["state"] == "error" else "")
-        for x in st_list
-    )
-    stage_mini_rows = "".join(
-        f"<div class='row' style='justify-content:space-between;padding:9px 12px;background:#12141a;border-radius:10px;margin:6px 0'>"
-        f"<span><b>{esc(x['title'])}</b> <span class='muted'>— {esc(x['msg'])}</span></span>"
-        f"<span class='bd {'ok' if x['state']=='done' else 'mk' if x['state']=='running' else 'fix' if x['state']=='error' else 'unk'}'>{esc('완료' if x['state']=='done' else '진행중' if x['state']=='running' else '대기')}</span></div>"
-        for x in st_list
-    )
 
     gen_banner = ""
     if gen_running:
         gen_banner = f"""
         <div class="card srcbox" style="background:#232110">
-          <div style="font-size:20px;font-weight:900;color:#D4F25A">⏳ 선택한 영상과 주제로 제목 · 썸네일 · 대본을 만들고 있습니다...</div>
-          <div class="muted" style="margin-top:6px">{esc(meta.get('gen_msg') or '잠시만 기다려 주세요 (자동으로 새로고침됩니다)...')}</div>
-        </div>
-        """
-    elif gen_state == "error":
-        gen_banner = f"""
-        <div class="card" style="border-color:#a32d2d;background:#261313">
-          <div style="font-size:19px;font-weight:900;color:#ff9d9d">⚠ 생성 중 오류 발생: {esc(meta.get('gen_msg'))}</div>
-        </div>
-        """
-
-    fb_items = E.feedback_list(ep)
-    fb_html = ""
-    if fb_items:
-        rows = "".join(
-            f"<div class='card' style='background:#13151a;margin:8px 0'><div style='font-weight:800;color:#D4F25A'>{esc(it['head'])}</div><div style='white-space:pre-wrap;margin-top:4px'>{esc(it['body'])}</div></div>"
-            for it in reversed(fb_items)
-        )
-        fb_html = f"<details><summary>과거 수정 요청 메모 기록 ({len(fb_items)}건)</summary><div class='in'>{rows}</div></details>"
-
-    thumb_confirm_btn = (
-        f"""<button type="button" class="{'ok' if c_thumb else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">
-          {"✓ 2단계 썸네일 승인됨 (다시 고르려면 클릭)" if c_thumb else "✓ 2단계: 이 썸네일로 승인 완료 (3단계 대본으로 →)"}
-        </button>"""
-        if c_title
-        else """<button type="button" disabled>🔒 1단계 제목을 먼저 승인해 주세요</button>"""
-    )
-
-    script_confirm_btn = (
-        f"""<button type="button" class="{'ok' if c_script else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:{'false' if c_script else 'true'},auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">
-          {"✓ 3단계 대본 승인됨 (해제)" if c_script else "✓ 3단계: 대본 최종 승인 완료 (영상 제작 열기 →)"}
-        </button>"""
-        if (c_title and c_thumb)
-        else """<button type="button" disabled>🔒 1단계 제목과 2단계 썸네일을 먼저 승인해 주세요</button>"""
-    )
-
-    # 60대 맞춤형: 맨 위 "지금 하실 일" 왕버튼 배너
-    if cur_step == 1:
-        hero_box = f"""
-        <div class="guide-hero">
-          <div>
-            <div class="gh-step">👉 지금 하실 일 (순서 1 / 3)</div>
-            <div class="gh-title">① 유튜브 제목을 확인하고 오른쪽 노란 승인 버튼을 눌러 주세요</div>
-            <div class="gh-desc">현재 선택된 제목: <b>{esc(s['title'])}</b> (아래에서 다른 후보로 바꾸실 수도 있습니다)</div>
-          </div>
-          <button type="button" class="pri" style="min-height:60px;font-size:19px;padding:0 26px" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:true,auto_edit:true}},'reload')">
-            ✓ 1단계: 현재 제목으로 승인하기 →
-          </button>
-        </div>
-        """
-    elif cur_step == 2:
-        hero_box = f"""
-        <div class="guide-hero">
-          <div>
-            <div class="gh-step">👉 지금 하실 일 (순서 2 / 3)</div>
-            <div class="gh-title">② 썸네일 표지 그림(시안 A·B·C)을 확인하고 승인 버튼을 눌러 주세요</div>
-            <div class="gh-desc">현재 선택된 표지: <b>시안 {esc(chosen_tid)}</b> (아래에서 시안 A·B·C를 비교하거나 글자를 고칠 수 있습니다)</div>
-          </div>
-          <button type="button" class="pri" style="min-height:60px;font-size:19px;padding:0 26px" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:true,auto_edit:true}},'reload')">
-            ✓ 2단계: 현재 썸네일로 승인하기 →
-          </button>
-        </div>
-        """
-    elif cur_step == 3:
-        hero_box = f"""
-        <div class="guide-hero">
-          <div>
-            <div class="gh-step">👉 지금 하실 일 (순서 3 / 3)</div>
-            <div class="gh-title">③ 아래 대본 내용을 읽어보시고 최종 승인 버튼을 눌러 주세요</div>
-            <div class="gh-desc">대본 길이: {s['chars']:,}자 (약 {m_part}분 {s_part}초 분량) · 고치고 싶은 문단이 있으면 [✏ 이 문단만 내용 고치기]를 누르세요.</div>
-          </div>
-          <button type="button" class="pri" style="min-height:60px;font-size:19px;padding:0 26px" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:true,auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">
-            ✓ 3단계: 대본 최종 승인 완료하기 →
-          </button>
-        </div>
-        """
-    else:
-        hero_box = f"""
-        <div class="guide-hero" style="background:#132519;border-color:#1f7a4a">
-          <div>
-            <div class="gh-step" style="color:#8de3a8">✓ 1단계 제목 · 2단계 썸네일 · 3단계 대본 승인이 모두 끝났습니다!</div>
-            <div class="gh-title">이제 오른쪽 버튼을 누르시면 영상 자동 제작(1~8단계)이 시작됩니다</div>
-            <div class="gh-desc">목소리 녹음, 자막 생성, 색감 보정, 영상 합치기까지 자동으로 진행됩니다.</div>
-          </div>
-          <button type="button" class="pri" style="min-height:60px;font-size:19px;padding:0 26px" {"disabled" if any_stage_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
-            {"⏳ 영상 자동 제작 진행 중..." if any_stage_running else "🚀 영상 자동 제작 시작하기 →"}
-          </button>
+          <div style="font-size:19px;font-weight:900;color:#D4F25A">⏳ 제목 · 썸네일 문구 3개 · 대본 생성 중...</div>
+          <div class="muted" style="margin-top:4px">{esc(meta.get('gen_msg') or '')}</div>
         </div>
         """
 
     body = f"""
-    <div class="page-hd">
-      <div>
-        <h1>📋 {esc(ep.upper())} 제목 · 썸네일 · 대본 승인하기</h1>
-        <div class="ph-sub">① 제목 → ② 썸네일 표지 → ③ 대본 순서대로 확인하고 승인 버튼을 누르시면 ④ 영상 제작이 시작됩니다.</div>
-      </div>
-      <div class="row">
-        <a href="{PREFIX}/ep/{esc(ep)}/produce" class="btn sm">🎬 영상 제작 화면 →</a>
-        <a href="{PREFIX}/history" class="btn sm">📜 발행 내역 · 업로드</a>
-      </div>
-    </div>
     {render_ep_switcher(ep, "")}
     {gen_banner}
-    {hero_box}
 
+    <!-- ① 유튜브 제목 -->
     <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <div class="row">
-          <b style="font-size:21px;color:#D4F25A">{esc(ep.upper())} 진행 단계 한눈에 보기</b>
-          <span class="bd {esc(s['kind'])}">{esc(s['status'])}</span>
-        </div>
-        <div class="row">
-          <label class="row" style="color:#e0e3ec;cursor:pointer">
-            <input type="checkbox" id="chk_auto_edit" {"checked" if meta.get("auto_edit_on_confirm", True) else ""}>
-            <span>3단계 대본 승인 시 바로 영상 제작 시작하기</span>
-          </label>
-        </div>
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <b style="font-size:21px;color:#D4F25A">① 유튜브 제목</b>
+        <button type="button" class="{'ok' if c_title else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:true,auto_edit:false}},'reload')">
+          {"✓ 제목 확정됨" if c_title else "✓ 이 제목으로 확정"}
+        </button>
       </div>
-      {stepper_html}
-      <div class="row" style="margin-top:10px">
-        <button type="button" class="sm" onclick="api(P+'/api/ep/undo',{{ep:'{esc(ep)}'}},'reload')">↩ 직전 승인 상태로 되돌리기</button>
-        <button type="button" class="sm" onclick="api(P+'/api/ep/copy_txt',{{ep:'{esc(ep)}'}})">📋 대본 글자 파일로 바탕화면에 저장</button>
+      <div class="row" style="margin-bottom:10px">
+        <input type="text" id="title_inp" value="{esc(s['title'], True)}" style="flex:1;font-weight:800;font-size:19px">
+        <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">제목 수정 저장</button>
       </div>
+      <div class="cand-list">{cand_rows}</div>
     </div>
 
-    <!-- ① 1단계: 제목 -->
-    <details class="stage-box" {open_s1}>
-      <summary>
-        <span class="bd {'ok' if c_title else 'wait'}">순서 1</span>
-        <span>① 유튜브 제목 고르기 · 승인</span>
-        <span class="bd {'ok' if c_title else 'wait'}">{'✓ 1단계 승인 완료' if c_title else '👉 1단계 승인 대기'}</span>
-      </summary>
-      <div class="in">
-        <div class="muted" style="margin-bottom:8px">아래 추천 제목 5개 중 마음에 드는 것을 누르시거나 글자를 직접 고친 뒤 <b>[✓ 1단계 제목 승인 완료]</b>를 눌러 주세요:</div>
+    <!-- ② 썸네일 문구 3개 -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <b style="font-size:21px;color:#D4F25A">② 썸네일 문구 3개 (A / B / C)</b>
+        <button type="button" class="{'ok' if c_thumb else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:true,auto_edit:false}},'reload')">
+          {"✓ 썸네일 확정됨" if c_thumb else "✓ 선택한 썸네일 확정"}
+        </button>
+      </div>
+      <div class="alt-grid">{"".join(var_cards)}</div>
+
+      <details style="margin-top:12px">
+        <summary>✏ 선택한 썸네일({esc(chosen_tid)}안) 문구 직접 수정하기</summary>
+        <div class="in">
+          <div class="r2">
+            <div>
+              <label class="muted">상단 따옴표 앞부분 (흰색)</label>
+              <input type="text" id="th_qw" value="{esc(cur_tv.get('quote_white',''), True)}">
+            </div>
+            <div>
+              <label class="muted">상단 따옴표 뒷부분 (초록색)</label>
+              <input type="text" id="th_qg" value="{esc(cur_tv.get('quote_green',''), True)}">
+            </div>
+          </div>
+          <div class="r2">
+            <div>
+              <label class="muted">첫째 줄 문구</label>
+              <input type="text" id="th_l1" value="{esc(cur_tv.get('line1',''), True)}">
+            </div>
+            <div>
+              <label class="muted">둘째 줄 핵심 문구</label>
+              <input type="text" id="th_l2" value="{esc(cur_tv.get('line2',''), True)}">
+            </div>
+          </div>
+          <input type="hidden" id="th_lbl" value="{esc(cur_tv.get('label','제조사'), True)}">
+          <input type="hidden" id="th_col" value="{esc(cur_tv.get('line2_color','MINT'), True)}">
+          <div class="row" style="margin-top:8px;justify-content:flex-end">
+            <button type="button" class="pri sm" onclick="toast('썸네일 다시 생성 중...');api(P+'/api/ep/rerender_thumb',{{ep:'{esc(ep)}',variant_id:'{esc(chosen_tid)}',label:document.getElementById('th_lbl').value,quote_white:document.getElementById('th_qw').value,quote_green:document.getElementById('th_qg').value,line1:document.getElementById('th_l1').value,line2:document.getElementById('th_l2').value,line2_color:document.getElementById('th_col').value}},'reload')">문구 반영하기</button>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ③ 대본 -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <b style="font-size:21px;color:#D4F25A">③ 유튜브 대본</b>
         <div class="row">
-          <input type="text" id="title_inp" value="{esc(s['title'], True)}" style="flex:1;font-weight:800;font-size:18px">
-          <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">직접 고친 제목 저장</button>
-          <button type="button" class="{'ok' if c_title else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:{'false' if c_title else 'true'},auto_edit:document.getElementById('chk_auto_edit').checked}},'reload')">
-            {"✓ 1단계 제목 승인됨 (해제)" if c_title else "✓ 1단계: 이 제목으로 승인 완료 (2단계로 →)"}
+          <button type="button" class="{'ok' if c_script else 'pri'}" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:true,auto_edit:false}},'reload')">
+            {"✓ 대본 확정됨" if c_script else "✓ 대본 확정"}
+          </button>
+          <button type="button" class="pri" {"disabled" if any_stage_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
+            {"⏳ 영상 제작 중..." if any_stage_running else "🎬 영상 제작 시작 →"}
           </button>
         </div>
-        <div class="muted" style="margin-top:12px"><b>추천 제목 후보 ({len(cands)}개) — 누르면 바로 적용됩니다:</b></div>
-        <div class="cand-list">{cand_rows}</div>
       </div>
-    </details>
-
-    <!-- ② 2단계: 썸네일 -->
-    <details class="stage-box" {open_s2}>
-      <summary>
-        <span class="bd {'ok' if c_thumb else ('wait' if c_title else 'unk')}">순서 2</span>
-        <span>② 유튜브 표지 그림(썸네일) 고르기 · 승인</span>
-        <span class="bd {'ok' if c_thumb else ('wait' if c_title else 'unk')}">{'✓ 2단계 승인 완료' if c_thumb else ('👉 2단계 승인 대기' if c_title else '🔒 1단계 제목 승인 필요')}</span>
-      </summary>
-      <div class="in">
-        {"" if c_title else "<div class='card' style='background:#332312;border-color:#8a6220'><b>🔒 위의 1단계(제목)를 먼저 승인해 주세요.</b> 제목이 확정되면 2단계 썸네일 승인 버튼이 열립니다.</div>"}
-        <div class="row" style="justify-content:space-between">
-          <div class="muted">현재 크게 보이는 대표 표지 그림 (선택된 시안: <b>시안 {esc(chosen_tid)}</b>)</div>
-          {thumb_confirm_btn}
-        </div>
-        {f'<img class="thumb-big" src="{PREFIX}/media/{esc(ep)}/thumbnail.jpg?t={ts_now}" alt="썸네일">' if s["has_thumb"] else '<div class="muted">표지 그림을 준비 중입니다.</div>'}
-
-        <div style="margin-top:14px;font-weight:900;font-size:19px;color:#D4F25A">🎨 표지 그림 시안 3가지 (A / B / C) — 마음에 드는 시안의 [선택하기]를 누르세요</div>
-        <div class="alt-grid">{"".join(var_cards)}</div>
-
-        <details style="margin-top:14px">
-          <summary>🖌 표지 그림 속 글자나 색상 직접 고쳐서 다시 그리기</summary>
-          <div class="in">
-            <div class="r2">
-              <div>
-                <label class="muted">왼쪽 위 짧은 꼬리표 (2~4글자)</label>
-                <input type="text" id="th_lbl" value="{esc(cur_tv.get('label','제조사'), True)}">
-              </div>
-              <div>
-                <label class="muted">맨 아래 큰 글씨 색상</label>
-                <select id="th_col">
-                  <option value="MINT" {"selected" if cur_tv.get("line2_color")=="MINT" else ""}>민트빛 흰색</option>
-                  <option value="GOLD" {"selected" if cur_tv.get("line2_color")=="GOLD" else ""}>노란 황금색</option>
-                  <option value="RED" {"selected" if cur_tv.get("line2_color")=="RED" else ""}>빨간색 강조</option>
-                </select>
-              </div>
-            </div>
-            <div class="r2">
-              <div>
-                <label class="muted">맨 위 따옴표 앞부분 (흰색 글씨)</label>
-                <input type="text" id="th_qw" value="{esc(cur_tv.get('quote_white',''), True)}">
-              </div>
-              <div>
-                <label class="muted">맨 위 따옴표 뒷부분 (초록색 글씨)</label>
-                <input type="text" id="th_qg" value="{esc(cur_tv.get('quote_green',''), True)}">
-              </div>
-            </div>
-            <div class="r2">
-              <div>
-                <label class="muted">아래 첫째 줄 (초록색 큰 글씨)</label>
-                <input type="text" id="th_l1" value="{esc(cur_tv.get('line1',''), True)}">
-              </div>
-              <div>
-                <label class="muted">아래 둘째 줄 (가장 큰 핵심 문구)</label>
-                <input type="text" id="th_l2" value="{esc(cur_tv.get('line2',''), True)}">
-              </div>
-            </div>
-            <div class="row" style="margin-top:10px;justify-content:flex-end">
-              <button type="button" class="pri" onclick="toast('표지 그림을 새로 그리는 중입니다...');api(P+'/api/ep/rerender_thumb',{{ep:'{esc(ep)}',variant_id:'{esc(chosen_tid)}',label:document.getElementById('th_lbl').value,quote_white:document.getElementById('th_qw').value,quote_green:document.getElementById('th_qg').value,line1:document.getElementById('th_l1').value,line2:document.getElementById('th_l2').value,line2_color:document.getElementById('th_col').value}},'reload')">🖌 고친 글자로 표지 그림 다시 그리기</button>
-            </div>
-          </div>
-        </details>
-      </div>
-    </details>
-
-    <!-- ③ 3단계: 대본 -->
-    <details class="stage-box" {open_s3}>
-      <summary>
-        <span class="bd {'ok' if c_script else ('wait' if (c_title and c_thumb) else 'unk')}">순서 3</span>
-        <span>③ 대본 읽어보기 · 문단별 수정 · 승인 (총 {s['chars']:,}자 · 약 {m_part}분 {s_part}초)</span>
-        <span class="bd {'ok' if c_script else ('wait' if (c_title and c_thumb) else 'unk')}">{'✓ 3단계 승인 완료' if c_script else ('👉 3단계 승인 대기' if (c_title and c_thumb) else '🔒 1·2단계 승인 필요')}</span>
-      </summary>
-      <div class="in">
-        {"" if (c_title and c_thumb) else "<div class='card' style='background:#332312;border-color:#8a6220'><b>🔒 1단계(제목)와 2단계(썸네일)를 먼저 순서대로 승인해 주세요.</b> 그다음 3단계 대본 최종 승인 버튼이 열립니다.</div>"}
-        <div class="row" style="justify-content:space-between;margin-bottom:10px">
-          <div class="muted">고치고 싶은 문단이 있으면 오른쪽의 <b>[✏ 이 문단만 내용 고치기]</b>를 눌러 원하는 방향을 적어 주세요.</div>
-          <div class="row">
-            <button type="button" class="sm" onclick="api(P+'/api/ep/copy_txt',{{ep:'{esc(ep)}'}})">📋 대본 바탕화면에 저장</button>
-            {script_confirm_btn}
-          </div>
-        </div>
-        <div style="margin-top:10px">{"".join(sec_html_list)}</div>
-      </div>
-    </details>
-
-    <!-- ④ 4단계: 컨펌 완료 후 순차 영상 편집 (1~8단계) -->
-    <details class="stage-box" {open_s4}>
-      <summary>
-        <span class="bd {'ok' if c_all else 'unk'}">순서 4</span>
-        <span>④ 승인 완료 후 영상 자동 제작 시작하기</span>
-        <span class="bd {'ok' if c_all else 'unk'}">{'🔓 제작 준비 완료 ✓' if c_all else '🔒 1~3단계 승인 대기'}</span>
-      </summary>
-      <div class="in">
-        {f'''
-        <div class="card" style="background:#152419;border-color:#1f7a4a;margin-top:4px">
-          <div class="row" style="justify-content:space-between">
-            <div>
-              <b style="font-size:19px">✓ 1.제목 → 2.썸네일 → 3.대본 승인이 모두 끝났습니다!</b>
-              <div class="muted">오른쪽 버튼을 누르시면 목소리 녹음부터 자막·색감 보정·최종 영상 완성까지 자동으로 진행됩니다.</div>
-            </div>
-            <div class="row">
-              <button type="button" class="pri" {"disabled" if any_stage_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
-                {"⏳ 영상 제작 진행 중..." if any_stage_running else "🚀 영상 자동 제작 시작하기"}
-              </button>
-              <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}/produce">영상 제작 상세 화면 →</a>
-            </div>
-          </div>
-          <div class="steps">{bars}</div>
-          {stage_mini_rows}
-        </div>
-        ''' if c_all else '''
-        <div class="card" style="background:#332312;border-color:#8a6220;margin-top:4px">
-          <b>🔒 아직 1~3단계 승인이 끝나지 않았습니다.</b>
-          <div class="muted">위의 <b>① 제목 승인 → ② 썸네일 승인 → ③ 대본 승인</b>을 순서대로 누르시면 이 단계가 열립니다.</div>
-        </div>
-        '''}
-      </div>
-    </details>
-
-    <details>
-      <summary>
-        <span>🛡 <b>유튜브 방송 품질 규칙 자동 점검</b></span>
-        <span class="bd {'ok' if pass_cnt==len(rules) else 'wait'}">{pass_cnt}/{len(rules)}개 통과</span>
-      </summary>
-      <div class="in">
-        <div class="rule-grid">{rule_items}</div>
-      </div>
-    </details>
-
-    <div class="card">
-      <div style="font-size:19px;font-weight:900;color:#D4F25A;margin-bottom:6px">💬 수정 요청 메모 남겨두기</div>
-      <div class="row">
-        <select id="fb_target" style="width:160px;flex:0 0 160px">
-          <option value="제목">제목</option>
-          <option value="썸네일">썸네일</option>
-          <option value="대본" selected>대본</option>
-          <option value="기타">기타</option>
-        </select>
-        <input type="text" id="fb_text" placeholder="고치고 싶은 부분이나 메모를 편하게 적어 주세요" style="flex:1">
-        <button type="button" class="dan sm" onclick="var t=document.getElementById('fb_text').value.trim();if(!t){{toast('메모 내용을 입력해 주세요',true);return;}}api(P+'/api/ep/feedback',{{ep:'{esc(ep)}',target:document.getElementById('fb_target').value,text:t}},'reload')">메모 저장</button>
-      </div>
+      <div>{"".join(sec_html_list)}</div>
     </div>
-    {fb_html}
     """
-    return page_wrap(f"{ep.upper()} 제목·썸네일·대본 승인", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if (gen_running or any_stage_running) else 0)
+    return page_wrap(f"{ep.upper()} 제목 · 썸네일 · 대본", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if (gen_running or any_stage_running) else 0)
 
 
-# ---------------- 3) 제작 8단계 상세 화면 ----------------
+# ---------------- 3) 영상 제작 · 완성본 화면 (/hansung/ep/<ep>/produce) ----------------
 
 def render_produce(ep):
     if not C.valid_ep(ep):
         return page_wrap("회차 없음", f"<div class='card'>존재하지 않는 회차입니다: {esc(ep)}</div>")
     s = E.summary(ep)
     st_list = S.get_stages_state(ep)
-    can_run = s["status"] in S.ALLOWED_RUN_STATUSES
     any_running = any(x["state"] == "running" for x in st_list)
     done_cnt = sum(1 for x in st_list if x["state"] == "done")
 
     bars = "".join(
         "<i class='%s'></i>" % ("on" if x["state"] == "done" else "cur" if x["state"] == "running" else "err" if x["state"] == "error" else "")
         for x in st_list
-    )
-
-    gate_banner = (
-        f"""<div class='guide-hero' style='background:#132519;border-color:#1f7a4a'>
-          <div>
-            <div class="gh-step" style="color:#8de3a8">👉 지금 하실 일 · 영상 자동 제작 ({done_cnt}/8단계 완료)</div>
-            <div class="gh-title">오른쪽 노란 버튼을 누르시면 1단계부터 8단계까지 한 번에 영상을 완성합니다</div>
-            <div class="gh-desc">현재 상태: <b>{esc(s['status'])}</b> · 중간에 다른 버튼을 누르실 필요 없이 자동으로 이어집니다.</div>
-          </div>
-          <button type="button" class="pri" style="min-height:60px;font-size:19px;padding:0 28px" {"disabled" if any_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'reload')">
-            {"⏳ 자동 영상 제작 진행 중..." if any_running else "🚀 1~8단계 한 번에 자동 제작 시작 →"}
-          </button>
-        </div>"""
-        if can_run
-        else f"""<div class='guide-hero' style='background:#332312;border-color:#d49b2a'>
-          <div>
-            <div class="gh-step">🔒 아직 제목 · 썸네일 · 대본 승인 전입니다</div>
-            <div class="gh-title">먼저 [제목·썸네일·대본 승인] 화면에서 1~3단계를 승인해 주세요</div>
-            <div class="gh-desc">승인이 끝나면 이곳에서 영상 자동 제작 버튼이 바로 열립니다.</div>
-          </div>
-          <a class="btn pri" style="min-height:58px;font-size:19px" href="{PREFIX}/ep/{esc(ep)}">📋 제목·썸네일·대본 승인하러 가기 →</a>
-        </div>"""
     )
 
     if s["has_final"]:
@@ -1307,137 +786,63 @@ def render_produce(ep):
         final_card = f"""
         <div class="card srcbox">
           <div class="row" style="justify-content:space-between">
-            <div style="font-size:21px;font-weight:900;color:#D4F25A">🎬 완성된 최종 영상 미리보기 ({sz_mb:.1f} MB)</div>
-            <a class="btn pri" href="{PREFIX}/history">📺 이 영상 유튜브에 올리러 가기 →</a>
+            <b style="font-size:21px;color:#D4F25A">🎬 완성된 영상 ({sz_mb:.1f} MB)</b>
+            <a class="btn pri" href="{PREFIX}/history">📺 유튜브에 올리기 →</a>
           </div>
           <video class="vplayer" controls preload="metadata" src="{PREFIX}/media/{esc(ep)}/final.mp4?t={mt}"></video>
         </div>
         """
     else:
-        final_card = """
-        <div class="card">
-          <div style="font-size:19px;font-weight:800;color:#e0e3ec">🎬 완성 영상 미리보기</div>
-          <div class="muted" style="margin-top:6px">위의 <b>[🚀 1~8단계 한 번에 자동 제작 시작]</b> 버튼을 눌러 8단계까지 완료되면 이곳에서 완성된 영상을 바로 재생해 보실 수 있습니다.</div>
-        </div>
-        """
+        final_card = ""
 
-    st_labels = {
-        "waiting": ("준비 완료", "unk"),
-        "not_ready": ("앞 단계 대기", "unk"),
-        "running": ("제작 중 ⏳", "mk"),
-        "done": ("완료 ✓", "ok"),
-        "error": ("다시 시도 필요", "fix"),
-    }
+    stage_rows = "".join(
+        f"<div class='row' style='justify-content:space-between;padding:8px 12px;background:#12141a;border-radius:10px;margin:6px 0'>"
+        f"<span><b>{esc(x['title'])}</b> <span class='muted'>— {esc(x['msg'])}</span></span>"
+        f"<button type='button' class='sm' onclick=\"api(P+'/api/stage/run',{{ep:'{esc(ep)}',num:{x['num']}}},'reload')\">▶ 실행</button></div>"
+        for x in st_list
+    )
 
-    cards = []
-    for x in st_list:
-        num = x["num"]
-        lab_txt, lab_cls = st_labels.get(x["state"], (x["state"], "unk"))
-        btn_disabled = "disabled" if (not can_run or x["state"] == "running" or not x["ready"]) else ""
-        log_box = f"<details {'open' if x['state'] in ('running','error') else ''}><summary>상세 진행 기록 보기</summary><div class='in'><pre class='log'>{esc(x['log_tail'])}</pre></div></details>" if x["log_tail"] else ""
-
-        cards.append(f"""
-        <div class="card">
-          <div class="row" style="justify-content:space-between">
-            <div class="row">
-              <b style="font-size:19px;color:#fff">{esc(x['title'])}</b>
-              <span class="bd {lab_cls}">{esc(lab_txt)}</span>
-            </div>
-            <div class="row">
-              <button type="button" class="sm" {btn_disabled} onclick="api(P+'/api/stage/run',{{ep:'{esc(ep)}',num:{num}}},'reload')">
-                {"⏳ 실행 중..." if x["state"] == "running" else f"▶ {num}단계만 실행"}
-              </button>
-            </div>
-          </div>
-          <div class="muted" style="margin-top:6px">{esc(x['desc'])}</div>
-          <div style="font-size:16.5px;margin-top:6px;color:{'#ff9d9d' if x['state']=='error' or not x['ready'] else '#9be6b2'}">진행 상태: {esc(x['msg'])}</div>
-          {log_box}
-        </div>
-        """)
-
-    upload_card = f"""
-    <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <div>
-          <div style="font-size:20px;font-weight:900">📺 유튜브 채널에 완성 영상 올리기</div>
-          <div class="muted">완성된 영상과 표지 그림, 설명글, 첫 댓글을 확인하고 유튜브 채널에 올립니다.</div>
-        </div>
-        <a class="btn pri" href="{PREFIX}/history">📜 발행 내역 · 유튜브 업로드 화면 열기 →</a>
-      </div>
-    </div>
-    """
-
-    head = f"""
-    <div class="page-hd">
-      <div>
-        <h1>🎬 {esc(ep.upper())} 영상 자동 제작 (8단계)</h1>
-        <div class="ph-sub">{esc(s['title'])} · 현재 상태: <b>{esc(s['status'])}</b></div>
-      </div>
-      <div class="row">
-        <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}">← 제목·썸네일·대본 화면</a>
-        <a class="btn sm" href="{PREFIX}/history">📜 발행 내역 · 업로드</a>
-      </div>
-    </div>
+    body = f"""
     {render_ep_switcher(ep, "/produce")}
     <div class="card">
       <div class="row" style="justify-content:space-between">
-        <b>전체 제작 진행률 ({done_cnt} / 8단계 완료)</b>
-        <span class="bd {esc(s['kind'])}">{esc(s['status'])}</span>
+        <div>
+          <b style="font-size:21px;color:#D4F25A">{esc(ep.upper())} · {esc(s['title'])}</b>
+          <div class="muted" style="margin-top:4px">진행률: {done_cnt} / 8단계 완료</div>
+        </div>
+        <div class="row">
+          <button type="button" class="pri" style="min-height:54px;font-size:18px;padding:0 24px" {"disabled" if any_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'reload')">
+            {"⏳ 영상 제작 중..." if any_running else "🚀 영상 자동 제작 시작"}
+          </button>
+          <a class="btn" href="{PREFIX}/history">📺 유튜브 업로드 화면 →</a>
+        </div>
       </div>
       <div class="steps">{bars}</div>
+      <details style="margin-top:12px">
+        <summary>제작 단계 상세 보기 ({done_cnt}/8)</summary>
+        <div class="in">{stage_rows}</div>
+      </details>
     </div>
+    {final_card}
     """
-    body = head + gate_banner + final_card + "".join(cards) + upload_card
-    return page_wrap(f"{ep.upper()} 영상 자동 제작", body, nav="produce", cur_ep=ep, auto_poll_sec=3 if any_running else 0)
+    return page_wrap(f"{ep.upper()} 영상 제작", body, nav="produce", cur_ep=ep, auto_poll_sec=3 if any_running else 0)
 
 
-# ---------------- 4) 발행 내역 · 유튜브 업로드 화면 (/hansung/history) ----------------
+# ---------------- 4) 유튜브 업로드 · 내역 화면 (/hansung/history) ----------------
 
 def render_history():
     eps = E.list_eps()
     cur_ep = eps[-1] if eps else "ep01"
     items = Y.list_publish_history()
-    yt_st = Y.get_account_status(force_check=False)
-    yt_ok = bool(yt_st.get("connected"))
-    yt_ch = yt_st.get("channel") or {}
 
-    pub_cnt = sum(1 for x in items if x["yt_state"] == "published")
-    rdy_cnt = sum(1 for x in items if x["has_final"] and x["yt_state"] != "published")
-    pend_cnt = len(items) - pub_cnt - rdy_cnt
-
-    priv_ko = {"public": "전체 공개", "unlisted": "검수용 일부공개", "private": "나만 보기(비공개)"}
+    priv_ko = {"public": "전체 공개", "unlisted": "일부공개", "private": "비공개"}
     yt_badge_map = {
-        "published": ("✓ 유튜브 게시됨", "done"),
+        "published": ("✓ 유튜브 업로드 완료", "done"),
         "uploading": ("⏳ 업로드 중...", "mk"),
-        "ready": ("🎬 완성 영상 준비됨 (업로드 가능)", "ok"),
+        "ready": ("🎬 업로드 가능", "ok"),
         "failed": ("✗ 업로드 실패", "fix"),
-        "pending": ("제작 · 승인 진행 중", "unk"),
+        "pending": ("영상 제작 전", "unk"),
     }
-
-    acct_banner = (
-        f"""<div class="card" style="background:#132218;border-color:#1f7a4a">
-          <div class="row" style="justify-content:space-between">
-            <div>
-              <b style="color:#8de3a8;font-size:19px">🟢 연결된 유튜브 채널: {esc(yt_ch.get('title'))}</b>
-              <div class="muted" style="margin-top:4px">구독자 {esc(yt_ch.get('subscriber_count','0'))}명 · 아래 카드에서 [📺 유튜브에 지금 올리기]를 누르면 영상·표지 그림·첫 댓글이 함께 올라갑니다.</div>
-            </div>
-            <a href="{PREFIX}/accounts" class="btn sm">채널 연결 설정</a>
-          </div>
-        </div>"""
-        if yt_ok
-        else f"""<div class="card" style="background:#261717;border-color:#a32d2d">
-          <div class="row" style="justify-content:space-between">
-            <div>
-              <b style="color:#ff9d9d;font-size:19px">🔴 아직 한성쇼케이스 유튜브 채널이 연결되지 않았습니다</b>
-              <div class="muted" style="margin-top:4px">버튼 한 번으로 유튜브에 자동 업로드하시려면 먼저 오른쪽 버튼을 눌러 한성쇼케이스 유튜브 채널을 연결해 주세요.</div>
-            </div>
-            <div class="row">
-              <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri">🔑 구글 로그인으로 유튜브 채널 연결하기 →</a>
-              <a href="{PREFIX}/accounts" class="btn sm">연결 상태 보기</a>
-            </div>
-          </div>
-        </div>"""
-    )
 
     cards = []
     for it in items:
@@ -1446,143 +851,66 @@ def render_history():
         th_html = (
             f'<img src="{PREFIX}/media/{esc(ep)}/thumbnail.jpg?t={it["mtime"]}" alt="{esc(ep)}">'
             if it["has_thumb"]
-            else '<div style="aspect-ratio:16/9;background:#22252e;border-radius:12px;display:flex;align-items:center;justify-content:center" class="muted">표지 그림 없음</div>'
+            else '<div style="aspect-ratio:16/9;background:#22252e;border-radius:12px;display:flex;align-items:center;justify-content:center" class="muted">썸네일</div>'
         )
-        mins = round(it["chars"] / 6.9 / 60, 1) if it["chars"] else 0
 
         pub_links = ""
         if it["url"]:
             pub_links = f"""
-            <div class="card" style="background:#101c16;border-color:#1f7a4a;margin-top:10px;padding:14px">
-              <div class="row" style="justify-content:space-between">
-                <div>
-                  <b style="color:#8de3a8;font-size:18px">✓ 유튜브 게시 완료 ({esc(priv_ko.get(it['privacy'], it['privacy']))})</b>
-                  <div class="muted">게시 일시: {esc(it['published_at'] or '-')} · 표지 그림: {'적용 완료 ✓' if it['thumb_set'] else '기본'} · 첫 댓글: {'등록 완료 ✓' if it['comment_id'] else '-'}</div>
-                </div>
-                <div class="row">
-                  <a href="{esc(it['url'])}" target="_blank" class="btn pri">▶ 유튜브에서 영상 보기 ↗</a>
-                  {f'<a href="{esc(it["studio_url"])}" target="_blank" class="btn sm">⚙ 유튜브 스튜디오 열기 ↗</a>' if it['studio_url'] else ''}
-                </div>
-              </div>
+            <div class="row" style="margin-top:8px">
+              <a href="{esc(it['url'])}" target="_blank" class="btn ok sm">▶ 유튜브에서 보기 ({esc(priv_ko.get(it['privacy'], it['privacy']))}) ↗</a>
             </div>
             """
         elif it["error"]:
-            pub_links = f"<div class='card' style='background:#291414;border-color:#a32d2d;margin-top:8px;padding:12px;color:#ff9d9d'><b>최근 업로드 안내:</b> {esc(it['error'])}</div>"
+            pub_links = f"<div style='color:#ff9d9d;margin-top:6px;font-size:15px'>{esc(it['error'])}</div>"
 
         cards.append(f"""
         <div class="card">
           <div class="ep-row">
             <div>{th_html}</div>
             <div>
-              <div class="row" style="justify-content:space-between;margin-bottom:8px">
-                <div class="row">
-                  <b style="font-size:21px;color:#D4F25A">{esc(ep.upper())}</b>
-                  <span class="bd {esc(it['ep_kind'])}">제작 상태: {esc(it['ep_status'])}</span>
-                  <span class="bd {'ok' if it['confirm_cnt']==3 else 'wait'}">승인 {it['confirm_cnt']}/3</span>
-                </div>
-                <div class="row">
-                  <span class="bd {yt_cls}">{esc(yt_txt)}</span>
-                </div>
+              <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                <b style="font-size:20px;color:#D4F25A">{esc(ep.upper())}</b>
+                <span class="bd {yt_cls}">{esc(yt_txt)}</span>
               </div>
-              <div style="font-size:20px;font-weight:900;line-height:1.4;margin-bottom:6px">{esc(it['title'])}</div>
-              <div class="muted">대본 {it['chars']:,}자 (약 {mins}분) · 완성 영상: <b>{'준비 완료 ✓' if it['has_final'] else '아직 제작 전'}</b></div>
+              <div style="font-size:20px;font-weight:900;margin-bottom:10px">{esc(it['title'])}</div>
               {pub_links}
-
-              <div class="row" style="margin-top:12px;justify-content:space-between">
+              <div class="row" style="margin-top:10px;justify-content:space-between">
                 <div class="row">
-                  <a href="{PREFIX}/ep/{esc(ep)}" class="btn sm">📋 대본 · 표지 보기</a>
-                  <a href="{PREFIX}/ep/{esc(ep)}/produce" class="btn sm">🎬 영상 제작 화면</a>
+                  <a href="{PREFIX}/ep/{esc(ep)}" class="btn sm">📋 제목·썸네일·대본</a>
+                  <a href="{PREFIX}/ep/{esc(ep)}/produce" class="btn sm">🎬 영상 제작</a>
                 </div>
                 <div class="row">
-                  <select id="yt_priv_{esc(ep)}" style="width:210px;margin:0">
-                    <option value="unlisted" {"selected" if it["privacy"]=="unlisted" else ""}>검수용 일부공개 (권장)</option>
-                    <option value="private" {"selected" if it["privacy"]=="private" else ""}>나만 보기 (비공개)</option>
+                  <select id="yt_priv_{esc(ep)}" style="width:170px;margin:0">
+                    <option value="unlisted" {"selected" if it["privacy"]=="unlisted" else ""}>일부공개</option>
+                    <option value="private" {"selected" if it["privacy"]=="private" else ""}>비공개</option>
                     <option value="public" {"selected" if it["privacy"]=="public" else ""}>전체 공개</option>
                   </select>
                   <button type="button" class="pri" onclick="publishToYoutube('{esc(ep)}')" {"disabled" if not it["has_final"] else ""}>
-                    {"📺 유튜브에 다시 올리기" if it["url"] else ("📺 유튜브에 지금 올리기" if it["has_final"] else "🔒 영상 제작 완료 후 업로드 가능")}
+                    {"📺 유튜브 다시 올리기" if it["url"] else ("📺 유튜브에 올리기" if it["has_final"] else "영상 제작 후 업로드 가능")}
                   </button>
                 </div>
               </div>
             </div>
           </div>
-
-          <details style="margin-top:12px">
-            <summary>📝 유튜브 제목 · 설명글 · 첫 댓글 확인/복사 및 유튜브 주소 직접 등록</summary>
+          <details style="margin-top:10px">
+            <summary>설명글 · 첫 댓글 확인</summary>
             <div class="in">
-              <div style="margin-top:8px">
-                <div class="row" style="justify-content:space-between">
-                  <label class="muted"><b>유튜브 영상 제목</b></label>
-                  <button type="button" class="sm" onclick="copyTextById('yt_title_{esc(ep)}','유튜브 제목')">📋 제목 복사하기</button>
-                </div>
-                <input type="text" id="yt_title_{esc(ep)}" value="{esc(it['title'], True)}">
-              </div>
-              <div class="r2" style="margin-top:8px">
-                <div>
-                  <div class="row" style="justify-content:space-between">
-                    <label class="muted"><b>유튜브 영상 설명글 (요약 · 안내 · 태그 포함)</b></label>
-                    <button type="button" class="sm" onclick="copyTextById('yt_desc_{esc(ep)}','유튜브 설명글')">📋 설명글 복사하기</button>
-                  </div>
-                  <textarea id="yt_desc_{esc(ep)}" style="min-height:160px">{esc(it['description'])}</textarea>
-                </div>
-                <div>
-                  <div class="row" style="justify-content:space-between">
-                    <label class="muted"><b>첫 댓글 (구독·댓글 참여 안내)</b></label>
-                    <button type="button" class="sm" onclick="copyTextById('yt_comm_{esc(ep)}','첫 댓글')">📋 댓글 복사하기</button>
-                  </div>
-                  <textarea id="yt_comm_{esc(ep)}" style="min-height:160px">{esc(it['comment'])}</textarea>
-                </div>
-              </div>
-              <div style="margin-top:12px;padding-top:12px;border-top:1px solid #262933">
-                <label class="muted"><b>직접 올리신 유튜브 영상 주소 기록해 두기</b></label>
-                <div class="row">
-                  <input type="text" id="yt_manual_url_{esc(ep)}" value="{esc(it['url'], True)}" placeholder="예: https://youtu.be/xxxxxxxxxxx" style="flex:1">
-                  <button type="button" class="ok" onclick="api(P+'/api/youtube/save_link',{{ep:'{esc(ep)}',url:document.getElementById('yt_manual_url_{esc(ep)}').value.trim(),privacy:document.getElementById('yt_priv_{esc(ep)}').value}},'reload')">✓ 게시 완료 주소 저장</button>
-                </div>
+              <input type="text" id="yt_title_{esc(ep)}" value="{esc(it['title'], True)}" style="margin-bottom:8px">
+              <div class="r2">
+                <textarea id="yt_desc_{esc(ep)}" style="min-height:110px">{esc(it['description'])}</textarea>
+                <textarea id="yt_comm_{esc(ep)}" style="min-height:110px">{esc(it['comment'])}</textarea>
               </div>
             </div>
           </details>
         </div>
         """)
 
-    body = f"""
-    <div class="page-hd">
-      <div>
-        <h1>📜 발행 내역 · 유튜브 업로드 관리</h1>
-        <div class="ph-sub">회차별 유튜브 게시 상태, 영상 바로가기, 설명글/댓글 복사 및 유튜브 업로드를 한곳에서 관리합니다.</div>
-      </div>
-    </div>
-
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <div class="k-lbl">📋 전체 회차</div>
-        <div class="k-val">{len(items)}편</div>
-        <div class="k-sub">기획된 전체 영상</div>
-      </div>
-      <div class="kpi-card">
-        <div class="k-lbl">📺 유튜브 게시 완료</div>
-        <div class="k-val">{pub_cnt}편</div>
-        <div class="k-sub">유튜브에 올라간 영상</div>
-      </div>
-      <div class="kpi-card">
-        <div class="k-lbl">🎬 업로드 대기</div>
-        <div class="k-val">{rdy_cnt}편</div>
-        <div class="k-sub">완성 영상 제작 완료</div>
-      </div>
-      <div class="kpi-card">
-        <div class="k-lbl">⏳ 승인 · 제작 중</div>
-        <div class="k-val">{pend_cnt}편</div>
-        <div class="k-sub">대본 승인 또는 제작 진행 중</div>
-      </div>
-    </div>
-
-    {acct_banner}
-    {"".join(cards) or "<div class='card muted'>등록된 회차가 없습니다.</div>"}
-    """
-    return page_wrap("발행 내역 · 업로드", body, nav="history", cur_ep=cur_ep)
+    body = "".join(cards) or "<div class='card muted'>등록된 회차가 없습니다.</div>"
+    return page_wrap("유튜브 업로드 · 내역", body, nav="history", cur_ep=cur_ep)
 
 
-# ---------------- 5) 계정 · 엔진 연동 관리 화면 (/hansung/accounts) ----------------
+# ---------------- 5) 계정 연결 화면 (/hansung/accounts - 직접 접속 시에만 표시) ----------------
 
 def render_accounts():
     eps = E.list_eps()
@@ -1590,124 +918,29 @@ def render_accounts():
     yt_st = Y.get_account_status(force_check=False)
     yt_ok = bool(yt_st.get("connected"))
     yt_ch = yt_st.get("channel") or {}
-    has_app = bool(yt_st.get("has_oauth_app"))
-    conns = R.check_connections()
-    src_vids = _list_drive_source_videos()
-
     if yt_ok:
-        yt_status_box = f"""
+        body = f"""
         <div class="card" style="background:#132218;border-color:#1f7a4a">
           <div class="row" style="justify-content:space-between">
-            <div class="row" style="gap:16px">
-              {f'<img src="{esc(yt_ch.get("thumbnail"))}" style="width:64px;height:64px;border-radius:50%;border:2px solid #D4F25A">' if yt_ch.get("thumbnail") else ''}
-              <div>
-                <div class="row">
-                  <span class="bd ok">🟢 한성쇼케이스 유튜브 채널 연결됨</span>
-                  <span class="muted">마지막 확인: {esc(yt_st.get('checked_at',''))}</span>
-                </div>
-                <div style="font-size:22px;font-weight:900;margin-top:6px">{esc(yt_ch.get('title'))}</div>
-                <div class="muted">구독자 {esc(yt_ch.get('subscriber_count','0'))}명 · 올라간 영상 {esc(yt_ch.get('video_count','0'))}개 · 누적 조회수 {esc(yt_ch.get('view_count','0'))}회</div>
-              </div>
+            <div>
+              <b style="font-size:20px;color:#8de3a8">🟢 유튜브 채널 연결됨: {esc(yt_ch.get('title'))}</b>
             </div>
             <div class="row">
-              <button type="button" class="sm" onclick="toast('채널 연결 상태를 다시 확인합니다...');api(P+'/api/youtube/check',{{}},'reload')">🔍 연결 다시 확인</button>
-              <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn sm">🔄 다른 유튜브 계정으로 바꾸기</a>
-              <button type="button" class="dan sm" onclick="if(confirm('한성쇼케이스 유튜브 채널 연결을 해제할까요?'))api(P+'/api/youtube/disconnect',{{}},'reload')">연결 해제</button>
+              <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn sm">다른 계정으로 변경</a>
+              <button type="button" class="dan sm" onclick="if(confirm('연결을 해제할까요?'))api(P+'/api/youtube/disconnect',{{}},'reload')">연결 해제</button>
             </div>
           </div>
         </div>
         """
     else:
-        yt_status_box = f"""
-        <div class="guide-hero" style="background:#261616;border-color:#D4F25A">
-          <div>
-            <div class="gh-step">👉 지금 하실 일 · 유튜브 채널 1회 로그인 연결</div>
-            <div class="gh-title">오른쪽 노란 버튼을 눌러 한성쇼케이스 유튜브 계정으로 로그인해 주세요</div>
-            <div class="gh-desc">
-              · 기존에 쓰시던 <b>로직남</b> 유튜브 채널과 절대 섞이지 않도록 한성쇼케이스 전용 연결 칸이 따로 분리되어 있습니다.<br>
-              · 버튼을 누르고 구글 로그인 화면에서 <b>한성쇼케이스 유튜브 채널</b>을 선택한 뒤 [허용]을 누르시면 연결이 끝납니다.
-            </div>
-          </div>
-          <div class="row">
-            <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri" style="min-height:60px;font-size:19px;padding:0 26px">🔑 구글 로그인으로 유튜브 채널 연결하기 →</a>
-            <button type="button" class="sm" onclick="toast('연결 상태를 다시 확인합니다...');api(P+'/api/youtube/check',{{}},'reload')">🔍 상태 새로고침</button>
-          </div>
-        </div>
-        """
-
-    engine_cards = "".join(
-        f"""
-        <div class="card" style="margin:0;background:#14161c;border-left:5px solid {'#1f7a4a' if c['ok'] else '#a32d2d'}">
+        body = f"""
+        <div class="card">
           <div class="row" style="justify-content:space-between">
-            <b style="font-size:18px">{'🟢' if c['ok'] else '🔴'} {esc(c['name'])}</b>
-            <span class="bd {'ok' if c['ok'] else 'fix'}">{'정상' if c['ok'] else '확인 필요'}</span>
+            <b>유튜브 채널 연결이 필요합니다</b>
+            <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri">🔑 구글 로그인으로 연결하기</a>
           </div>
-          <div class="muted" style="margin-top:6px">{esc(c['detail'])}</div>
         </div>
         """
-        for c in conns
-    )
-
-    body = f"""
-    <div class="page-hd">
-      <div>
-        <h1>🔗 유튜브 계정 및 자동 제작 도구 연결 관리</h1>
-        <div class="ph-sub">한성쇼케이스 유튜브 채널 연결 상태와 구글 드라이브 폴더, AI 목소리·자막·편집 도구가 정상인지 한눈에 확인합니다.</div>
-      </div>
-      <button type="button" class="pri" onclick="toast('전체 연결 상태를 다시 확인합니다...');api(P+'/api/youtube/check',{{}},'reload')">🔄 전체 연결 상태 다시 확인</button>
-    </div>
-
-    <h2>1. 한성쇼케이스 유튜브 채널 연결</h2>
-    {yt_status_box}
-
-    <h2>2. 구글 드라이브 현장 촬영 폴더 연결 (3분마다 자동 수집)</h2>
-    <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <div>
-          <div class="row">
-            <span class="bd ok">🟢 폴더 2곳 정상 연결됨</span>
-            <span class="muted">현재 총 <b>{len(src_vids)}개</b> 현장 영상 보관 중</span>
-          </div>
-          <div style="margin-top:10px;line-height:1.9">
-            · <a href="https://drive.google.com/drive/folders/1qP9Fmfj3nLa8V8wiqAc2u7I_pcm_cmuj" target="_blank"><b>① 정육쇼케이스 신규 촬영 폴더 열기 ↗</b></a><br>
-            · <a href="https://drive.google.com/drive/folders/10uD6Im91oR7OjuZQjof0nHWGveVBzReQ" target="_blank"><b>② 정육평대 촬영 영상 폴더 열기 ↗</b></a>
-          </div>
-        </div>
-        <div class="row">
-          <button type="button" class="sm" onclick="toast('구글 드라이브 새 영상을 확인합니다...');api(P+'/api/drive/sync_now',{{}},'reload')">🔄 지금 새 영상 확인</button>
-          <a href="{PREFIX}/sources" class="btn sm">📁 영상 보관함 보기</a>
-        </div>
-      </div>
-    </div>
-
-    <h2>3. 자동 영상 제작 도구 연결 현황 ({sum(1 for c in conns if c['ok'])}/{len(conns)}개 정상)</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">
-      {engine_cards}
-    </div>
-
-    <details style="margin-top:18px">
-      <summary>⚙ 관리자 전용: 유튜브 연결 키 직접 입력하기 (평소에는 열지 않으셔도 됩니다)</summary>
-      <div class="in">
-        <div class="r2">
-          <div>
-            <label class="muted">연결 앱 번호 (비워두면 기존 값 유지)</label>
-            <input type="text" id="yt_cid" placeholder="자동 설정되어 있습니다">
-          </div>
-          <div>
-            <label class="muted">연결 앱 보안키 (비워두면 기존 값 유지)</label>
-            <input type="password" id="yt_sec" placeholder="자동 설정되어 있습니다">
-          </div>
-        </div>
-        <div>
-          <label class="muted">유튜브 채널 인증 키</label>
-          <input type="password" id="yt_rt" placeholder="직접 입력할 때만 붙여넣기">
-        </div>
-        <div class="row" style="justify-content:flex-end;margin-top:8px">
-          <button type="button" class="pri sm" onclick="api(P+'/api/youtube/save_creds',{{client_id:document.getElementById('yt_cid').value,client_secret:document.getElementById('yt_sec').value,refresh_token:document.getElementById('yt_rt').value}},'reload')">💾 저장 및 연결 확인</button>
-        </div>
-      </div>
-    </details>
-    """
     return page_wrap("유튜브 계정 연결", body, nav="accounts", cur_ep=cur_ep)
 
 

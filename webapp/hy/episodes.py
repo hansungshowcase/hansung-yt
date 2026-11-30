@@ -108,23 +108,29 @@ def render_script_html(md):
         elif s.strip():
             out_head.append("<p>%s</p>" % _inline(s))
     out = []
+    skip_screen = False
     for raw in body.splitlines():
         s = raw.rstrip()
         st = s.strip()
         if not st or st == "---":
             continue
         if st.startswith("### "):
+            skip_screen = False
             out.append("<h4>%s</h4>" % _inline(st[4:]))
         elif st.startswith("## "):
+            skip_screen = False
             out.append("<h3>%s</h3>" % _inline(st[3:]))
         elif st.startswith("# "):
+            skip_screen = False
             out.append("<h3>%s</h3>" % _inline(st[2:]))
         elif st.startswith("**대사**"):
-            out.append("<div class='lab say'>대사</div>")
+            skip_screen = False
         elif st.startswith("**화면**"):
-            out.append("<div class='lab scr'>화면</div>")
+            skip_screen = True
+        elif skip_screen:
+            continue
         elif re.fullmatch(r"\*\*[^*]+\*\*", st):
-            out.append("<div class='lab'>%s</div>" % html.escape(st.strip("*")))
+            continue
         elif st.startswith("- ") or re.match(r"^\d+\. ", st):
             out.append("<div class='li'>%s</div>" % _inline(st[2:] if st.startswith("- ") else st))
         else:
