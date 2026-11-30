@@ -105,17 +105,22 @@ def _fetch_my_channel(access_token):
     }
 
 
+_YT_MEM_CACHE = {"at": 0.0, "data": None}
+
+
 def get_account_status(force_check=False):
     """한성쇼케이스 유튜브 채널 연동 상태를 반환한다.
     저장된 캐시(youtube_account.json)가 있고 force_check=False 이면 캐시를 우선 사용한다."""
+    now = time.time()
+    if not force_check and _YT_MEM_CACHE["data"] is not None and (now - _YT_MEM_CACHE["at"] < 60):
+        return _YT_MEM_CACHE["data"]
     cached = C.read_json(ACCOUNT_STATE_FILE, {}) or {}
+    if not force_check and cached.get("checked_at"):
+        _YT_MEM_CACHE["at"] = now
+        _YT_MEM_CACHE["data"] = cached
+        return cached
     cid, sec, rt, app_source = get_oauth_client()
     has_app = bool(cid and sec)
-
-    if not force_check and cached.get("checked_at"):
-        cached["has_oauth_app"] = has_app
-        cached["app_source"] = app_source
-        return cached
 
     if not rt:
         st = {
@@ -174,6 +179,8 @@ def get_account_status(force_check=False):
             "checked_at": C.now_ko(),
         }
     C.write_json(ACCOUNT_STATE_FILE, st)
+    _YT_MEM_CACHE["at"] = time.time()
+    _YT_MEM_CACHE["data"] = st
     return st
 
 

@@ -149,10 +149,18 @@ def find_claude_exe():
     return exe
 
 
-def check_connections():
-    """상단 연동 상태 표시줄 데이터: [{name, ok, detail}]."""
+_CONN_CACHE = {"at": 0.0, "data": None}
+
+
+def check_connections(force=False):
+    """상단 연동 상태 표시줄 데이터: [{name, ok, detail}]. (60초 메모리 캐시로 페이지 전환 즉시 응답)"""
+    import time
+    now = time.time()
+    if not force and _CONN_CACHE["data"] is not None and (now - _CONN_CACHE["at"] < 60):
+        return _CONN_CACHE["data"]
+
     from . import youtube as Y
-    yt_st = Y.get_account_status(force_check=False)
+    yt_st = Y.get_account_status(force_check=force)
     yt_ok = bool(yt_st.get("connected"))
     yt_ch = yt_st.get("channel") or {}
     yt_detail = (
@@ -172,7 +180,7 @@ def check_connections():
         hf_ok = hf_path.exists()
         cl_ok = bool(find_claude_exe())
     known_cnt = len(D.known_ids()) or 44
-    return [
+    res = [
         {"name": "한성 유튜브 채널(OAuth)", "ok": yt_ok, "detail": yt_detail},
         {"name": "드라이브 소재 보관함", "ok": known_cnt > 0, "detail": f"폴더 2곳 자동수집 · 영상 {known_cnt}개"},
         {"name": "Claude 기획 엔진", "ok": cl_ok, "detail": "정상 연결" if cl_ok else "claude CLI 없음"},
@@ -182,3 +190,6 @@ def check_connections():
         {"name": "FFmpeg 9.0 (HDR→SDR)", "ok": ff_ok, "detail": "준비됨" if ff_ok else "없음"},
         {"name": "HyperFrames 모션(0.9.15)", "ok": hf_ok, "detail": "준비됨" if hf_ok else "없음"},
     ]
+    _CONN_CACHE["at"] = now
+    _CONN_CACHE["data"] = res
+    return res
