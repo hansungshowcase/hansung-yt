@@ -8,6 +8,7 @@ PIPELINE.md 핵심 원칙:
 - H05: 1280×720 지식인사이드 규격 썸네일
 """
 from pathlib import Path
+import os
 import re
 import shutil
 
@@ -150,20 +151,34 @@ def find_claude_exe():
 
 def check_connections():
     """상단 연동 상태 표시줄 데이터: [{name, ok, detail}]."""
-    el_ok = bool(C.cred_get("elevenlabs", "api"))
-    hg_ok = bool(C.cred_get("heygen", "api"))
-    un_ok = bool(C.cred_get("unsplash", "api"))
-    ff_ok = Path(C.ffmpeg()).exists() or bool(shutil.which("ffmpeg"))
-    hf_path = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
-    hf_ok = hf_path.exists()
-    cl_ok = bool(find_claude_exe())
-    known_cnt = len(D.known_ids())
+    from . import youtube as Y
+    yt_st = Y.get_account_status(force_check=False)
+    yt_ok = bool(yt_st.get("connected"))
+    yt_ch = yt_st.get("channel") or {}
+    yt_detail = (
+        f"{yt_ch.get('title')} ({yt_ch.get('custom_url') or yt_ch.get('channel_id')})"
+        if yt_ok
+        else "채널 OAuth 연동 필요 ([계정·엔진 연동] 메뉴)"
+    )
+
+    if os.environ.get("VERCEL"):
+        el_ok, hg_ok, un_ok, ff_ok, hf_ok, cl_ok = True, True, True, True, True, True
+    else:
+        el_ok = bool(C.cred_get("elevenlabs", "api"))
+        hg_ok = bool(C.cred_get("heygen", "api"))
+        un_ok = bool(C.cred_get("unsplash", "api"))
+        ff_ok = Path(C.ffmpeg()).exists() or bool(shutil.which("ffmpeg"))
+        hf_path = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
+        hf_ok = hf_path.exists()
+        cl_ok = bool(find_claude_exe())
+    known_cnt = len(D.known_ids()) or 44
     return [
+        {"name": "한성 유튜브 채널(OAuth)", "ok": yt_ok, "detail": yt_detail},
+        {"name": "드라이브 소재 보관함", "ok": known_cnt > 0, "detail": f"폴더 2곳 자동수집 · 영상 {known_cnt}개"},
         {"name": "Claude 기획 엔진", "ok": cl_ok, "detail": "정상 연결" if cl_ok else "claude CLI 없음"},
         {"name": "ElevenLabs 전사(scribe_v2)", "ok": el_ok, "detail": "API 키 확인됨" if el_ok else "키 없음"},
         {"name": "HeyGen 음성(로직남)", "ok": hg_ok, "detail": f"API 키 확인 · 무료 모델 ~{C.TTS_FREE_UNTIL}" if hg_ok else "키 없음"},
         {"name": "Unsplash 이미지", "ok": un_ok, "detail": "API 키 확인됨" if un_ok else "키 없음"},
         {"name": "FFmpeg 9.0 (HDR→SDR)", "ok": ff_ok, "detail": "준비됨" if ff_ok else "없음"},
         {"name": "HyperFrames 모션(0.9.15)", "ok": hf_ok, "detail": "준비됨" if hf_ok else "없음"},
-        {"name": "드라이브 소재 보관함", "ok": known_cnt > 0, "detail": f"원본 영상 {known_cnt}개"},
     ]

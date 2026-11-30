@@ -1,0 +1,8 @@
+{
+  "connected": false,
+  "has_oauth_app": true,
+  "app_source": "youtube-oauth",
+  "channel": null,
+  "note": "한성쇼케이스 유튜브 채널 OAuth 토큰(refresh_token)이 아직 연동되지 않았습니다.",
+  "checked_at": "2026-11-30 14:17"
+}
