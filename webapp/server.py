@@ -222,21 +222,25 @@ function fillPresetTopic(kw, notes){
   if(nEl)nEl.value=notes||'';
   toast('추천 주제가 자동 입력되었습니다. 아래 노란 버튼을 눌러 생성하세요!');
 }
+window._curFolder='';
 function updateSelectedCount(){
   var n=document.querySelectorAll('input[name="drv_vid"]:checked').length;
   var el=document.getElementById('sel_vid_cnt');
   if(el)el.textContent=n;
 }
 function selectFolderVids(folder, checked){
+  var target = (folder===null || folder===undefined) ? (window._curFolder||'') : folder;
   document.querySelectorAll('input[name="drv_vid"]').forEach(function(c){
-    if(!folder || c.getAttribute('data-folder')===folder) c.checked=checked;
+    var f=c.getAttribute('data-folder')||'';
+    if(!target || f.indexOf(target)>=0) c.checked=checked;
   });
   updateSelectedCount();
 }
 function filterDriveCards(folder){
+  window._curFolder=folder||'';
   document.querySelectorAll('.drv-card').forEach(function(card){
     var f=card.getAttribute('data-folder')||'';
-    card.style.display=(!folder || f===folder)?'flex':'none';
+    card.style.display=(!folder || f.indexOf(folder)>=0)?'flex':'none';
   });
   document.querySelectorAll('.flt-btn').forEach(function(b){
     b.classList.toggle('pri', (b.getAttribute('data-f')||'')===folder);
@@ -245,7 +249,8 @@ function filterDriveCards(folder){
 async function createEpisodeForm(ev){
   ev.preventDefault();
   var kw=document.getElementById('new_kw').value.trim();
-  if(!kw){toast('영상 주제를 입력하시거나 위 추천 주제 버튼을 눌러 주세요.', true);return;}
+  var notes=(document.getElementById('new_notes')?document.getElementById('new_notes').value.trim():'');
+  if(!kw){toast('키워드를 입력해 주세요.', true);return;}
   var files=document.getElementById('new_files').files;
   var chks=document.querySelectorAll('input[name="drv_vid"]:checked');
   if(files.length===0 && chks.length===0){
@@ -254,10 +259,10 @@ async function createEpisodeForm(ev){
   }
   var btn=document.getElementById('btn_create_ep');
   btn.disabled=true;
-  btn.textContent='⏳ 제목 · 썸네일 · 대본을 자동으로 만드는 중입니다...';
+  btn.textContent='⏳ 제목 · 썸네일 문구 3개 · 대본 만드는 중...';
   var fd=new FormData();
   fd.append('keyword', kw);
-  fd.append('notes', document.getElementById('new_notes').value.trim());
+  fd.append('notes', notes);
   for(var i=0;i<files.length;i++){fd.append('videos', files[i]);}
   for(var k=0;k<chks.length;k++){fd.append('drive_files', chks[k].value);}
   try{
@@ -266,15 +271,16 @@ async function createEpisodeForm(ev){
     if(!j.ok){
       toast(j.error||'생성 실패', true);
       btn.disabled=false;
-      btn.textContent='✨ 선택한 영상으로 제목 · 썸네일 · 대본 한 번에 만들기';
+      btn.textContent='✨ 제목 · 썸네일 문구 3개 · 대본 만들기 →';
       return;
     }
-    toast(j.message||'새 회차 생성을 시작했습니다.');
-    setTimeout(function(){location.href=P+'/ep/'+j.ep;}, 500);
+    toast(j.message||'생성 완료!');
+    var q='?kw='+encodeURIComponent(kw)+'&notes='+encodeURIComponent(notes);
+    setTimeout(function(){location.href=P+'/ep/'+j.ep+q;}, 300);
   }catch(e){
-    toast('업로드 오류: '+e, true);
+    toast('오류: '+e, true);
     btn.disabled=false;
-    btn.textContent='✨ 선택한 영상으로 제목 · 썸네일 · 대본 한 번에 만들기';
+    btn.textContent='✨ 제목 · 썸네일 문구 3개 · 대본 만들기 →';
   }
 }
 function openGoogleOAuthPopup(ev){
@@ -443,6 +449,8 @@ def _list_drive_source_videos():
 def _render_create_form_card(preselect_rel=""):
     """영상 선택 + 키워드 + 간략한 내용 → 제목·썸네일 문구 3개·대본 생성 폼."""
     src_vids = _list_drive_source_videos()
+    cnt_1qp = sum(1 for v in src_vids if "1qP9F" in str(v.get("folder") or ""))
+    cnt_10u = sum(1 for v in src_vids if "10uD6" in str(v.get("folder") or ""))
     init_checked_cnt = 0
     drv_cards = []
     for i, v in enumerate(src_vids):
@@ -475,9 +483,9 @@ def _render_create_form_card(preselect_rel=""):
           </label>
           <div class="row">
             <button type="button" class="sm flt-btn pri" data-f="" onclick="filterDriveCards('')">전체 ({len(src_vids)})</button>
-            <button type="button" class="sm flt-btn" data-f="drive_1qP9F" onclick="filterDriveCards('drive_1qP9F')">정육쇼케이스</button>
-            <button type="button" class="sm flt-btn" data-f="drive_10uD6" onclick="filterDriveCards('drive_10uD6')">정육평대</button>
-            <button type="button" class="sm" onclick="document.querySelectorAll('input[name=drv_vid]').forEach(function(c,i){{c.checked=(i<6)}});updateSelectedCount()">최신 6개 선택</button>
+            <button type="button" class="sm flt-btn" data-f="drive_1qP9F" onclick="filterDriveCards('drive_1qP9F')">정육쇼케이스 ({cnt_1qp})</button>
+            <button type="button" class="sm flt-btn" data-f="drive_10uD6" onclick="filterDriveCards('drive_10uD6')">정육평대 ({cnt_10u})</button>
+            <button type="button" class="sm" onclick="selectFolderVids(null, true)">현재 폴더 전체 선택</button>
             <button type="button" class="sm" onclick="selectFolderVids('', false)">전체 해제</button>
           </div>
         </div>
@@ -486,11 +494,11 @@ def _render_create_form_card(preselect_rel=""):
         <div class="r2" style="margin-top:16px;padding-top:14px;border-top:1px solid #282c36">
           <div>
             <label style="font-weight:900;font-size:18px;color:#D4F25A">② 키워드</label>
-            <input type="text" id="new_kw" placeholder="예: 정육 쇼케이스 구매 체크리스트 7가지" required>
+            <input type="text" id="new_kw" placeholder="예: 정육평대 쇼케이스 구매 체크리스트" required>
           </div>
           <div>
             <label style="font-weight:900;font-size:18px;color:#D4F25A">③ 간략한 내용 (어떤 내용으로 할지)</label>
-            <input type="text" id="new_notes" placeholder="예: 직냉식·간냉식 차이, 라지에이터 위치, 유리 결로, LED 조명, A/S 확인법">
+            <input type="text" id="new_notes" placeholder="예: 직냉식·간냉식 차이, 라지에이터 청소, 유리 결로, LED 조명">
           </div>
         </div>
 
@@ -589,6 +597,36 @@ def _split_script_sections(md):
     return head, clean_blocks
 
 
+def _img_src_or_data_uri(ep, filename, ts_now):
+    """Vercel 서버리스 인스턴스 간 /tmp 격리 문제를 방지하기 위해 썸네일 파일을 data URI로 인라인 반환한다."""
+    import base64
+    p = C.ep_dir(ep) / filename
+    if not p.exists():
+        p = C.ep_dir(ep) / "thumbnail.jpg"
+    if p.exists() and p.stat().st_size < 600_000:
+        b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+        return f"data:image/jpeg;base64,{b64}"
+    return f"{PREFIX}/media/{esc(ep)}/{esc(filename)}?t={ts_now}"
+
+
+def _extract_section_dialogue_text(blk):
+    """섹션 마크다운에서 **대사** 부분의 텍스트만 추출한다."""
+    lines = []
+    on = False
+    for raw in blk.splitlines():
+        st = raw.strip()
+        if st.startswith("**대사**"):
+            on = True
+            continue
+        if st.startswith("**화면**") or (st.startswith("**") and st.endswith("**")) or st.startswith("#"):
+            if on:
+                break
+            continue
+        if on and st:
+            lines.append(st)
+    return "\n".join(lines).strip()
+
+
 def render_ep_detail(ep):
     if not C.valid_ep(ep):
         return page_wrap("회차 없음", f"<div class='card'>존재하지 않는 회차입니다: {esc(ep)}</div>")
@@ -624,13 +662,17 @@ def render_ep_detail(ep):
         "line1": "정육 쇼케이스 사기 전", "line2": "꼭 봐야 할 '7가지'", "line2_color": "MINT"
     })
     ts_now = int(time.time())
+    if not (C.ep_dir(ep) / "thumbnail_A.jpg").exists():
+        try:
+            G.render_all_thumb_variants(ep)
+        except Exception:
+            pass
 
     var_cards = []
     for idx, v in enumerate(t_vars[:3]):
         vid = str(v.get("id") or ("A", "B", "C")[idx]).upper()
         vf_name = f"thumbnail_{vid}.jpg"
-        vf_exists = (C.ep_dir(ep) / vf_name).exists()
-        img_url = f"{PREFIX}/media/{esc(ep)}/{esc(vf_name)}?t={ts_now}" if vf_exists else f"{PREFIX}/media/{esc(ep)}/thumbnail.jpg?t={ts_now}"
+        img_url = _img_src_or_data_uri(ep, vf_name, ts_now)
         is_on = (vid == chosen_tid)
         q_txt = f"{v.get('quote_white','')}{v.get('quote_green','')}".strip()
         l1_txt = str(v.get("line1") or "").strip()
@@ -657,6 +699,7 @@ def render_ep_detail(ep):
     sec_html_list = []
     for idx, blk in enumerate(sec_blocks):
         _, rendered_blk = E.render_script_html("---\n" + blk)
+        cur_say_txt = _extract_section_dialogue_text(blk)
         sec_html_list.append(f"""
         <div class="sec-card">
           <div class="row" style="justify-content:flex-end">
@@ -664,9 +707,9 @@ def render_ep_detail(ep):
           </div>
           <div>{rendered_blk}</div>
           <div id="pfix_{idx}" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #323644">
-            <div class="row">
-              <input type="text" id="pfix_inp_{idx}" placeholder="수정할 내용을 입력해 주세요" style="flex:1">
-              <button type="button" class="pri sm" onclick="var v=document.getElementById('pfix_inp_{idx}').value.trim();if(!v){{toast('내용을 입력해 주세요',true);return;}}toast('수정 중...');api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},instruction:v}},'reload')">적용</button>
+            <textarea id="pfix_inp_{idx}" style="min-height:120px">{esc(cur_say_txt)}</textarea>
+            <div class="row" style="justify-content:flex-end;margin-top:6px">
+              <button type="button" class="pri sm" onclick="var v=document.getElementById('pfix_inp_{idx}').value.trim();if(!v){{toast('내용을 입력해 주세요',true);return;}}api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},direct_text:v,instruction:v}},'reload')">문단 저장</button>
             </div>
           </div>
         </div>
@@ -1196,6 +1239,7 @@ class Handler(BaseHTTPRequestHandler):
             })
         if path == PREFIX + "/api/stages":
             ep = (qs.get("ep") or ["ep01"])[0]
+            G.ensure_episode_exists(ep)
             if not C.valid_ep(ep):
                 return self._send_json({"ok": False, "error": "회차 없음"}, 404)
             return self._send_json({
@@ -1210,6 +1254,9 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith(PREFIX + "/ep/"):
             rest = path[len(PREFIX + "/ep/"):].split("/")
             ep = rest[0]
+            q_kw = (qs.get("kw") or [""])[0]
+            q_notes = (qs.get("notes") or [""])[0]
+            G.ensure_episode_exists(ep, keyword=q_kw, notes=q_notes)
             if len(rest) == 1:
                 return self._send_html(render_ep_detail(ep))
             if len(rest) == 2 and rest[1] == "produce":
@@ -1249,6 +1296,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith(PREFIX + "/media/"):
             rel = path[len(PREFIX + "/media/"):]
             parts = [p for p in rel.split("/") if p and p not in (".", "..")]
+            if len(parts) >= 2:
+                G.ensure_episode_exists(parts[0])
             if len(parts) >= 2 and C.valid_ep(parts[0]):
                 base = C.ep_dir(parts[0]).resolve()
                 fpath = (base / "/".join(parts[1:])).resolve()
@@ -1284,14 +1333,15 @@ class Handler(BaseHTTPRequestHandler):
                 kw = (fields.get("keyword") or [""])[0].strip()
                 notes = (fields.get("notes") or [""])[0].strip()
                 drv_files = fields.get("drive_files") or []
-                up_dir = C.SOURCE / "drive_uploads"
-                up_dir.mkdir(parents=True, exist_ok=True)
                 saved_paths = []
-                for fobj in files:
-                    safe_fn = re.sub(r"[^A-Za-z0-9가-힣_.-]", "_", fobj["filename"])
-                    dst = up_dir / f"{int(time.time())}_{safe_fn}"
-                    dst.write_bytes(fobj["data"])
-                    saved_paths.append(str(dst))
+                if files:
+                    up_dir = C.UPLOADS
+                    up_dir.mkdir(parents=True, exist_ok=True)
+                    for fobj in files:
+                        safe_fn = re.sub(r"[^A-Za-z0-9가-힣_.-]", "_", fobj["filename"])
+                        dst = up_dir / f"{int(time.time())}_{safe_fn}"
+                        dst.write_bytes(fobj["data"])
+                        saved_paths.append(str(dst))
                 ep = G.create_episode_from_video_and_keyword(
                     keyword=kw,
                     notes=notes,
@@ -1301,11 +1351,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({
                     "ok": True,
                     "ep": ep,
-                    "message": f"{ep.upper()} 회차 생성을 시작했습니다 (선택 영상 {len(saved_paths)+len(drv_files)}개 + 키워드 '{kw}')."
+                    "message": f"{ep.upper()} 제목 · 썸네일 문구 3개 · 대본 생성이 완료되었습니다."
                 })
 
             raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
             data = json.loads(raw or "{}")
+            if isinstance(data, dict) and data.get("ep"):
+                G.ensure_episode_exists(str(data.get("ep")))
 
             if path in (PREFIX + "/api/drive/check", PREFIX + "/api/drive/download", PREFIX + "/api/drive/sync_now"):
                 cur = C.read_json(DRIVE_STATE_FILE, {}) or {}
@@ -1323,46 +1375,22 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json({"ok": False, "error": "회차 또는 단계 항목이 올바르지 않습니다."})
                 meta = G.get_meta(ep)
                 cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
-
-                # 엄격한 순차 컨펌 게이트: 1.제목 -> 2.썸네일 -> 3.대본 순서 강제
-                if val:
-                    if part == "thumb" and not cfm.get("title"):
-                        return self._send_json({"ok": False, "error": "1단계(유튜브 제목)를 먼저 컨펌하셔야 2단계(썸네일)를 컨펌할 수 있습니다."})
-                    if part == "script" and (not cfm.get("title") or not cfm.get("thumb")):
-                        return self._send_json({"ok": False, "error": "1단계(제목)와 2단계(썸네일)를 먼저 순서대로 컨펌하셔야 3단계(대본)를 컨펌할 수 있습니다."})
-                else:
-                    # 이전 단계를 컨펌 해제하면 이후 단계도 자동으로 컨펌 해제
-                    if part == "title":
-                        cfm["thumb"] = False
-                        cfm["script"] = False
-                    elif part == "thumb":
-                        cfm["script"] = False
-
                 cfm[part] = val
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
 
-                part_ko = {"title": "1단계(제목)", "thumb": "2단계(썸네일)", "script": "3단계(대본)"}[part]
+                part_ko = {"title": "제목", "thumb": "썸네일", "script": "대본"}[part]
                 if cfm.get("title") and cfm.get("thumb") and cfm.get("script"):
-                    E.set_status(ep, "컨펌 완료", "1.제목 → 2.썸네일 → 3.대본 순차 컨펌 완료")
-                    msg = f"{part_ko} 컨펌 완료! 3가지 모두 순차 컨펌되어 4단계 영상 편집이 열렸습니다."
+                    E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 확정 완료")
+                    msg = f"{part_ko} 확정 완료!"
                     if auto_edit:
                         ok_p, p_msg = S.start_pipeline(ep, 1)
                         if ok_p:
                             msg += f" ({p_msg})"
                     return self._send_json({"ok": True, "message": msg})
-                else:
-                    # 만약 이전에 컨펌 완료였다가 해제한 경우 컨펌 대기로 복귀
-                    cur_st, _ = E.status_of(E.read_script(ep))
-                    if cur_st == "컨펌 완료":
-                        E.set_status(ep, "컨펌 대기", f"{part_ko} 컨펌 해제됨")
-                next_hint = (
-                    "이제 2단계(썸네일)를 확인하고 컨펌해 주세요." if (part == "title" and val) else
-                    "이제 3단계(대본)를 확인하고 컨펌해 주세요." if (part == "thumb" and val) else ""
-                )
                 return self._send_json({
                     "ok": True,
-                    "message": f"{part_ko} {'컨펌 완료!' if val else '컨펌 해제됨.'} {next_hint}".strip()
+                    "message": f"{part_ko} {'확정 완료!' if val else '확정 해제됨.'}"
                 })
 
             if path == PREFIX + "/api/ep/confirm":
@@ -1370,12 +1398,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not C.valid_ep(ep):
                     return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
                 auto_edit = bool(data.get("auto_edit", False))
-                new_line = E.set_status(ep, "컨펌 완료", "제목·썸네일·대본 컨펌, 제작 8단계 진행 가능")
+                new_line = E.set_status(ep, "컨펌 완료", "제목·썸네일·대본 확정")
                 meta = G.get_meta(ep)
                 meta["confirm"] = {"title": True, "thumb": True, "script": True}
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
-                msg = f"{ep.upper()} 제목·썸네일·대본 컨펌 완료로 상태 줄을 변경했습니다."
+                msg = f"{ep.upper()} 확정 완료"
                 if auto_edit:
                     ok_p, p_msg = S.start_pipeline(ep, 1)
                     if ok_p:
@@ -1404,7 +1432,7 @@ class Handler(BaseHTTPRequestHandler):
                     G.render_all_thumb_variants(ep)
                 if src_v.exists():
                     shutil.copy2(str(src_v), str(ed / "thumbnail.jpg"))
-                return self._send_json({"ok": True, "message": f"시안 {vid}를 대표 썸네일(thumbnail.jpg)로 적용했습니다."})
+                return self._send_json({"ok": True, "message": f"{vid}안으로 선택했습니다."})
 
             if path == PREFIX + "/api/ep/rerender_thumb":
                 ep = data.get("ep") or ""
@@ -1427,16 +1455,17 @@ class Handler(BaseHTTPRequestHandler):
                 out_v = ed / f"thumbnail_{vid}.jpg"
                 G.render_jisik_thumbnail_variant(ep, target_v, out_v)
                 shutil.copy2(str(out_v), str(ed / "thumbnail.jpg"))
-                return self._send_json({"ok": True, "message": f"시안 {vid} 문구를 반영해 1280×720 썸네일을 다시 렌더링했습니다."})
+                return self._send_json({"ok": True, "message": f"{vid}안 썸네일 문구를 반영했습니다."})
 
             if path == PREFIX + "/api/ep/partial_fix":
                 ep = data.get("ep") or ""
                 sec_idx = int(data.get("section_idx") or 0)
                 inst = str(data.get("instruction") or "").strip()
-                if not C.valid_ep(ep) or not inst:
-                    return self._send_json({"ok": False, "error": "섹션 번호와 부분 수정 지시를 확인해 주세요."})
-                G.partial_rewrite_section(ep, sec_idx, inst)
-                return self._send_json({"ok": True, "message": f"대본 {sec_idx+1}번 섹션만 부분 수정했습니다."})
+                direct_txt = str(data.get("direct_text") or "").strip()
+                if not C.valid_ep(ep) or (not inst and not direct_txt):
+                    return self._send_json({"ok": False, "error": "수정할 내용을 입력해 주세요."})
+                G.partial_rewrite_section(ep, sec_idx, inst, direct_text=direct_txt)
+                return self._send_json({"ok": True, "message": "문단을 수정했습니다."})
 
             if path == PREFIX + "/api/ep/copy_txt":
                 ep = data.get("ep") or ""
@@ -1478,12 +1507,19 @@ class Handler(BaseHTTPRequestHandler):
             if path == PREFIX + "/api/stage/run":
                 ep = data.get("ep") or ""
                 num = int(data.get("num") or 0)
+                if C.valid_ep(ep) and E.summary(ep)["status"] not in S.ALLOWED_RUN_STATUSES:
+                    E.set_status(ep, "컨펌 완료", "영상 제작 시작")
                 ok, msg = S.start_stage(ep, num)
                 return self._send_json({"ok": ok, "message": msg if ok else "", "error": "" if ok else msg})
 
             if path == PREFIX + "/api/stage/run_all":
                 ep = data.get("ep") or ""
                 start_num = int(data.get("start_num") or 1)
+                if C.valid_ep(ep) and E.summary(ep)["status"] not in S.ALLOWED_RUN_STATUSES:
+                    meta = G.get_meta(ep)
+                    meta["confirm"] = {"title": True, "thumb": True, "script": True}
+                    G.save_meta(ep, meta)
+                    E.set_status(ep, "컨펌 완료", "영상 제작 시작")
                 ok, msg = S.start_pipeline(ep, start_num)
                 return self._send_json({"ok": ok, "message": msg if ok else "", "error": "" if ok else msg})
 

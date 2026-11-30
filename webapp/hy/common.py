@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import os
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -18,6 +19,7 @@ if os.environ.get("VERCEL"):
     EPISODES = _TMP_BASE / "episodes"
     STATE = _TMP_BASE / "state"
     LOGS = _TMP_BASE / "logs"
+    UPLOADS = _TMP_BASE / "drive_uploads"
     if not EPISODES.exists() and (ROOT / "episodes").exists():
         shutil.copytree(ROOT / "episodes", EPISODES, dirs_exist_ok=True)
     if not STATE.exists() and (WEBAPP / "state").exists():
@@ -25,12 +27,15 @@ if os.environ.get("VERCEL"):
     EPISODES.mkdir(parents=True, exist_ok=True)
     STATE.mkdir(parents=True, exist_ok=True)
     LOGS.mkdir(parents=True, exist_ok=True)
+    UPLOADS.mkdir(parents=True, exist_ok=True)
 else:
     EPISODES = ROOT / "episodes"
     STATE = WEBAPP / "state"
     LOGS = WEBAPP / "logs"
+    UPLOADS = SOURCE / "drive_uploads"
 
-PYTHON = r"C:\Users\123123\AppData\Local\Programs\Python\Python313\python.exe"
+_WIN_PY = Path(r"C:\Users\123123\AppData\Local\Programs\Python\Python313\python.exe")
+PYTHON = str(_WIN_PY) if _WIN_PY.exists() else sys.executable
 FFMPEG_DIR = r"C:\Users\123123\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0.2-full_build\bin"
 CRED_PS1 = Path.home() / ".claude" / "tools" / "cred.ps1"
 HYPERFRAMES = Path(r"C:\Users\123123\AgentWork\logicnam_insta\tools\hyperframes")
