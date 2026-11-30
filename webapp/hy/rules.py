@@ -221,32 +221,34 @@ def check_episode_rules(ep):
     chars = s.get("chars") or 0
     results = []
 
-    # 규칙 1: 제목 지식인사이드 형식
+    # 규칙 1: 제목 지식인사이드 형식 (hook-writer · youtube-long-form CHAIN · youtube-publishing-and-metadata INDEX)
     has_bar = ("ㅣ" in title or "|" in title)
     has_ep = ("쇼케이스 클래스" in title and "EP." in title.upper())
     has_quote = bool(re.search(r"'[^']+'|‘[^’]+’", title))
     h01_ok = bool(title and has_bar and has_ep and has_quote)
     results.append({
         "id": "규칙1",
-        "title": "제목 형식 (지식인사이드 스타일)",
+        "title": "제목 형식 (지식인사이드 스타일 · hook-writer / CHAIN / INDEX)",
+        "skill": "hook-writer · youtube-long-form · youtube-publishing-and-metadata",
         "ok": h01_ok,
         "level": "pass" if h01_ok else "warn",
         "detail": "작은따옴표(' ') 강조 + 'ㅣ쇼케이스 클래스 EP.NN' 형식 적합" if h01_ok else "제목에 작은따옴표(' ') 강조와 'ㅣ쇼케이스 클래스 EP.NN' 형식이 필요합니다."
     })
 
-    # 규칙 2: 대본 6단 흐름 소제목 순서 + 꼬리말(근거/확인 필요 사실)
+    # 규칙 2: 대본 6단 흐름 소제목 순서 + 꼬리말(근거/확인 필요 사실) (educational-content-and-how-to TEACH · content-research-and-sourcing FACTS)
     ord_ok, ord_msg = _check_headings_order(main_body)
     tail_ok, tail_msg = _check_tail_grounds(md)
     h02_ok = ord_ok and tail_ok
     results.append({
         "id": "규칙2",
-        "title": "대본 6단 소제목 순서 및 근거 꼬리말",
+        "title": "대본 6단 소제목 순서 및 근거 꼬리말 (TEACH / FACTS)",
+        "skill": "educational-content-and-how-to · content-research-and-sourcing",
         "ok": h02_ok,
         "level": "pass" if h02_ok else "warn",
         "detail": f"{ord_msg} · {tail_msg}"
     })
 
-    # 규칙 3: 대사 분량 (2,800 ~ 3,200자 통일)
+    # 규칙 3: 대사 분량 (2,800 ~ 3,200자 통일) (scripting-and-storyboarding SCENE · youtube-long-form AVD)
     mins = round(chars / 6.9 / 60, 1) if chars else 0
     h03_ok = (2800 <= chars <= 3200)
     if chars < 2800:
@@ -257,28 +259,31 @@ def check_episode_rules(ep):
         h03_detail = f"대사 {chars:,}자 (예상 약 {mins}분 · 기준 2,800~3,200자 통과)"
     results.append({
         "id": "규칙3",
-        "title": "대사 길이 (2,800~3,200자 · 6분 이상)",
+        "title": "대사 길이 (2,800~3,200자 · 6분 이상 · SCENE 러닝타임)",
+        "skill": "scripting-and-storyboarding · youtube-long-form",
         "ok": h03_ok,
         "level": "pass" if h03_ok else "warn",
         "detail": h03_detail
     })
 
-    # 규칙 4: 100% 정보성(대사+화면) · 대표님 호칭 · 금지어/대조문/문장부호 · 사용요령 혼입 검사
+    # 규칙 4: 100% 정보성(대사+화면) · 대표님 호칭 · 금지어/대조문/문장부호 · 사용요령 혼입 검사 (writing-style-and-tone STYLE · brand-review)
     issues = inspect_text_violations(dialogue_only + "\n" + title, full_section_txt=main_body + "\n" + title, is_buying_guide=True)
     h04_ok = (len(issues) == 0)
     results.append({
         "id": "규칙4",
-        "title": "100% 정보성 · '대표님' 호칭 · AI티/사용요령 금지",
+        "title": "100% 정보성 · '대표님' 호칭 · AI티/사용요령 금지 (STYLE / brand-review)",
+        "skill": "writing-style-and-tone · brand-review · voice-builder",
         "ok": h04_ok,
         "level": "pass" if h04_ok else "warn",
         "detail": "호칭 '대표님', 판매·사용요령 없음, 금지어·대조문·줄표/물결 없음" if h04_ok else " / ".join(issues)
     })
 
-    # 규칙 5: 1280x720 썸네일 규격 + 글자 잘림·겹침 + 쇼케이스 사진 포함 검사
+    # 규칙 5: 1280x720 썸네일 규격 + 글자 잘림·겹침 + 쇼케이스 사진 포함 검사 (thumbnail-design CLICK)
     h05_ok, th_detail = check_thumbnail_quality(ep)
     results.append({
         "id": "규칙5",
-        "title": "유튜브 썸네일 (1280×720 · 잘림/겹침 · 실물사진)",
+        "title": "유튜브 썸네일 (1280×720 · 잘림/겹침 · 실물사진 · CLICK)",
+        "skill": "thumbnail-design · platform-specs-and-validation",
         "ok": h05_ok,
         "level": "pass" if h05_ok else "warn",
         "detail": th_detail

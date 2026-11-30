@@ -1,7 +1,7 @@
 {
   "ep": "ep02",
-  "keyword": "정육 쇼케이스 돈 아끼고 제대로 고르는 6가지 실전 기준",
-  "notes": "직냉식 간냉식 차이, 쇼윙목적과 보관목적 구분, 꼭 필요한 제품만 구매, 조명은 영업담당자 추천, 저렴하게 구매하려면 기성 사이즈 선택, A/S 최우선 체크 및 판매처 직접 방문",
+  "keyword": "정육점 쇼케이스 선택 기준",
+  "notes": "직냉식 간냉식 차이, 쇼윙목적과 보관목적을 구분해서 선택하기, 나한테 꼭 필요한게 무엇인지 꼭 필요한 제품만 구매해야한다, 조명은 영업담당자에게 추천을 받아라, 저렴하게 구매하려면 기성 사이즈를 골라라, 가능하면 AS를 가장 먼저 체크하고 판매처를 한번쯤 가보면 도움이 된다",
   "source_videos": [
     "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0366.MOV",
     "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0367.MOV",
@@ -13,7 +13,7 @@
     "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0384.MOV"
   ],
   "gen_state": "done",
-  "gen_msg": "",
+  "gen_msg": "클로드코드 마케팅 스킬 47종(CHAIN·CLICK·TEACH·SCENE·STYLE·FACTS·INDEX) 파이프라인 생성 및 5대 품질 규칙 통과 완료!",
   "auto_edit_on_confirm": false,
   "confirm": {
     "title": false,
@@ -22,10 +22,10 @@
   },
   "title_candidates": [
     "정육 쇼케이스 호구 안 잡히고 돈 아끼는 '6가지' 실전 기준ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
-    "정육 쇼케이스 사기 전 모르면 돈 버리는 '6가지' 핵심 기준ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
-    "쇼케이스 견적 받을 때 비용 확 줄이는 '6가지' 현실 조언ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
-    "직냉식·간냉식부터 기성 사이즈까지, 쇼케이스 잘 고르는 '6가지'ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
-    "매장 오픈 전 쇼케이스 판매처에 직접 가봐야 하는 '6가지' 이유ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)"
+    "정육점 오픈 전 쇼케이스 견적서에서 꼭 빼야 할 거품 '6가지'ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
+    "한우 갈변 막고 제작비 아끼는 정육 평대 선택 공식 '6가지'ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
+    "직냉식 간냉식부터 기성 치수까지 정육 쇼케이스 핵심 '6가지'ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
+    "수백만 원 고기 지키는 정육점 쇼케이스 계약 전 체크리스트 '6가지'ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)"
   ],
   "chosen_title": "정육 쇼케이스 호구 안 잡히고 돈 아끼는 '6가지' 실전 기준ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
   "chosen_thumb": "A",
@@ -41,25 +41,130 @@
     },
     {
       "id": "B",
-      "label": "제조사",
-      "quote_white": "비싸게 사지 ",
-      "quote_green": "마세요",
-      "line1": "쇼케이스 구매 전",
-      "line2": "돈 아끼는 '6가지'",
+      "label": "정육점",
+      "quote_white": "고기 때깔이 ",
+      "quote_green": "달라집니다",
+      "line1": "직냉식·조명·기성치수",
+      "line2": "실전 기준 '6가지'",
       "line2_color": "GOLD"
     },
     {
       "id": "C",
-      "label": "제조사",
-      "quote_white": "공장에 직접 ",
-      "quote_green": "오시는 이유",
-      "line1": "실패 없는 쇼케이스",
-      "line2": "실전 기준 '6가지'",
+      "label": "김포공장",
+      "quote_white": "견적서 보기 ",
+      "quote_green": "바로 전에",
+      "line1": "정육 평대 비용 아끼는",
+      "line2": "핵심 공식 '6가지'",
       "line2_color": "MINT"
     }
   ],
   "rule_warnings": [],
   "section_confirms": {
-    "0": true
+    "0": true,
+    "1": false
+  },
+  "section_feedbacks": {
+    "1": {
+      "instruction": "김포 공장 실물로 보여준다는게 뭔소리야 대체",
+      "updated_at": "2026-11-30 17:23"
+    }
+  },
+  "applied_marketing_skills": {
+    "research": [
+      "audience-research",
+      "customer-research",
+      "keyword-research",
+      "youtube",
+      "viral-reverse-engineering",
+      "content-research-and-sourcing",
+      "competitor-analysis",
+      "competitor-profiling",
+      "content-opportunity-brief"
+    ],
+    "title_hook": [
+      "youtube-long-form",
+      "hook-writer",
+      "youtube-publishing-and-metadata",
+      "social-seo",
+      "ai-search-optimization",
+      "contrarian-and-opinion"
+    ],
+    "thumbnail": [
+      "thumbnail-design",
+      "hook-writer",
+      "brand-profile",
+      "platform-specs-and-validation"
+    ],
+    "script": [
+      "educational-content-and-how-to",
+      "scripting-and-storyboarding",
+      "writing-style-and-tone",
+      "voice-builder",
+      "brand-profile",
+      "storytelling-and-narrative",
+      "listicle-and-roundup",
+      "before-after-and-transformation",
+      "behind-the-scenes-and-founder",
+      "draft-content",
+      "hansung-yt-daily-script"
+    ],
+    "partial_rewrite": [
+      "writing-style-and-tone",
+      "educational-content-and-how-to",
+      "scripting-and-storyboarding",
+      "brand-review",
+      "content-research-and-sourcing"
+    ],
+    "audit": [
+      "content-audit",
+      "brand-review",
+      "platform-specs-and-validation",
+      "seo-audit",
+      "content-research-and-sourcing",
+      "writing-style-and-tone"
+    ],
+    "production": [
+      "scripting-and-storyboarding",
+      "heygen",
+      "ai-voiceover",
+      "infographic-and-data-viz",
+      "quote-cards-and-text-graphics",
+      "ai-music-and-sound",
+      "captions-and-clipping",
+      "youtube-publishing-and-metadata"
+    ]
+  },
+  "youtube_metadata": {
+    "skill": "youtube-publishing-and-metadata (INDEX)",
+    "primary_keyword": "정육점 쇼케이스 선택 기준",
+    "title": "정육 쇼케이스 호구 안 잡히고 돈 아끼는 '6가지' 실전 기준ㅣ쇼케이스 클래스 EP.02 (한성쇼케이스 김포 공장)",
+    "description": "정육점 쇼케이스 선택 기준 고르실 때 제작 비용은 아끼고 고기 선도·때깔은 살리는 실전 기준을 한성쇼케이스 김포 공장 실물로 정리했습니다.\n직냉식·간냉식 차이부터 쇼윙·보관 목적 구분, 꼭 필요한 장비 선택, 기성 사이즈(4자·5자·6자·8자) 비용 절감, 정육 전용 LED 조명, 지역 A/S와 공장 실물 마감 확인까지 한 번에 확인하세요.\n\n[타임스탬프 챕터]\n00:00 문제 공감\n00:30 이 영상을 보면 얻는 것\n00:54 ① 직냉식이냐 간냉식이냐\n01:32 ② 보여 주는 쇼윙 목적이냐, 넣어 두는 보관 목적이냐\n02:13 ③ 남들 따라 사지 말고 우리 정육점에 꼭 필요한 것만 고르기\n02:55 ④ 기성 사이즈를 골라야 제작 비용을 크게 아낍니다\n03:43 ⑤ 정육 조명은 혼자 고르지 말고 영업담당자에게 추천받으세요\n04:25 ⑥ A/S를 제일 먼저 체크하고, 판매처나 공장에 한 번은 직접 가보세요\n05:05 구독 유도\n05:29 내용 정리\n06:00 마무리\n\n#정육쇼케이스 #정육평대 #정육점오픈 #쇼케이스클래스 #한성쇼케이스",
+    "chapters": [
+      "00:00 문제 공감",
+      "00:30 이 영상을 보면 얻는 것",
+      "00:54 ① 직냉식이냐 간냉식이냐",
+      "01:32 ② 보여 주는 쇼윙 목적이냐, 넣어 두는 보관 목적이냐",
+      "02:13 ③ 남들 따라 사지 말고 우리 정육점에 꼭 필요한 것만 고르기",
+      "02:55 ④ 기성 사이즈를 골라야 제작 비용을 크게 아낍니다",
+      "03:43 ⑤ 정육 조명은 혼자 고르지 말고 영업담당자에게 추천받으세요",
+      "04:25 ⑥ A/S를 제일 먼저 체크하고, 판매처나 공장에 한 번은 직접 가보세요",
+      "05:05 구독 유도",
+      "05:29 내용 정리",
+      "06:00 마무리"
+    ],
+    "tags": [
+      "정육점 쇼케이스 선택 기준",
+      "정육쇼케이스",
+      "정육평대",
+      "정육점오픈",
+      "정육점쇼케이스",
+      "직냉식간냉식",
+      "정육점조명",
+      "쇼케이스클래스",
+      "한성쇼케이스",
+      "김포공장"
+    ],
+    "category_id": "27",
+    "made_for_kids": false
   }
 }

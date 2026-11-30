@@ -145,8 +145,7 @@ def render_script_html(md):
         elif st.startswith("- ") or re.match(r"^\d+\. ", st):
             out.append("<div class='li'>%s</div>" % _inline(st[2:] if st.startswith("- ") else st))
         else:
-            for chunk in _split_for_easy_reading(st):
-                out.append("<p class='sayp'>%s</p>" % _inline(chunk))
+            out.append("<p class='sayp'>%s</p>" % _inline(st))
     return "".join(out_head), "".join(out)
 
 

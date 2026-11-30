@@ -27,6 +27,7 @@ from . import common as C
 from . import episodes as E
 from . import researcher as RS
 from . import rules as R
+from . import skills as SK
 from . import stages as S
 
 if str(C.TOOLS) not in sys.path:
@@ -461,8 +462,14 @@ def _build_script_md(ep, chosen_title, thumb_v, sections, video_names, grounds=N
 
 def _build_generation_prompt(ep, keyword, notes, vnames, research_brief):
     ep_num = re.sub(r"\D", "", ep) or "02"
+    skill_instructions = SK.build_skill_prompt_block(
+        ["title_hook", "thumbnail", "script", "audit"],
+        include_raw_excerpts=True,
+    )
     return f"""너는 한성쇼케이스(김포 공장, 정육·반찬·카페·꽃집 쇼케이스 제조사)의 정보 유튜브 채널 '쇼케이스 클래스' 총괄 기획자다.
-아래의 사전 조사 보고서(소비자 질문, 네이버 검색량, 인기 영상 구조, 웹서치 심층 사실, 확인된 사실표, EP01 v4 기준 대본)와 촬영 영상 소재를 바탕으로 **{ep.upper()} 회차 묶음(제목 후보 5개 + 지식인사이드 규격 썸네일 시안 3종 + 6분 이상 분량의 100% 정보성 6단 대본 + 근거 및 확인 필요 사실)**을 작성하라.
+아래에 탑재된 **클로드 코드(Claude Code) 마케팅 스킬 47종 핵심 프레임워크(CHAIN · CLICK · TEACH · SCENE · STYLE · FACTS · INDEX)**와 사전 조사 보고서(소비자 질문, 네이버 검색량, 인기 영상 역설계, 웹서치 심층 사실, 확인된 사실표, EP01 v4 기준 대본), 그리고 촬영 영상 소재를 바탕으로 **{ep.upper()} 회차 묶음(제목 후보 5개 + 지식인사이드 규격 썸네일 시안 3종 + 6분 이상 분량의 100% 정보성 6단 대본 + 근거 및 확인 필요 사실)**을 작성하라.
+
+{skill_instructions}
 
 [입력 정보]
 - 회차: {ep.upper()} (쇼케이스 클래스 EP.{ep_num})
@@ -476,37 +483,38 @@ def _build_generation_prompt(ep, keyword, notes, vnames, research_brief):
 - 반드시 방송 작가가 원고를 쓰듯, 대표님이 적어 주신 메모의 각 항목을 완전히 소화해서 **실제 카메라 앞에서 매장 대표님과 눈을 맞추고 이야기하듯 자연스럽고 깊이 있는 구어체 방송 원고(대본)**로 풀어서 써라. (왜 그런 차이가 나는지, 매장에서 실제로 어떻게 보셔야 하는지, 어떤 가게면 어느 쪽을 골라야 돈을 아끼는지 구체적인 이유와 현장 상황으로 풀어낼 것!)
 
 [필수 규칙 — PIPELINE.md 및 인수인계서 2-4 / 3-1 기준 (절대 준수)]
-1. **깊이 있는 사실 기반 정보 전달 (홈페이지·블로그 + 웹서치 심층 사실 결합)**:
+1. **깊이 있는 사실 기반 정보 전달 (`content-research-and-sourcing` FACTS + 홈페이지·블로그 + 웹서치 심층 사실 결합)**:
    - 한성쇼케이스 홈페이지·블로그에서 확인된 수치(`research/facts_showcase.md`)를 기본 축으로 삼되, 거기에만 갇히지 않고 사전 조사된 웹서치 기술 사실·소비자 댓글 질문·인기 영상 분석을 결합하여 대표님께 실제로 도움이 되는 **깊이 있는 원리와 비교 기준**을 전달한다.
    - 단, 확인되지 않은 수치("절반 이상", "수명 2배" 등 근거 없는 숫자)나 지어낸 경험담은 절대 쓰지 마라. 확인이 필요한 모델명·사양·가격 표현은 `verify_questions` 배열("확인이 필요한 사실")에 적어 대표님께 여쭤본다.
    - 사용한 사실의 출처와 기준은 `grounds` 배열("근거")에 3개 이상 명확히 적는다.
 
-2. **시청자 호칭은 무조건 '대표님'**:
+2. **시청자 호칭은 무조건 '대표님' (`brand-profile` / `voice-builder`)**:
    - 대사·자막·화면 설명·썸네일 어디에서도 '사장님'이나 '여러분'을 절대 쓰지 말고 **'대표님'**으로만 부른다.
 
 3. **100% 정보성 원칙 & 구매 정보 편에 사용 요령 혼입 절대 금지**:
    - 상담 전화번호(`031-986-2458`), 고객센터 안내, "맞춤 제작", "견적 문의", "방문 상담", "연락 주세요" 같은 판매·영업 문구를 대사나 **화면** 어디에도 넣지 않는다.
    - **구매 정보 편에 사용·관리·설치 요령(온도 유지 요령, 냉기 순환 길, 라지에이터 청소, 설치 바닥 수평·배수 호스·전원 콘센트 요령)을 절대 넣지 마라.** 오직 소비자가 쇼케이스를 고르고 견적서를 볼 때 실제로 궁금해하는 선택 기준만 다룬다.
 
-4. **제목 후보 5개 (`title_candidates`)**:
+4. **제목 후보 5개 (`title_candidates` — `youtube-long-form` CHAIN + `hook-writer` + `youtube-publishing-and-metadata` INDEX)**:
    - 유튜브 '지식인사이드' 제목 형식을 그대로 따른다:
      `핵심 문장('숫자'를 작은따옴표 ' '로 강조)ㅣ쇼케이스 클래스 EP.{ep_num} (한성쇼케이스 김포 공장)`
    - 확정 예시: `정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'ㅣ쇼케이스 클래스 EP.01 (한성쇼케이스 김포 공장)`
-   - 서로 다른 훅 각도 5개를 제시하고 가장 클릭률이 높은 번호(0~4)를 `chosen_title_index`로 지정하라.
+   - 앞 40자 안에 핵심 키워드를 배치하고, 서로 다른 5가지 훅 메커니즘(① 손실 회피/비용 절감, ② 호기심 격차, ③ 구체적 숫자·기준, ④ 통념 반박/실수 방지, ⑤ 현장 자가진단)을 적용해 5개를 제시한 뒤 가장 클릭률이 높은 번호(0~4)를 `chosen_title_index`로 지정하라.
 
-5. **지식인사이드 규격 1280x720 썸네일 시안 3종 (`thumb_variants`, id는 "A", "B", "C")**:
+5. **지식인사이드 규격 1280x720 썸네일 시안 3종 (`thumb_variants` — `thumbnail-design` CLICK 프레임워크)**:
+   - 제목과 썸네일은 하나의 세트(썸네일은 보여주고 Show, 제목은 설명 Tell — 제목 문구 단순 복붙 금지).
    - `label`: 왼쪽 위 짧은 꼬리표 2~3글자 (예: `제조사`) — 위 따옴표 문구와 절대 겹치지 않게 짧게 쓴다.
    - `quote_white` + `quote_green`: 맨 위 따옴표 문구 앞부분(흰색, 6자 이내) + 핵심 강조 뒷부분(초록색, 5자 이내). 합쳐서 11자 이내. (예: `"가격만 보면 "` + `"후회합니다"`)
    - `line1`: 아래 첫째 줄 초록색 큰 글씨 (10자 이내, 예: `정육 쇼케이스 사기 전`)
    - `line2`: 아래 둘째 줄 가장 큰 결론/숫자 글씨 (10자 이내, 작은따옴표 강조 포함, 예: `꼭 봐야 할 '7가지'`)
-   - `line2_color`: `"MINT"`, `"GOLD"`, `"RED"` 중 선택. ("전기세 폭탄", "절대 놓치면 안 될" 같은 과장 문구 금지)
+   - `line2_color`: `"MINT"`, `"GOLD"`, `"RED"` 중 선택. A안(손실 회피·경고형), B안(실전 비교·체크리스트형), C안(현장 기준·직설형) 3가지 서로 다른 각도로 구성. ("전기세 폭탄", "절대 놓치면 안 될" 같은 과장 문구 금지)
 
-6. **대본 6단 흐름 및 인기 영상 구조 (`sections`, 반드시 아래 소제목 순서대로 9~12개 섹션, 전체 대사 합계 반드시 2,800~3,200자 — 6분 45초~8분 분량)**:
+6. **대본 6단 흐름 및 2단 AV 스토리보드 (`sections` — `educational-content-and-how-to` TEACH + `scripting-and-storyboarding` SCENE, 전체 대사 합계 반드시 2,800~3,200자 — 6분 45초~8분 분량)**:
    - ① 첫 섹션 (`heading`: `1. 문제 공감`):
      · 아래 사전 조사 보고서의 `episodes/ep01/script.md` 1번 구간 문체를 기준으로 삼는다.
-     · '꾸덕하게', '슬금슬금' 같은 꾸민 묘사는 절대 쓰지 말고, 현장에서 실제로 겪는 문제와 견적서 앞에서의 고민을 담백하고 구체적으로 짚는다.
+     · '꾸덕하게', '슬금슬금' 같은 꾸민 묘사는 절대 쓰지 말고, 현장에서 실제로 겪는 문제(예: 정육점 한우·삼겹살 오후 갈변, 비규격 제작비 낭비 등)를 담백하고 구체적으로 짚는다.
    - ② 두 번째 섹션 (`heading`: `2. 이 영상을 보면 얻는 것`):
-     · 첫 20초 안에 구체적인 후회나 가격 차이 궁금증 하나(예: 같은 1800 길이인데 왜 모델마다 가격이 다른가)를 던져 끝까지 보게 만든다.
+     · 첫 20초 안에 구체적인 후회나 가격 차이 궁금증 하나를 던져 끝까지 보게 만든다 (`youtube-long-form` 30초 Hook 약속 이행).
      · 약속은 한두 문장으로 짧게 하고 반드시 **"바로 시작하겠습니다."** 로 끝낸다.
    - ③ 본론 해결 방법 섹션들 (`heading`: `3. ① ...`, `4. ② ...`, ... 5~7개 섹션):
      · 소비자가 실제로 궁금해하는 선택 기준만 다룬다.
@@ -514,12 +522,12 @@ def _build_generation_prompt(ep, keyword, notes, vnames, research_brief):
    - ④ 끝에서 3번째 섹션 (`heading`: `구독 유도` 포함, 예: `10. 구독 유도`):
      · 해결 방법 바로 다음, 내용 정리 앞에 배치. 구독 요청 + 댓글로 대표님 가게 상황(파는 품목·매장 크기 등)을 적어 달라고 요청 → **"그럼 오늘 내용, 한 번에 정리해 볼게요."** 로 연결.
    - ⑤ 끝에서 2번째 섹션 (`heading`: `내용 정리` 포함, 예: `11. 내용 정리`):
-     · "하나, ... 둘, ... 셋, ..." 체크리스트 한 문단으로 핵심 요약.
+     · "하나, ... 둘, ... 셋, ..." 체크리스트 한 문단으로 핵심 요약 (`educational-content-and-how-to` 저장/공유 유도 플래시카드 요약).
    - ⑥ 마지막 섹션 (`heading`: `마무리` 포함, 예: `12. 마무리`):
      · 짧은 인사 두세 문장 ("끝까지 봐 주셔서 감사합니다. 다음 영상에서 뵙겠습니다.").
 
-7. **문체 및 AI티 빼기 (`style_check.py` 기준 엄격 적용)**:
-   - 옆 사람에게 말하듯 자연스러운 대화체("~거든요", "~잖아요", "보셔야 돼요")를 쓰고, 문장 끝맺음과 길이를 다양하게 섞는다.
+7. **문체 및 AI티 빼기 (`writing-style-and-tone` STYLE 프레임워크 & `style_check.py` 기준 엄격 적용)**:
+   - 옆 사람에게 말하듯 자연스러운 대화체("~거든요", "~잖아요", "보셔야 돼요")를 쓰고, 문장 끝맺음과 길이를 다양하게 섞는다 (Burstiness & Read-aloud 테스트).
    - 금지어 절대 사용 금지: `또한, 통해, 다양한, 여러분, 함께, 놓치지 마세요, 하는 것이 중요, 효율적으로, 효율적인, 활용하여, 활용해, 혁신, 게임체인저, 손쉽게, 간편하게, 놀라운, 강력한, 최적화, 극대화, 시너지, 솔루션, 지금 바로, 꿀팁, 단숨에, 완벽, 마법, 결론적으로, 더불어, 뿐만 아니라, 기반으로, 에 대해, 제공합니다, 도와줍니다, 경험을, 여정, 시대, 살펴볼게요, 알아볼게요, 소개할게요, 주목, 체크해 보세요, 대박, 핵심만 쏙, 생산성, 활용법, 혁명, 필수템, 최고의, 똑똑하게, 스마트하게, 한 단계, 레벨업, 이것만 지켜도`
    - "A가 아니라 B" / "A이 아닌 B" 대조 구문(정규식 `(가|이) 아니라 |이 아닌 `) 절대 사용 금지.
    - 대사 안에 줄표(`—`), 말줄임(`…`), 물결(`~`) 절대 사용 금지.
@@ -644,8 +652,15 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             "thumb_variants": t_vars[:3],
             "chosen_thumb": "A",
             "confirm": {"title": False, "thumb": False, "script": False},
+            "applied_marketing_skills": {
+                fk: SK.FEATURE_SKILL_MAP[fk]["skills"] for fk in ("research", "title_hook", "thumbnail", "script", "audit")
+            },
+            "youtube_metadata": SK.build_youtube_metadata_from_skills(
+                ep, chosen_title, keyword,
+                [{"title": s.get("heading", ""), "speech": s.get("dialogue", "")} for s in secs]
+            ),
             "gen_state": "running",
-            "gen_msg": "4/4단계: 3-2 품질 규칙 자동 검사(금지어·분량·6단 구조·사실 근거) 및 썸네일 3종 렌더링 중...",
+            "gen_msg": "4/4단계: 클로드 코드 마케팅 스킬(content-audit · brand-review · thumbnail-design CLICK) 기반 품질 규칙 자동 검사 및 썸네일 3종 렌더링 중...",
         })
         save_meta(ep, meta)
 
@@ -794,13 +809,15 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text=""):
             "properties": {"section_markdown": {"type": "string"}},
             "required": ["section_markdown"]
         }
+        partial_skill_block = SK.build_skill_prompt_block(["partial_rewrite", "script"], include_raw_excerpts=False)
         prompt = (
             f"아래는 한성쇼케이스 유튜브 대본({ep.upper()}) 중 {idx+1}번째 섹션 하나다.\n"
-            f"대표님의 부분 수정 지시에 맞게 **이 섹션만** 수정하여 동일한 마크다운 형식(`## 소제목` -> `**대사**` -> `**화면**`)으로 반환하라.\n"
+            f"탑재된 클로드 코드 마케팅 스킬(writing-style-and-tone STYLE · educational-content-and-how-to TEACH · scripting-and-storyboarding SCENE · brand-review)과 대표님의 부분 수정 지시에 맞게 **이 섹션만** 수정하여 동일한 마크다운 형식(`## 소제목` -> `**대사**` -> `**화면**`)으로 반환하라.\n"
             f"- 호칭은 무조건 '대표님'('사장님'·'여러분' 금지).\n"
             f"- 100% 정보성 유지(전화번호·판매 유도 금지, 구매 정보 편에 청소·설치·온도유지 사용 요령 금지).\n"
             f"- 금지어(또한·통해·다양한·함께·놓치지 마세요 등), 대조문('~가 아니라'), 줄표(—)·말줄임(…)·물결(~) 절대 금지.\n"
             f"- 확인된 사실만 쓰고 임의의 수치를 지어내지 마라.\n\n"
+            f"{partial_skill_block}\n\n"
             f"[부분 수정 지시]\n{instruction}\n\n"
             f"[현재 섹션 원문]\n{target_blk}\n"
         )

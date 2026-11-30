@@ -15,6 +15,7 @@ import urllib.request
 from pathlib import Path
 
 from . import common as C
+from . import skills as SK
 
 VOLUME_CACHE_PATH = Path(r"C:\Users\123123\AgentWork\hansung-cafe-keywords\pool\volume_cache.json")
 YTDLP_EXE = Path(r"C:\Users\123123\AppData\Local\Programs\Python\Python313\Scripts\yt-dlp.exe")
@@ -163,30 +164,35 @@ def load_static_research_files():
 
 
 def build_research_context(ep, keyword, notes=""):
-    """회차 생성 전 소비자 질문 조사 + 네이버 검색량 + 유튜브 인기 영상 분석 + 웹서치 심층 사실 + 확인된 사실표를 종합한다."""
+    """회차 생성 전 클로드 코드 마케팅 스킬(audience-research, customer-research, keyword-research,
+    youtube, viral-reverse-engineering, content-research-and-sourcing)을 활용해
+    소비자 질문 조사 + 네이버 검색량 + 유튜브 인기 영상 역설계 + 웹서치 심층 사실 + 확인된 사실표를 종합한다."""
     naver_vol = lookup_naver_volumes(keyword)
     yt_info = search_youtube_popular_and_transcripts(keyword)
     web_facts = search_web_deep_facts(keyword, notes)
     q_analysis, facts_md, ep01_md = load_static_research_files()
+    skill_block = SK.build_skill_prompt_block(["research"], include_raw_excerpts=True)
 
-    brief = f"""# {ep.upper()} 사전 조사 보고서 (소비자 질문 · 검색량 · 인기 영상 구조 · 웹서치 심층 사실 · 확인된 사실표)
+    brief = f"""# {ep.upper()} 사전 조사 보고서 (클로드 코드 마케팅 스킬 기반: JTBD/VOC · Keyword Opportunity · Viral Reverse-Engineering · FACTS 검증)
 
-## 1. 네이버 월간 검색량 및 소비자 관심 키워드
+{skill_block}
+
+## 1. [keyword-research] 네이버 월간 검색량 및 Opportunity Score 우선순위 키워드
 {naver_vol}
 
-## 2. 유튜브 인기 영상 및 도입 구조 분석
+## 2. [youtube / viral-reverse-engineering] 유튜브 인기 영상 및 핵심 메커니즘 역설계
 {yt_info or '(기존 수집된 인기 영상 구조 분석 참고)'}
 
-## 3. 웹서치(Web Search) 기반 심층 사실 조사 ({keyword})
+## 3. [content-research-and-sourcing (FACTS)] 웹서치(Web Search) 기반 심층 사실 조사 ({keyword})
 {web_facts or '(확인된 사실표 및 전문 기술 기준 참고)'}
 
-## 4. 소비자 질문 & 터진 정보 영상 대본 구조 (`research/소비자질문_인기영상분석.md`)
+## 4. [audience-research / customer-research (JTBD & VOC)] 소비자 실제 질문 & 터진 정보 영상 대본 구조 (`research/소비자질문_인기영상분석.md`)
 {q_analysis}
 
-## 5. 한성쇼케이스 확인된 사실표 (`research/facts_showcase.md`)
+## 5. [content-research-and-sourcing (FACTS 1차 근거)] 한성쇼케이스 확인된 사실표 (`research/facts_showcase.md`)
 {facts_md}
 
-## 6. 기준 대본 예시 (`episodes/ep01/script.md` v4 — 문체·1번 문제 공감·6단 구조·꼬리말 기준)
+## 6. [voice-builder / brand-profile] 기준 대본 예시 (`episodes/ep01/script.md` v4 — 문체·1번 문제 공감·6단 구조·꼬리말 기준)
 {ep01_md}
 """
     try:
