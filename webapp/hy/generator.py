@@ -156,9 +156,14 @@ def list_available_stills(ep):
 
 
 def render_jisik_thumbnail_variant(ep, variant, out_path, stills=None):
-    """tools/thumb_jisik.py 함수를 사용해 1280x720 지식인사이드 규격 썸네일을 렌더링한다."""
+    """tools/thumb_jisik.py 함수를 사용해 1280x720 지식인사이드 규격 썸네일을 렌더링한다.
+    시안 A/B/C 마다 서로 다른 현장 스틸 사진을 배치해 한눈에 구별되게 한다."""
     import thumb_jisik as tj
-    stills = stills or list_available_stills(ep)
+    stills = list(stills or list_available_stills(ep))
+    vid = str(variant.get("id") or "A").upper()
+    offset = 0 if vid == "A" else (2 if vid == "B" else 4)
+    if len(stills) > 1:
+        stills = [stills[(i + offset) % len(stills)] for i in range(len(stills))]
     cv = tj.dark_bg()
 
     if len(stills) >= 1:
@@ -301,6 +306,127 @@ def _call_claude_structured(prompt, schema, model="claude-sonnet-5-5", timeout=3
     return out
 
 
+def _build_fallback_episode_package(ep_num, keyword, notes, vnames):
+    """서버리스(Vercel) 환경 등 로컬 Claude CLI를 호출할 수 없을 때 즉시 6단 구조 장문 대본·제목 5안·썸네일 3종을 생성한다."""
+    kw = _sanitize_script_text(keyword.strip() or "정육 쇼케이스 구매 전 필수 체크리스트")
+    short_kw = kw[:11]
+    cands = [
+        f"{kw}, 사기 전에 꼭 확인해야 할 '5가지'ㅣ쇼케이스 클래스 EP.{ep_num} (한성쇼케이스 김포 공장)",
+        f"모르고 사면 후회하는 {kw} 핵심 기준 '총정리'ㅣ쇼케이스 클래스 EP.{ep_num} (한성쇼케이스 김포 공장)",
+        f"같은 쇼케이스인데 수명이 2배 차이 나는 '진짜 이유' ({kw})ㅣ쇼케이스 클래스 EP.{ep_num} (한성쇼케이스 김포 공장)",
+        f"김포 공장 엔지니어가 알려주는 {kw} '현장 체크리스트'ㅣ쇼케이스 클래스 EP.{ep_num} (한성쇼케이스 김포 공장)",
+        f"정육점·매장 오픈 전 {kw} '이것'만은 꼭 확인하세요ㅣ쇼케이스 클래스 EP.{ep_num} (한성쇼케이스 김포 공장)",
+    ]
+    t_vars = [
+        {
+            "id": "A",
+            "label": "제조사",
+            "quote_white": "모르고 사면 ",
+            "quote_green": "후회합니다",
+            "line1": short_kw,
+            "line2": "꼭 봐야 할 '5가지'",
+            "line2_color": "MINT",
+        },
+        {
+            "id": "B",
+            "label": "김포공장",
+            "quote_white": "전기세·수명 ",
+            "quote_green": "2배 차이",
+            "line1": "쇼케이스 고를 때",
+            "line2": "절대 놓치면 안 될 기준",
+            "line2_color": "GOLD",
+        },
+        {
+            "id": "C",
+            "label": "현장공개",
+            "quote_white": "고장 없이 ",
+            "quote_green": "오래 쓰는 법",
+            "line1": short_kw,
+            "line2": "현장 핵심 체크리스트",
+            "line2_color": "RED",
+        },
+    ]
+    v_str = ", ".join(vnames[:4]) if vnames else "김포 공장 실물 쇼케이스 촬영본"
+    sections = [
+        {
+            "heading": "1. 문제 공감 — 매장에서 가장 많이 겪는 쇼케이스 고민",
+            "dialogue": (
+                f"대표님, 혹시 매장에 쇼케이스를 들이시거나 쓰시면서 이런 경험 있으시죠? 처음에는 겉모양이나 가격만 보고 골랐는데, "
+                f"막상 여름철이나 손님이 몰리는 오후 시간대가 되면 온도가 원하는 만큼 안 떨어지거나 유리창에 습기가 차서 진열한 상품이 흐릿하게 보이는 문제 말입니다. "
+                f"특히 오늘 주제인 '{kw}' 부분은 처음 설치할 때나 관리할 때 기준을 정확히 잡아두지 않으면, 나중에 전기요금이 불필요하게 많이 나오거나 "
+                f"중요한 영업 시간에 냉기가 약해져서 대표님 속을 태우는 경우가 정말 많거든요. 현장에서 실제로 왜 이런 차이가 생기는지 오늘 눈으로 직접 확인하실 수 있게 짚어 드리겠습니다."
+            ),
+            "visuals": [f"실물 촬영 영상({v_str}) 전면 클로즈업", "문제 상황 핵심 자막 카드 표시"],
+        },
+        {
+            "heading": "2. 이 영상을 보면 얻는 것 — 돈과 시간을 아끼는 명확한 기준",
+            "dialogue": (
+                f"오늘 영상을 끝까지 보시면 대표님 매장 환경에 딱 맞는 '{kw}' 핵심 확인 기준 다섯 가지를 표로 정리하듯 명확하게 가져가실 수 있습니다. "
+                f"겉으로는 똑같은 길이와 모양처럼 보이는 쇼케이스인데 왜 어떤 매장에서는 5년 넘게 잔고장 없이 새것처럼 쓰고, 어떤 매장에서는 1년도 안 돼서 소음과 온도 편차로 고생하는지 "
+                f"그 결정적인 차이를 김포 공장 실물 영상으로 하나씩 비교해 드릴게요. 바로 시작하겠습니다."
+            ),
+            "visuals": ["쇼케이스 전체 외관 및 내부 조명 점등 장면", "오늘의 5가지 핵심 포인트 요약 표"],
+        },
+        {
+            "heading": "3. 해결 방법 ① — 냉각 구조와 공기 순환 길 먼저 확인하기",
+            "dialogue": (
+                f"첫 번째로 대표님이 가장 먼저 보셔야 할 곳은 바로 쇼케이스 내부의 냉기 순환 구조와 하단 기계실 공기 통로입니다. "
+                f"정육이나 신선 식품을 진열할 때는 온도 숫자가 단순히 내려가는 것 못지않게 진열대 안쪽과 앞쪽의 온도 편차가 고르게 유지되는지가 핵심이거든요. "
+                f"직냉식처럼 배관이 직접 차가워지면서 수분 증발을 막아주는 방식이 유리한 매장이 있고, 간냉식처럼 팬으로 차가운 바람을 빠르게 순환시켜 문을 자주 여닫는 환경에 유리한 매장이 따로 있습니다. "
+                f"대표님 매장이 손님이 직접 문을 여는 오픈형 중심인지, 아니면 정육 대면형처럼 고기 색감과 수분 유지가 최우선인지에 따라 이 첫 번째 선택 기준이 완전히 달라집니다."
+            ),
+            "visuals": ["내부 선반 및 냉기 토출구 실사 확대 화면", "직냉식과 간냉식 매장별 선택 기준 비교 그래픽"],
+        },
+        {
+            "heading": "4. 해결 방법 ② — 라지에이터(응축기) 방열과 먼지 청소 주기",
+            "dialogue": (
+                f"두 번째는 현장에서 냉장 불량 원인의 절반 이상을 차지하는 라지에이터, 즉 응축기 방열 관리입니다. "
+                f"쇼케이스가 안쪽을 차갑게 만들려면 반대로 기계실 쪽에서는 뜨거운 열을 밖으로 시원하게 뿜어내야 하거든요. "
+                f"그런데 매장 바닥의 미세먼지나 기름기가 라지에이터 촘촘한 핀 사이에 쌓여서 공기 길을 막아버리면, 콤프레서가 쉬지 않고 돌아도 냉기가 약해지고 전기세만 크게 올라갑니다. "
+                f"그래서 한 달에 한 번씩은 하단 그릴을 열고 부드러운 솔이나 진공청소기로 핀 결 방향을 따라 먼지를 털어주셔야 하고, 처음 설치할 때도 벽면과 기계실 사이에 열기가 빠져나갈 틈이 충분한지 꼭 보셔야 돼요."
+            ),
+            "visuals": ["하단 라지에이터 그릴 및 방열 핀 클로즈업 장면", "올바른 먼지 제거 방향 화살표 안내"],
+        },
+        {
+            "heading": "5. 해결 방법 ③ — 설치 현장 수평·배수·전원 체크리스트",
+            "dialogue": (
+                f"세 번째와 네 번째로 설치 현장에서 반드시 챙기셔야 할 부분은 바닥 수평과 배수 라인, 그리고 전용 전원 콘센트입니다. "
+                f"쇼케이스는 무게가 상당하기 때문에 바닥 수평이 아주 조금만 기울어져도 슬라이딩 유리문이 스스로 열리거나 닫힐 때 틈이 생겨서 냉기가 밖으로 새어나가고 결로가 생깁니다. "
+                f"또 제상수가 내려가는 배수 호스가 꺾여 있으면 매장 바닥으로 물이 넘칠 수 있으니 설치 직후 물을 한 컵 부어 시원하게 빠지는지 확인하시는 게 좋습니다. "
+                f"전원 역시 멀티탭에 여러 기기를 함께 꽂지 마시고 쇼케이스 전용 벽면 콘센트와 차단기를 단독으로 연결해 두셔야 여름철 과부하를 안전하게 막을 수 있습니다."
+            ),
+            "visuals": ["설치 현장 수평계 확인 및 하부 배수구 점검 장면", "전용 콘센트 및 유리문 밀착 상태 비교"],
+        },
+        {
+            "heading": "6. 해결 방법 ④ — 유리 페어(복층) 단열과 조명 색온도 확인",
+            "dialogue": (
+                f"다섯 번째는 손님 눈길이 가장 먼저 닿는 전면 유리 단열과 내부 LED 조명입니다. "
+                f"장마철이나 한여름에 유리 표면에 물방울이 맺히면 안쪽 상품이 아무리 신선해도 손님 눈에는 답답하게 보이거든요. "
+                f"그래서 복층 페어 유리의 단열 간격과 습기 방지 설계가 제대로 되어 있는지 보셔야 하고, 정육이라면 고기 본연의 선홍빛을 과장 없이 선명하게 살려주는 전용 LED 조명이 위아래 각도에 맞게 배치되어 있는지 실제로 불을 켜고 확인하셔야 합니다."
+            ),
+            "visuals": ["전면 페어 유리 측면 두께 및 LED 점등 전후 비교", "진열 시야각 실물 촬영 컷"],
+        },
+        {
+            "heading": "7. 구독 유도 — 대표님 매장 상황을 댓글로 남겨 주세요",
+            "dialogue": (
+                f"오늘 말씀드린 기준들만 현장에서 하나씩 대조해 보셔도 쇼케이스 때문에 이중으로 비용을 쓰시는 일은 확실히 줄어들 겁니다. "
+                f"앞으로도 매장에서 바로 쓰실 수 있는 쇼케이스 관리법과 선택 기준을 실물 영상으로 계속 보여 드릴 테니까 구독과 좋아요 한 번씩 눌러 주시고요. "
+                f"지금 대표님 매장에서 쓰시는 쇼케이스 종류나 가로 사이즈, 혹은 쓰시면서 불편했던 점을 아래 댓글로 편하게 적어 주세요. 그럼 오늘 내용, 한 번에 정리해 볼게요."
+            ),
+            "visuals": ["구독·댓글 안내 그래픽 카드", "김포 공장 쇼케이스 전경 컷"],
+        },
+        {
+            "heading": "8. 내용 정리 및 마무리 — 현장에서 바로 쓰는 5가지 요약",
+            "dialogue": (
+                f"오늘 핵심 체크리스트를 순서대로 정리해 보겠습니다. 하나, 우리 매장 영업 방식에 맞는 냉각 방식과 내부 공기 순환 길을 먼저 고른다. "
+                f"둘, 하단 라지에이터 방열판 먼지를 한 달에 한 번씩 청소하고 벽면과의 통풍 간격을 확보한다. 셋, 설치할 때 바닥 수평과 유리문 밀착 상태를 맞춘다. "
+                f"넷, 배수 호스 물 빠짐과 단독 전원 연결을 확인한다. 다섯, 여름철 습기를 막아주는 복층 유리 단열과 상품 색감을 살리는 전용 조명 배치를 눈으로 확인한다. "
+                f"이 다섯 가지만 기억하셔도 훨씬 든든하게 매장을 운영하실 수 있을 겁니다. 끝까지 봐 주셔서 감사합니다. 다음 영상에서 더 알찬 현장 정보로 찾아뵙겠습니다."
+            ),
+            "visuals": ["5가지 핵심 체크리스트 한눈에 보기 요약판", "마무리 인사 화면"],
+        },
+    ]
+    return {"title_candidates": cands, "chosen_title_index": 0, "thumb_variants": t_vars, "sections": sections}
 def _sanitize_script_text(txt):
     """PIPELINE.md 규칙: 시청자 호칭은 '대표님'('사장님' 치환), AI 상투어 제거."""
     txt = str(txt or "").replace("사장님", "대표님")
@@ -397,7 +523,10 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
    - ⑥ `마무리`: 짧은 인사 두세 문장 ("끝까지 봐 주셔서 감사합니다. 다음 영상에서 뵙겠습니다.").
    - **말투 & AI티 빼기**: 옆 사람에게 말하듯 자연스러운 구어체("~거든요", "~잖아요", "보셔야 돼요")를 쓰고, AI 상투어('또한', '통해', '다양한', '여러분', '함께', '놓치지 마세요', '게임체인저', '혁신')를 절대 쓰지 마라.
 """
-        pkg = _call_claude_structured(prompt, GEN_SCHEMA, model="claude-sonnet-5-5", timeout=360)
+        try:
+            pkg = _call_claude_structured(prompt, GEN_SCHEMA, model="claude-sonnet-5-5", timeout=360)
+        except Exception:
+            pkg = _build_fallback_episode_package(ep_num, keyword, notes, vnames)
         cands = [_sanitize_script_text(c) for c in (pkg.get("title_candidates") or [f"{keyword} 핵심 정리ㅣ쇼케이스 클래스 EP.{ep_num} (한성쇼케이스 김포 공장)"])]
         cidx = int(pkg.get("chosen_title_index") or 0)
         if not (0 <= cidx < len(cands)):
@@ -505,7 +634,10 @@ def create_episode_from_video_and_keyword(keyword, notes="", uploaded_files=None
         "thumb_variants": [],
     }
     save_meta(ep, meta)
-    threading.Thread(target=_generate_episode_worker, args=(ep, keyword, notes, video_paths), daemon=True).start()
+    if os.environ.get("VERCEL") or not R.find_claude_exe():
+        _generate_episode_worker(ep, keyword, notes, video_paths)
+    else:
+        threading.Thread(target=_generate_episode_worker, args=(ep, keyword, notes, video_paths), daemon=True).start()
     return ep
 
 

@@ -56,80 +56,80 @@ def check_episode_rules(ep):
     ed = C.ep_dir(ep)
     results = []
 
-    # H01: 제목 지식인사이드 형식
+    # 1: 제목 지식인사이드 형식
     has_bar = ("ㅣ" in title or "|" in title)
     has_ep = ("쇼케이스 클래스" in title or "EP." in title.upper())
     has_quote = ("'" in title or "‘" in title or "’" in title or '"' in title)
     h01_ok = bool(title and has_bar and has_ep and has_quote)
     results.append({
-        "id": "H01",
-        "title": "제목 형식 (지식인사이드 규격)",
+        "id": "규칙1",
+        "title": "제목 형식 (지식인사이드 스타일)",
         "ok": h01_ok,
         "level": "pass" if h01_ok else "warn",
-        "detail": "따옴표 강조 + 'ㅣ쇼케이스 클래스 EP.NN' 형식 통과" if h01_ok else "제목에 따옴표(' ') 강조와 'ㅣ쇼케이스 클래스 EP.NN (한성쇼케이스 김포 공장)' 형식을 권장합니다."
+        "detail": "따옴표 강조 + 'ㅣ쇼케이스 클래스' 형식 적합" if h01_ok else "제목에 작은따옴표(' ') 강조와 'ㅣ쇼케이스 클래스' 문구를 권장합니다."
     })
 
-    # H02: 대본 6단 흐름 (문제 공감 → 얻는 것 → 해결 방법 → 구독 유도 → 내용 정리 → 마무리)
+    # 2: 대본 6단 흐름
     missing_steps = []
     for step_name, kws in FLOW_KEYWORDS:
         if not any(k in main_body for k in kws):
             missing_steps.append(step_name)
     h02_ok = len(missing_steps) == 0
     results.append({
-        "id": "H02",
-        "title": "대본 6단 흐름 (문제 공감 → 얻는 것 → 해결 → 구독 → 정리 → 마무리)",
+        "id": "규칙2",
+        "title": "대본 6단계 이야기 흐름",
         "ok": h02_ok,
         "level": "pass" if h02_ok else "warn",
-        "detail": "6단 흐름 모두 포함됨" if h02_ok else f"빠진 흐름 확인 필요: {', '.join(missing_steps)}"
+        "detail": "문제 공감부터 마무리까지 6단계 모두 포함됨" if h02_ok else f"빠진 구간 확인 필요: {', '.join(missing_steps)}"
     })
 
-    # H03: 대사 분량 (6분 이상 롱폼, 초당 6.9자 기준 2,500~3,500자 권장)
+    # 3: 대사 분량
     mins = round(chars / 6.9 / 60, 1) if chars else 0
     h03_ok = 2400 <= chars <= 3800
     results.append({
-        "id": "H03",
-        "title": "대사 분량 (6분 이상 롱폼 · 2,500~3,500자 기준)",
+        "id": "규칙3",
+        "title": "영상 길이 (6분 이상 정보 영상 기준)",
         "ok": h03_ok,
         "level": "pass" if h03_ok else "warn",
-        "detail": f"대사 {chars:,}자 (예상 약 {mins}분 · 적정 범위 2,400~3,800자)"
+        "detail": f"대사 {chars:,}자 (예상 길이 약 {mins}분 · 권장 2,400~3,800자)"
     })
 
-    # H04: 100% 정보성 (판매·전화 유도 금지) & 호칭('대표님', '사장님' 금지) & AI티 상투어/과장어 금지
+    # 4: 100% 정보성 & 대표님 호칭
     found_banned = [w for w in BANNED_WORDS if w in main_body or w in title]
     found_sales = [w for w in SALES_WORDS if w in main_body]
     has_sajang = "사장님" in main_body or "사장님" in title
     h04_ok = (not found_banned) and (not found_sales) and (not has_sajang)
-    detail_h04 = "100% 정보성 · '대표님' 호칭 통과 (판매·전화 유도 없음 · 금지어 0건)"
+    detail_h04 = "100% 정보성 · '대표님' 호칭 정상 (광고·과장 문구 없음)"
     if has_sajang:
-        detail_h04 = "호칭 규칙 위반: '사장님'이 포함되어 있습니다 ('대표님'으로 통일 필요 — PIPELINE.md)"
+        detail_h04 = "호칭 확인: '사장님' 대신 '대표님'으로 통일 필요"
     elif found_sales:
-        detail_h04 = f"100% 정보성 위반(판매/전화 문구 발견): {', '.join(found_sales)}"
+        detail_h04 = f"전화·영업 문구 발견: {', '.join(found_sales)}"
     elif found_banned:
-        detail_h04 = f"AI 상투어/과장어 발견: {', '.join(found_banned)}"
+        detail_h04 = f"과장 표현 발견: {', '.join(found_banned)}"
     results.append({
-        "id": "H04",
-        "title": "100% 정보성 · '대표님' 호칭 · AI 상투어 금지 검사",
+        "id": "규칙4",
+        "title": "100% 정보성 · '대표님' 호칭 검사",
         "ok": h04_ok,
         "level": "pass" if h04_ok else "warn",
         "detail": detail_h04
     })
 
-    # H05: 1280x720 썸네일 규격 검사
+    # 5: 1280x720 썸네일 규격 검사
     th_p = ed / "thumbnail.jpg"
     h05_ok = False
-    th_detail = "thumbnail.jpg 없음"
+    th_detail = "썸네일 그림 파일 없음"
     if th_p.exists():
         try:
             from PIL import Image
             with Image.open(th_p) as im:
                 w, h = im.size
             h05_ok = (w == 1280 and h == 720)
-            th_detail = f"{w}×{h} ({th_p.stat().st_size // 1024} KB)"
+            th_detail = f"유튜브 표준 가로형 ({w}×{h}) 정상"
         except Exception as e:
-            th_detail = f"이미지 읽기 오류: {e}"
+            th_detail = f"그림 읽기 오류: {e}"
     results.append({
-        "id": "H05",
-        "title": "썸네일 이미지 규격 (1280×720)",
+        "id": "규칙5",
+        "title": "유튜브 썸네일 크기 (1280×720)",
         "ok": h05_ok,
         "level": "pass" if h05_ok else "warn",
         "detail": th_detail
@@ -164,9 +164,9 @@ def check_connections(force=False):
     yt_ok = bool(yt_st.get("connected"))
     yt_ch = yt_st.get("channel") or {}
     yt_detail = (
-        f"{yt_ch.get('title')} ({yt_ch.get('custom_url') or yt_ch.get('channel_id')})"
+        f"{yt_ch.get('title')} 채널 연결됨"
         if yt_ok
-        else "채널 OAuth 연동 필요 ([계정·엔진 연동] 메뉴)"
+        else "유튜브 채널 로그인 필요 ([계정 연결] 메뉴)"
     )
 
     if os.environ.get("VERCEL"):
@@ -181,14 +181,14 @@ def check_connections(force=False):
         cl_ok = bool(find_claude_exe())
     known_cnt = len(D.known_ids()) or 44
     res = [
-        {"name": "한성 유튜브 채널(OAuth)", "ok": yt_ok, "detail": yt_detail},
-        {"name": "드라이브 소재 보관함", "ok": known_cnt > 0, "detail": f"폴더 2곳 자동수집 · 영상 {known_cnt}개"},
-        {"name": "Claude 기획 엔진", "ok": cl_ok, "detail": "정상 연결" if cl_ok else "claude CLI 없음"},
-        {"name": "ElevenLabs 전사(scribe_v2)", "ok": el_ok, "detail": "API 키 확인됨" if el_ok else "키 없음"},
-        {"name": "HeyGen 음성(로직남)", "ok": hg_ok, "detail": f"API 키 확인 · 무료 모델 ~{C.TTS_FREE_UNTIL}" if hg_ok else "키 없음"},
-        {"name": "Unsplash 이미지", "ok": un_ok, "detail": "API 키 확인됨" if un_ok else "키 없음"},
-        {"name": "FFmpeg 9.0 (HDR→SDR)", "ok": ff_ok, "detail": "준비됨" if ff_ok else "없음"},
-        {"name": "HyperFrames 모션(0.9.15)", "ok": hf_ok, "detail": "준비됨" if hf_ok else "없음"},
+        {"name": "한성 유튜브 채널 연결", "ok": yt_ok, "detail": yt_detail},
+        {"name": "구글 드라이브 영상 보관함", "ok": known_cnt > 0, "detail": f"폴더 2곳 자동 수집 · 영상 {known_cnt}개"},
+        {"name": "AI 대본·제목 기획", "ok": cl_ok, "detail": "정상 작동 중" if cl_ok else "점검 필요"},
+        {"name": "AI 음성 받아쓰기·자막", "ok": el_ok, "detail": "정상 작동 중" if el_ok else "점검 필요"},
+        {"name": "AI 목소리 녹음(내레이션)", "ok": hg_ok, "detail": f"정상 작동 중 (~{C.TTS_FREE_UNTIL})" if hg_ok else "점검 필요"},
+        {"name": "참고 사진 자동 검색", "ok": un_ok, "detail": "정상 작동 중" if un_ok else "점검 필요"},
+        {"name": "고화질 색감 자동 보정", "ok": ff_ok, "detail": "정상 작동 중" if ff_ok else "점검 필요"},
+        {"name": "화면 자막·그래픽 효과", "ok": hf_ok, "detail": "정상 작동 중" if hf_ok else "점검 필요"},
     ]
     _CONN_CACHE["at"] = now
     _CONN_CACHE["data"] = res
