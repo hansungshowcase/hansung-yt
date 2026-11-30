@@ -161,9 +161,11 @@ details .in{padding:4px 16px 16px}
 .drv-card{display:flex;flex-direction:column;gap:8px;font-size:16px;background:#171a22;padding:10px;border-radius:12px;border:2px solid #282c38;cursor:pointer;position:relative}
 .drv-card:has(input:checked){border-color:#D4F25A;background:#1d2215}
 .drv-card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#0a0b0e}
-.sec-card{background:#141720;border:2px solid #2d3242;border-left:7px solid #D4F25A;border-radius:18px;padding:24px 28px;margin:20px 0}
+.sec-card{background:#141720;border:2px solid #2d3242;border-left:7px solid #D4F25A;border-radius:18px;padding:24px 28px;margin:20px 0;transition:all .15s}
+.sec-card.done{background:#111d16;border-color:#1f7a4a;border-left:7px solid #28a762}
 .sec-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid #2b3040;flex-wrap:wrap}
 .sec-title{font-size:25px;font-weight:900;color:#D4F25A;margin:0;letter-spacing:-.3px}
+.sec-card.done .sec-title{color:#8de3a8}
 .sec-h{display:none}
 .step-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
 @media(max-width:680px){.step-flow{grid-template-columns:repeat(2,1fr)}}
@@ -713,20 +715,58 @@ def render_ep_detail(ep):
         </div>
         """)
 
-    # --- ③ 대본 (70~80대 직원분들도 돋보기 없이 한눈에 읽고 고치기 쉬운 왕글씨 원고지 레이아웃) ---
+    # --- ③ 대본 (파트별 컨펌 + 파트별 피드백 재작업 + 70~80대 왕글씨 원고지 레이아웃) ---
     _, sec_blocks = _split_script_sections(md)
+    sec_confirms = meta.get("section_confirms") or {}
+    sec_feedbacks = meta.get("section_feedbacks") or {}
+    if c_script and not sec_confirms:
+        sec_confirms = {str(i): True for i in range(len(sec_blocks))}
+    confirmed_sec_cnt = sum(1 for i in range(len(sec_blocks)) if sec_confirms.get(str(i)))
+
     sec_html_list = []
     for idx, blk in enumerate(sec_blocks):
         first_ln = blk.splitlines()[0].lstrip("# ").strip() if blk.splitlines() else f"{idx+1}번째 단락"
         _, rendered_blk = E.render_script_html("---\n" + blk)
         cur_say_txt = _extract_section_dialogue_text(blk)
+        is_sec_ok = bool(sec_confirms.get(str(idx)))
+        last_fb = sec_feedbacks.get(str(idx)) or {}
+        last_fb_html = (
+            f"<div style='background:#1d2215;border:1px solid #48592a;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:17.5px;color:#d8eb98'>"
+            f"<b>💬 이 파트 최근 반영 피드백 ({esc(last_fb.get('updated_at',''))}):</b> {esc(last_fb.get('instruction',''))}</div>"
+            if last_fb.get("instruction")
+            else ""
+        )
         sec_html_list.append(f"""
-        <div class="sec-card">
+        <div class="sec-card {'done' if is_sec_ok else ''}" id="sec_card_{idx}">
           <div class="sec-top">
-            <h3 class="sec-title">{esc(first_ln)}</h3>
-            <button type="button" class="sm" style="font-size:18px;min-height:48px;padding:0 18px;background:#262b38;border:1px solid #454d63" onclick="var bx=document.getElementById('pfix_{idx}');bx.style.display=(bx.style.display==='none'?'block':'none')">✏ 이 부분 글자 고치기</button>
+            <div class="row">
+              <span class="bd {'ok' if is_sec_ok else 'wait'}" style="font-size:17px">{'✓ 이 파트 컨펌 완료' if is_sec_ok else f'파트 {idx+1}/{len(sec_blocks)}'}</span>
+              <h3 class="sec-title">{esc(first_ln)}</h3>
+            </div>
+            <div class="row">
+              <button type="button" class="sm" style="font-size:17.5px;min-height:48px;background:#262b38;border:1px solid #55607a" onclick="var fb=document.getElementById('fbbox_{idx}');var ed=document.getElementById('pfix_{idx}');ed.style.display='none';fb.style.display=(fb.style.display==='none'?'block':'none')">💬 피드백으로 이 파트만 재작업</button>
+              <button type="button" class="sm" style="font-size:17.5px;min-height:48px;background:#20232d;border:1px solid #3c4254" onclick="var ed=document.getElementById('pfix_{idx}');var fb=document.getElementById('fbbox_{idx}');fb.style.display='none';ed.style.display=(ed.style.display==='none'?'block':'none')">✏ 글자 직접 고치기</button>
+              <button type="button" class="{'ok' if is_sec_ok else 'pri'} sm" style="font-size:18px;min-height:48px;padding:0 20px" onclick="api(P+'/api/ep/confirm_section',{{ep:'{esc(ep)}',section_idx:{idx},val:{'false' if is_sec_ok else 'true'}}},'reload')">
+                {"✓ 이 파트 컨펌됨 (해제)" if is_sec_ok else "✓ 이 파트 컨펌"}
+              </button>
+            </div>
           </div>
+
+          {last_fb_html}
+
+          <!-- 파트별 피드백 입력 & AI 부분 재작업 박스 -->
+          <div id="fbbox_{idx}" style="display:none;margin-bottom:18px;padding:18px 20px;background:#1c2014;border:2px solid #D4F25A;border-radius:14px">
+            <div style="font-size:20px;font-weight:900;color:#D4F25A;margin-bottom:8px">💬 [{esc(first_ln)}] 파트만 피드백으로 다시 쓰기</div>
+            <div style="font-size:17.5px;color:#d6dbe6;margin-bottom:10px">다른 컨펌된 파트는 전혀 건드리지 않고, 아래에 적어 주신 피드백대로 <b>이 파트만</b> 새로 고쳐 씁니다.</div>
+            <div class="row">
+              <input type="text" id="fbinp_{idx}" placeholder="예: 내용이 조금 어색하니 가격 차이 예시를 넣어 더 쉽고 자연스럽게 다시 써줘" style="flex:1;font-size:20px;min-height:56px;border:2px solid #D4F25A">
+              <button type="button" class="pri" style="font-size:19.5px;min-height:56px;padding:0 26px" onclick="var v=document.getElementById('fbinp_{idx}').value.trim();if(!v){{toast('피드백 내용을 입력해 주세요',true);return;}}this.disabled=true;this.textContent='⏳ 이 파트만 재작업 중...';toast('피드백을 반영해 이 파트만 다시 작성하고 있습니다...');api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},instruction:v}},'reload')">🔄 피드백 반영해 이 파트만 재작업</button>
+            </div>
+          </div>
+
           <div>{rendered_blk}</div>
+
+          <!-- 글자 직접 고치기 박스 -->
           <div id="pfix_{idx}" style="display:none;margin-top:16px;padding-top:16px;border-top:2px dashed #3a4052">
             <div style="font-size:19px;font-weight:800;color:#D4F25A;margin-bottom:8px">👇 아래 네모 칸에서 글자를 직접 고치신 뒤 [고친 글자 저장]을 누르세요</div>
             <textarea id="pfix_inp_{idx}" style="min-height:190px;font-size:22.5px;line-height:1.95;padding:16px;border:2px solid #D4F25A">{esc(cur_say_txt)}</textarea>
@@ -826,13 +866,14 @@ def render_ep_detail(ep):
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:14px">
         <div class="row">
-          <b style="font-size:24px;color:#D4F25A">③ 유튜브 대본 (원고)</b>
+          <b style="font-size:24px;color:#D4F25A">③ 유튜브 대본 (파트별 컨펌 · 부분 피드백 재작업)</b>
+          <span class="bd {'ok' if confirmed_sec_cnt==len(sec_blocks) and len(sec_blocks)>0 else 'wait'}" style="font-size:17.5px">파트 컨펌 {confirmed_sec_cnt} / {len(sec_blocks)}개 완료</span>
           <span class="bd unk" style="font-size:17px">{s['chars']:,}자 · 약 {mins_est}분 분량</span>
           <button type="button" id="btn_font_xl" class="sm" onclick="toggleScriptFontSize()">🔍 글자 왕크게 보기 (+)</button>
         </div>
         <div class="row">
           <button type="button" class="{'ok' if c_script else 'pri'}" style="font-size:19px" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:{'false' if c_script else 'true'},auto_edit:false}},'reload')">
-            {"✓ 대본 확정됨" if c_script else "✓ 대본 확정"}
+            {"✓ 대본 전체 컨펌됨 (해제)" if c_script else "✓ 전체 파트 한 번에 컨펌"}
           </button>
           <button type="button" class="pri" style="font-size:19px" {"disabled" if (any_stage_running or not (c_title and c_thumb and c_script)) else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
             {"⏳ 영상 제작 중..." if any_stage_running else ("🎬 영상 제작 시작 →" if (c_title and c_thumb and c_script) else "🔒 제목·썸네일·대본 확정 후 제작")}
@@ -1421,6 +1462,32 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=_drive_sync_once, kwargs={"trigger": "수동 동기화"}, daemon=True).start()
                 return self._send_json({"ok": True, "message": "구글 드라이브 새 영상 확인 및 자동 가져오기를 시작했습니다."})
 
+            if path == PREFIX + "/api/ep/confirm_section":
+                ep = data.get("ep") or ""
+                sec_idx = int(data.get("section_idx") or 0)
+                val = bool(data.get("val", True))
+                if not C.valid_ep(ep):
+                    return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
+                md = E.read_script(ep)
+                _, sec_blocks = _split_script_sections(md)
+                total_secs = len(sec_blocks)
+                meta = G.get_meta(ep)
+                sec_cfm = meta.setdefault("section_confirms", {})
+                sec_cfm[str(sec_idx)] = val
+                all_secs_ok = (total_secs > 0) and all(bool(sec_cfm.get(str(i))) for i in range(total_secs))
+                cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+                cfm["script"] = all_secs_ok
+                G.save_meta(ep, meta)
+                if cfm.get("title") and cfm.get("thumb") and cfm.get("script"):
+                    E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 전체 파트 컨펌 완료")
+                elif not all_secs_ok and E.summary(ep)["status"] == "컨펌 완료":
+                    E.set_status(ep, "컨펌 대기", f"대본 파트 {sec_idx+1} 컨펌 해제됨")
+                done_cnt = sum(1 for i in range(total_secs) if sec_cfm.get(str(i)))
+                return self._send_json({
+                    "ok": True,
+                    "message": f"파트 {sec_idx+1} {'컨펌 완료!' if val else '컨펌 해제됨.'} (전체 {done_cnt}/{total_secs}개 파트 컨펌됨)"
+                })
+
             if path == PREFIX + "/api/ep/confirm_part":
                 ep = data.get("ep") or ""
                 part = str(data.get("part") or "")
@@ -1431,10 +1498,14 @@ class Handler(BaseHTTPRequestHandler):
                 meta = G.get_meta(ep)
                 cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
                 cfm[part] = val
+                if part == "script":
+                    md = E.read_script(ep)
+                    _, sec_blocks = _split_script_sections(md)
+                    meta["section_confirms"] = {str(i): val for i in range(len(sec_blocks))}
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
 
-                part_ko = {"title": "제목", "thumb": "썸네일", "script": "대본"}[part]
+                part_ko = {"title": "제목", "thumb": "썸네일", "script": "대본 전체 파트"}[part]
                 if cfm.get("title") and cfm.get("thumb") and cfm.get("script"):
                     E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 확정 완료")
                     msg = f"{part_ko} 확정 완료!"

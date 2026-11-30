@@ -58,5 +58,8 @@
       "line2_color": "MINT"
     }
   ],
-  "rule_warnings": []
+  "rule_warnings": [],
+  "section_confirms": {
+    "0": true
+  }
 }

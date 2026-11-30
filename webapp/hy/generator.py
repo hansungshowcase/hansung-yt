@@ -820,7 +820,19 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text=""):
     blocks[idx] = new_blk.strip() + "\n\n"
     new_full = head.rstrip() + "\n\n---\n\n" + "\n\n".join(b.strip() for b in blocks) + "\n\n" + tail.lstrip()
     C.atomic_write_text(p, new_full.rstrip() + "\n")
-    E.add_feedback(ep, f"대본 {idx+1}번 섹션 부분 수정 완료", instruction or "직접 수정")
+    E.add_feedback(ep, f"대본 {idx+1}번 파트 부분 수정 완료", instruction or "직접 수정")
+
+    # 해당 파트만 재작업되었으므로 다른 파트의 컨펌 상태는 그대로 유지하고 이 파트의 피드백 기록만 갱신
+    meta = get_meta(ep)
+    sec_fb = meta.setdefault("section_feedbacks", {})
+    if instruction and not direct_text:
+        sec_fb[str(idx)] = {"instruction": instruction, "updated_at": C.now_ko()}
+    elif direct_text:
+        sec_fb[str(idx)] = {"instruction": "글자 직접 수정 반영됨", "updated_at": C.now_ko()}
+    sec_cfm = meta.setdefault("section_confirms", {})
+    sec_cfm[str(idx)] = False
+    save_meta(ep, meta)
+
     if not os.environ.get("VERCEL"):
         try:
             subprocess.run(
