@@ -184,33 +184,41 @@ def get_account_status(force_check=False):
     return st
 
 
-def build_oauth_url(redirect_uri):
-    """한성쇼케이스 유튜브 채널 로그인을 위한 Google OAuth 2.0 인증 URL 생성."""
+LOCAL_LOOPBACK_REDIRECT = "http://localhost:47870/hansung/oauth/callback"
+
+
+def build_oauth_url(redirect_uri="", state=""):
+    """한성쇼케이스 유튜브 채널 로그인을 위한 Google OAuth 2.0 인증 URL 생성.
+    등록된 Google OAuth 클라이언트(Desktop Loopback)가 허용하는 http://localhost:47870/hansung/oauth/callback 을 사용한다."""
     cid, sec, _, _ = get_oauth_client()
     if not (cid and sec):
-        return None, "Google OAuth Client ID / Secret 이 등록되어 있지 않습니다. 아래 수동 입력란에 먼저 입력해 주세요."
+        return None, "구글 로그인 앱 설정을 확인해 주세요."
+    use_redirect = LOCAL_LOOPBACK_REDIRECT
     params = {
         "client_id": cid,
-        "redirect_uri": redirect_uri,
+        "redirect_uri": use_redirect,
         "response_type": "code",
         "scope": OAUTH_SCOPES,
         "access_type": "offline",
         "include_granted_scopes": "true",
         "prompt": "consent select_account",
     }
+    if state:
+        params["state"] = state
     return AUTH_URL + "?" + urllib.parse.urlencode(params), ""
 
 
-def exchange_code_and_save(code, redirect_uri):
+def exchange_code_and_save(code, redirect_uri=""):
     """OAuth callback 의 code 로 refresh_token 을 발급받아 hansung-youtube-oauth 에 저장하고 채널 정보를 확인한다."""
     cid, sec, _, _ = get_oauth_client()
     if not (cid and sec):
-        return False, "OAuth Client ID / Secret 이 없습니다."
+        return False, "구글 로그인 설정이 없습니다."
+    use_redirect = LOCAL_LOOPBACK_REDIRECT
     data = urllib.parse.urlencode({
         "code": code,
         "client_id": cid,
         "client_secret": sec,
-        "redirect_uri": redirect_uri,
+        "redirect_uri": use_redirect,
         "grant_type": "authorization_code",
     }).encode("utf-8")
     try:

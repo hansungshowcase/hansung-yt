@@ -277,6 +277,15 @@ async function createEpisodeForm(ev){
     btn.textContent='✨ 선택한 영상으로 제목 · 썸네일 · 대본 한 번에 만들기';
   }
 }
+function openGoogleOAuthPopup(ev){
+  if(ev)ev.preventDefault();
+  var w=540,h=720;
+  var l=Math.max(0,(screen.width-w)/2),t=Math.max(0,(screen.height-h)/2);
+  var pop=window.open(P+'/oauth/start?popup=1','hansung_google_oauth','width='+w+',height='+h+',left='+l+',top='+t+',resizable=yes,scrollbars=yes');
+  if(!pop){location.href=P+'/oauth/start';return false;}
+  toast('구글 로그인 창이 열렸습니다. 연결할 유튜브 계정을 선택해 주세요.');
+  return false;
+}
 async function publishToYoutube(ep){
   var privEl=document.getElementById('yt_priv_'+ep);
   var priv=privEl?privEl.value:'unlisted';
@@ -572,7 +581,10 @@ def render_home():
               <b style="color:#ff9d9d;font-size:19px">🔴 한성쇼케이스 유튜브 채널 로그인이 아직 안 되어 있습니다</b>
               <div class="muted" style="margin-top:4px">대본·썸네일·목소리·영상 제작 도구는 모두 정상입니다. 완성된 영상을 유튜브에 바로 올리시려면 오른쪽 버튼을 눌러 한성쇼케이스 유튜브 계정으로 로그인해 주세요.</div>
             </div>
-            <a href="{PREFIX}/accounts" class="btn pri">🔗 지금 유튜브 계정 연결하기 →</a>
+            <div class="row">
+              <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri">🔑 구글 로그인으로 유튜브 채널 연결하기 →</a>
+              <a href="{PREFIX}/accounts" class="btn sm">연결 상태 보기</a>
+            </div>
           </div>
         </div>"""
     )
@@ -1419,7 +1431,10 @@ def render_history():
               <b style="color:#ff9d9d;font-size:19px">🔴 아직 한성쇼케이스 유튜브 채널이 연결되지 않았습니다</b>
               <div class="muted" style="margin-top:4px">버튼 한 번으로 유튜브에 자동 업로드하시려면 먼저 오른쪽 버튼을 눌러 한성쇼케이스 유튜브 채널을 연결해 주세요.</div>
             </div>
-            <a href="{PREFIX}/accounts" class="btn pri">🔗 지금 유튜브 채널 연결하기 →</a>
+            <div class="row">
+              <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri">🔑 구글 로그인으로 유튜브 채널 연결하기 →</a>
+              <a href="{PREFIX}/accounts" class="btn sm">연결 상태 보기</a>
+            </div>
           </div>
         </div>"""
     )
@@ -1596,7 +1611,7 @@ def render_accounts():
             </div>
             <div class="row">
               <button type="button" class="sm" onclick="toast('채널 연결 상태를 다시 확인합니다...');api(P+'/api/youtube/check',{{}},'reload')">🔍 연결 다시 확인</button>
-              <a href="{PREFIX}/oauth/start" class="btn sm">🔄 다른 유튜브 계정으로 바꾸기</a>
+              <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn sm">🔄 다른 유튜브 계정으로 바꾸기</a>
               <button type="button" class="dan sm" onclick="if(confirm('한성쇼케이스 유튜브 채널 연결을 해제할까요?'))api(P+'/api/youtube/disconnect',{{}},'reload')">연결 해제</button>
             </div>
           </div>
@@ -1614,7 +1629,7 @@ def render_accounts():
             </div>
           </div>
           <div class="row">
-            <a href="{PREFIX}/oauth/start" class="btn pri" style="min-height:60px;font-size:19px;padding:0 26px">🔑 구글 로그인으로 유튜브 채널 연결하기 →</a>
+            <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri" style="min-height:60px;font-size:19px;padding:0 26px">🔑 구글 로그인으로 유튜브 채널 연결하기 →</a>
             <button type="button" class="sm" onclick="toast('연결 상태를 다시 확인합니다...');api(P+'/api/youtube/check',{{}},'reload')">🔍 상태 새로고침</button>
           </div>
         </div>
@@ -1884,10 +1899,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == PREFIX + "/oauth/start":
             proto = self.headers.get("X-Forwarded-Proto") or "http"
             host_hdr = self.headers.get("Host") or f"{HOST}:{PORT}"
-            redirect_uri = f"{proto}://{host_hdr}{PREFIX}/oauth/callback"
-            auth_url, err = Y.build_oauth_url(redirect_uri)
+            origin = f"{proto}://{host_hdr}"
+            auth_url, err = Y.build_oauth_url(state=origin)
             if not auth_url:
-                return self._send_html(page_wrap("유튜브 OAuth 오류", f"<div class='card' style='border-color:#a32d2d'><b>{esc(err)}</b><div style='margin-top:10px'><a class='btn sm' href='{PREFIX}/accounts'>← 계정 연동 화면으로 돌아가기</a></div></div>", nav="accounts"))
+                return self._send_html(page_wrap("유튜브 연결 오류", f"<div class='card' style='border-color:#a32d2d'><b>{esc(err)}</b><div style='margin-top:10px'><a class='btn sm' href='{PREFIX}/accounts'>← 계정 연결 화면으로 돌아가기</a></div></div>", nav="accounts"))
             self.send_response(302)
             self.send_header("Location", auth_url)
             self.end_headers()
@@ -1895,18 +1910,48 @@ class Handler(BaseHTTPRequestHandler):
         if path == PREFIX + "/oauth/callback":
             code = (qs.get("code") or [""])[0]
             err = (qs.get("error") or [""])[0]
+            state_origin = (qs.get("state") or [""])[0].strip()
             if err or not code:
-                return self._send_html(page_wrap("유튜브 OAuth 취소됨", f"<div class='card'>OAuth 인증이 취소되었거나 코드가 없습니다 ({esc(err)}).<div style='margin-top:10px'><a class='btn sm' href='{PREFIX}/accounts'>← 계정 연동 화면으로</a></div></div>", nav="accounts"))
-            proto = self.headers.get("X-Forwarded-Proto") or "http"
-            host_hdr = self.headers.get("Host") or f"{HOST}:{PORT}"
-            redirect_uri = f"{proto}://{host_hdr}{PREFIX}/oauth/callback"
-            ok, msg = Y.exchange_code_and_save(code, redirect_uri)
+                return self._send_html(page_wrap("유튜브 연결 취소됨", f"<div class='card'>구글 로그인이 취소되었거나 인증 코드가 없습니다 ({esc(err)}).<div style='margin-top:10px'><a class='btn sm' href='{PREFIX}/accounts'>← 계정 연결 화면으로</a></div></div>", nav="accounts"))
+            ok, msg = Y.exchange_code_and_save(code)
             if ok:
-                self.send_response(302)
-                self.send_header("Location", PREFIX + "/accounts")
-                self.end_headers()
-                return
-            return self._send_html(page_wrap("유튜브 OAuth 연동 실패", f"<div class='card' style='border-color:#a32d2d'><b>{esc(msg)}</b><div style='margin-top:10px'><a class='btn sm' href='{PREFIX}/accounts'>← 계정 연동 화면으로</a></div></div>", nav="accounts"))
+                st_data = Y.get_account_status(force_check=False)
+                if state_origin and state_origin.startswith("https://") and "vercel.app" in state_origin:
+                    import urllib.parse
+                    payload = urllib.parse.quote(json.dumps(st_data, ensure_ascii=False))
+                    self.send_response(302)
+                    self.send_header("Location", f"{state_origin}{PREFIX}/oauth/sync?data={payload}")
+                    self.end_headers()
+                    return
+                done_html = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>연결 완료</title></head>
+                <body style="background:#0E0F12;color:#fff;font-family:sans-serif;text-align:center;padding:60px 20px">
+                <h2 style="color:#D4F25A">{esc(msg)}</h2>
+                <p>잠시 후 화면이 자동으로 닫히고 새로고침됩니다...</p>
+                <script>
+                  if(window.opener){{try{{window.opener.location.reload();}}catch(e){{}} setTimeout(function(){{window.close();}}, 600);}}
+                  else{{setTimeout(function(){{location.href='{PREFIX}/accounts';}}, 800);}}
+                </script></body></html>"""
+                return self._send_html(done_html)
+            return self._send_html(page_wrap("유튜브 연결 실패", f"<div class='card' style='border-color:#a32d2d'><b>{esc(msg)}</b><div style='margin-top:10px'><a class='btn sm' href='{PREFIX}/accounts'>← 계정 연결 화면으로</a></div></div>", nav="accounts"))
+        if path == PREFIX + "/oauth/sync":
+            raw_d = (qs.get("data") or [""])[0]
+            if raw_d:
+                try:
+                    st_obj = json.loads(raw_d)
+                    C.write_json(Y.ACCOUNT_STATE_FILE, st_obj)
+                    Y._YT_MEM_CACHE["at"] = time.time()
+                    Y._YT_MEM_CACHE["data"] = st_obj
+                    R._CONN_CACHE["at"] = 0.0
+                except Exception:
+                    pass
+            done_html = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>연결 완료</title></head>
+            <body style="background:#0E0F12;color:#fff;font-family:sans-serif;text-align:center;padding:60px 20px">
+            <h2 style="color:#D4F25A">✓ 유튜브 채널 연결이 완료되었습니다!</h2>
+            <script>
+              if(window.opener){{try{{window.opener.location.reload();}}catch(e){{}} setTimeout(function(){{window.close();}}, 500);}}
+              else{{location.href='{PREFIX}/accounts';}}
+            </script></body></html>"""
+            return self._send_html(done_html)
         if path == PREFIX + "/health":
             return self._send_json({
                 "ok": True,
