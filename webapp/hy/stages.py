@@ -28,6 +28,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from . import common as C
 from . import episodes as E
 from . import collage_scene as CS
+from . import hf_scene as HF
 
 STAGE_DEFS = [
     {
@@ -2009,6 +2010,10 @@ def _run_stage_impl(ep, num, log):
         return f"화면 메모 기반 Pexels/Unsplash 이미지 {got}장 보충 및 credits.txt 기록 완료"
 
     # ---------------- 6단계: HyperFrames 모션 장면 렌더 ----------------
+    if num == 6 and _visual_engine(ep) == "hf":
+        _update_stage(ep, 6, msg="HyperFrames 설명 그래픽 장면 렌더링 중...")
+        r = HF.render_all(ep, log)
+        return f"HyperFrames 설명 그래픽 장면 {r['scenes']}개 렌더 완료 (캐시 {r['cached']}개 · {r['sec']}초)"
     if num == 6 and _visual_engine(ep) == "collage":
         assets = CS.ensure_cutouts(ep, sections, log)
         timings = _load_or_estimate_section_timings(ep, sections)
@@ -2078,12 +2083,12 @@ def _visual_engine(ep):
     """화면 엔진: 기본 collage(종이 콜라주). meta.produce_style_overrides.visual_engine == "dalbee" 면 옛 다크 스튜디오."""
     meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
     v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "collage").strip().lower()
-    return "dalbee" if v == "dalbee" else "collage"
+    return v if v in ("dalbee", "hf") else "collage"
 
 
 def default_sub_style(ep):
     """자막 기본값 (크기, 아래 여백). 콜라주는 레퍼런스 실측(상자 중심 높이 89%)에 맞춘다."""
-    return (23, 53) if _visual_engine(ep) == "collage" else (19, 24)
+    return (23, 53) if _visual_engine(ep) in ("collage", "hf") else (19, 24)
 
 
 def _section_seg_dur(idx, section_timings):
@@ -2184,6 +2189,12 @@ def _render_single_section_assets(ep, sec, total_secs, stills, unsplash_imgs, hf
     w = C.work_dir(ep)
     flags = 0x08000000 if os.name == "nt" else 0
     sidx = int(sec["idx"])
+    if _visual_engine(ep) == "hf":
+        sections = _parse_script_sections_full(E.read_script(ep))
+        timings = _load_or_estimate_section_timings(ep, sections)
+        idx = next((i for i, t in enumerate(timings) if int(t.get("section_idx", i)) == sidx), min(sidx, len(timings) - 1))
+        HF.render_section_scenes(ep, idx, timings, log)
+        return 0
     if _visual_engine(ep) == "collage":
         sections = _parse_script_sections_full(E.read_script(ep))
         timings = _load_or_estimate_section_timings(ep, sections)
@@ -2331,6 +2342,11 @@ def _render_single_section_timeline_beats(ep, idx, st_item, section_timings, sec
     # 기존 이 섹션의 seg 파일 삭제
     for old_f in timeline_dir.glob(f"seg_{idx+1:02d}_b*.mp4"):
         old_f.unlink(missing_ok=True)
+
+    if _visual_engine(ep) == "hf":
+        seg, sfx, want = HF.build_section_segment(ep, idx, section_timings, log)
+        trans = [int(round((running_t + t) * 1000)) for t in sfx if running_t + t > 0.5]
+        return [seg], trans, want
 
     if _visual_engine(ep) == "collage":
         sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
@@ -2537,7 +2553,7 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     flags = 0x08000000 if os.name == "nt" else 0
     meta = C.read_json(ed / "meta.json", {}) or {}
     style_ov = meta.get("produce_style_overrides") or {}
-    collage = _visual_engine(ep) == "collage"
+    collage = _visual_engine(ep) in ("collage", "hf")
     base_size, base_margin = default_sub_style(ep)
     sub_fontsize = int(style_ov.get("sub_fontsize") or base_size)
     sub_margin_v = int(style_ov.get("sub_margin_v") or base_margin)
@@ -2560,7 +2576,7 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     mixed_audio = w / "final_audio.m4a"
     if rebuild_audio or not mixed_audio.exists():
         bgm_p, sfx_p = _ensure_bgm_and_sfx(ep, vis_dur, log)
-        trans_ms = sorted(set(beat_trans_ms))[:90 if collage else 24]
+        trans_ms = sorted(set(beat_trans_ms))[:140 if _visual_engine(ep) == "hf" else (90 if collage else 24)]
         if nw.exists():
             nar_dur = _probe_duration(nw)
             target_dur = max(vis_dur, nar_dur)
