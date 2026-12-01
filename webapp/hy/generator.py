@@ -842,12 +842,12 @@ def _stage2_write_draft(ep, keyword, notes, doctor_notes, ep01_hook="", model=No
    - `"~가 아니라"` 대조 구문 대신 담백한 일상 어미(`~입니다`, `~거든요`, `~있어요`, `~보시면 됩니다`, `~차이가 납니다`)를 자연스럽게 섞어 쓴다.
    {chr(10).join(boundary_notes)}
 
-[전체 6단 흐름 및 분량 (순수 대사 합계 3,050~3,450자 엄수)]
+[전체 6단 흐름 및 분량 (순수 대사 합계 3,150~3,850자 엄수)]
 - `## 1. 문제 공감` (1문단, 약 220~270자)
 - `## 2. 이 영상을 보면 얻는 것` (1문단, 끝문장 `"바로 시작하겠습니다."`)
 - `## 3. ① ...` ~ `## 6. ④ ...` (본론 4개 파트, 각 2~3문단 줄바꿈, 파트당 약 560~650자)
 - `## 구독 유도` (1문단, 끝문장 `"그럼 오늘 내용, 한 번에 정리해 볼게요."`)
-- `## 내용 정리` (1문단, `"하나, ... 둘, ... 셋, ... 넷, ..."` 어미 변주)
+- `## 내용 정리` (항목별 줄바꿈, **약 450~650자 필수!** 절대 전문 용어만 나열해 급하게 끝내지 말고, **처음 보는 사람이 이 '내용 정리' 파트만 들어도 각 용어가 무슨 뜻이고 왜 그렇게 골라야 하는지 영상 전체가 한눈에 이해되도록** 친절하고 자연스러운 입말로 풀어서 정리하라)
 - `## 마무리` (1문단, 담백한 마무리 인사)
 
 [출력 형식]
@@ -895,8 +895,8 @@ def _stage3a_humanize_draft(ep, draft_md, keyword="", notes="", model=None):
         for it in iss:
             found_issues.append(f"[{i+1}번 파트] {it}")
 
-    # Zero-Touch Pass: 분량(2,850~3,490자) 적정 & 위반 0건이면 LLM 재작성 생략 -> 카본 1차 원문의 살아있는 입말 100% 보존!
-    if 2850 <= cur_chars <= 3490 and not found_issues and len(parsed) >= 6:
+    # Zero-Touch Pass: 분량(2,850~3,900자) 적정 & 위반 0건이면 LLM 재작성 생략 -> 카본 1차 원문의 살아있는 입말 100% 보존!
+    if 2850 <= cur_chars <= 3900 and not found_issues and len(parsed) >= 6:
         try:
             w = C.work_dir(ep)
             w.mkdir(parents=True, exist_ok=True)
@@ -905,11 +905,11 @@ def _stage3a_humanize_draft(ep, draft_md, keyword="", notes="", model=None):
             pass
         return clean_md
 
-    len_note = f"현재 순수 대사 분량은 약 {cur_chars:,}자다. 최종 순수 대사 분량이 **3,050~3,450자** 안에 들어오게 조절하라."
-    if cur_chars > 3490:
-        len_note += f" (약 {cur_chars - 3380}자만 군더더기 수식어를 가볍게 줄이되, 현장 장면과 따옴표 대사·수치는 그대로 살려라.)"
+    len_note = f"현재 순수 대사 분량은 약 {cur_chars:,}자다. 최종 순수 대사 분량이 **3,150~3,850자** 안에 들어오게 조절하되, 특히 `## 내용 정리` 파트는 절대 용어만 나열해 잘라내지 말고 처음 보는 사람도 정리 파트만 듣고 전체 핵심과 이유가 이해되게 충분히 풀어 써라."
+    if cur_chars > 3900:
+        len_note += f" (약 {cur_chars - 3750}자만 군더더기 수식어를 가볍게 줄이되, 현장 장면·수치·내용 정리는 그대로 살려라.)"
     elif cur_chars < 2850:
-        len_note += f" (약 {3180 - cur_chars}자 부족하니 현장 상황 묘사와 영업사원에게 던질 확인 질문을 자연스럽게 보태라.)"
+        len_note += f" (약 {3250 - cur_chars}자 부족하니 현장 상황 묘사와 영업사원에게 던질 확인 질문을 자연스럽게 보태라.)"
 
     issue_list_txt = "\n".join(f"- {x}" for x in found_issues) if found_issues else "- (특이 표기 위반 없음 — 분량만 자연스럽게 조절)"
     sys_msg = (
@@ -1720,10 +1720,10 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
         }
         cur_sec_chars = len(R._extract_dialogue_only(target_blk))
         total_now_chars = E.dialogue_chars(raw)
-        max_sec_budget = max(cur_sec_chars, min(cur_sec_chars + 120, cur_sec_chars + max(0, 3460 - total_now_chars)))
+        max_sec_budget = max(cur_sec_chars + 160, min(cur_sec_chars + 320, cur_sec_chars + max(0, 4050 - total_now_chars)))
         budget_rule = (
-            f"- 분량 엄수: 현재 전체 대사는 {total_now_chars:,}자(상한 3,500자), 이 섹션 대사는 {cur_sec_chars}자다. "
-            f"이 섹션의 순수 대사는 반드시 **{max(120, cur_sec_chars - 80)}~{max_sec_budget}자** 안에서 유지하라(전체 3,500자 초과 금지).\n"
+            f"- 분량 기준: 현재 전체 대사는 {total_now_chars:,}자(상한 4,100자), 이 섹션 대사는 {cur_sec_chars}자다. "
+            f"이 섹션의 순수 대사는 **{max(160, cur_sec_chars - 80)}~{max_sec_budget}자** 안에서 처음 보는 사람도 단번에 이해되게 자연스러운 입말로 작성하라.\n"
         )
         skill_block = SK.build_skill_prompt_block(["partial_rewrite"], include_raw_excerpts=True, max_skills_per_feature=3, excerpt_chars=160)
         prompt = (

@@ -276,6 +276,9 @@ def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
         if idx == len(blocks) - 3 and dlg and "한 번에 정리해 볼게요" not in dlg:
             iss.append("구독 유도 마지막에 '그럼 오늘 내용, 한 번에 정리해 볼게요.' 브릿지 필요")
 
+        if idx == len(blocks) - 2 and dlg and len(dlg) < 320:
+            iss.append(f"내용 정리 설명 부족({len(dlg)}자 < 320자 — 용어 나열식 축약 금지, 처음 보는 사람도 내용 정리만 듣고 전체 핵심과 이유가 이해되게 풀어서 정리할 것)")
+
         if iss:
             section_issues[idx] = iss
 
@@ -284,8 +287,8 @@ def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
     len_issue = ""
     if chars < 2800:
         len_issue = f"대사 분량 미달 ({chars:,}자 < 2,800자)"
-    elif chars > 3500:
-        len_issue = f"대사 분량 초과 ({chars:,}자 > 3,500자)"
+    elif chars > 4100:
+        len_issue = f"대사 분량 초과 ({chars:,}자 > 4,100자)"
 
     total_cnt = sum(len(v) for v in section_issues.values()) + len(title_issues) + (1 if len_issue else 0)
     return {
@@ -382,18 +385,18 @@ def check_episode_rules(ep):
         "detail": f"{ord_msg} · {tail_msg}"
     })
 
-    # 규칙 3: 대사 분량 (2,800 ~ 3,500자)
+    # 규칙 3: 대사 분량 (2,800 ~ 4,100자)
     mins = round(chars / 6.9 / 60, 1) if chars else 0
-    h03_ok = (2800 <= chars <= 3500)
+    h03_ok = (2800 <= chars <= 4100)
     if chars < 2800:
-        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 2,800자 미만으로 6분 미달 실패 (기준: 2,800~3,500자)"
-    elif chars > 3500:
-        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 3,500자 초과 (기준: 2,800~3,500자)"
+        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 2,800자 미만으로 6분 미달 실패 (기준: 2,800~4,100자)"
+    elif chars > 4100:
+        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 4,100자 초과 (기준: 2,800~4,100자)"
     else:
-        h03_detail = f"대사 {chars:,}자 (예상 약 {mins}분 · 기준 2,800~3,500자 통과)"
+        h03_detail = f"대사 {chars:,}자 (예상 약 {mins}분 · 기준 2,800~4,100자 통과)"
     results.append({
         "id": "규칙3",
-        "title": "대사 길이 (2,800~3,500자 · 7~8분 · 실전 밀도)",
+        "title": "대사 길이 (2,800~4,100자 · 7~10분 · 실전 밀도)",
         "skill": "scripting-and-storyboarding · youtube-long-form",
         "ok": h03_ok,
         "level": "pass" if h03_ok else "warn",
