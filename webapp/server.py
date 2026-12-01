@@ -165,7 +165,8 @@ details .in{padding:4px 16px 16px}
 .sec-card{background:#141720;border:1px solid #2d3242;border-left:4px solid #D4F25A;border-radius:10px;padding:11px 14px;margin:8px 0;transition:all .15s}
 .sec-card.done{background:#111d16;border-color:#1f7a4a;border-left:4px solid #28a762}
 .sec-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:7px;margin-bottom:7px;border-bottom:1px solid #252936;flex-wrap:wrap}
-.sec-title{font-size:15.5px;font-weight:800;color:#D4F25A;margin:0;letter-spacing:-.2px}
+.sec-title{font-size:15.5px;font-weight:800;color:#D4F25A;margin:0;padding-top:0;border-top:0;letter-spacing:-.2px}
+.sec-top button{position:relative;z-index:2;user-select:none}
 .sec-card.done .sec-title{color:#8de3a8}
 .sec-h{display:none}
 .script-wrap{max-height:460px;overflow-y:auto;padding-right:6px;border:1px solid #252936;border-radius:12px;background:#101218;padding:8px 12px}
@@ -219,19 +220,169 @@ function toast(msg, err){
   clearTimeout(window._tt);
   window._tt=setTimeout(function(){el.style.display='none'}, 4000);
 }
+function _saveScrollState(){
+  try{
+    sessionStorage.setItem('hy_win_y', String(window.scrollY||0));
+    var box=document.getElementById('script_reader_box');
+    if(box) sessionStorage.setItem('hy_box_y', String(box.scrollTop||0));
+    sessionStorage.setItem('hy_scroll_path', location.pathname);
+  }catch(e){}
+}
+document.addEventListener('DOMContentLoaded', function(){
+  try{
+    if(sessionStorage.getItem('hy_scroll_path')===location.pathname){
+      var wy=parseInt(sessionStorage.getItem('hy_win_y')||'0',10);
+      var by=parseInt(sessionStorage.getItem('hy_box_y')||'0',10);
+      if(wy>0) window.scrollTo(0, wy);
+      var box=document.getElementById('script_reader_box');
+      if(box && by>0) box.scrollTop=by;
+      sessionStorage.removeItem('hy_scroll_path');
+    }
+  }catch(e){}
+});
+async function safeReload(targetUrl){
+  if(!targetUrl) _saveScrollState();
+  for(var i=0;i<25;i++){
+    try{
+      var r=await fetch(P+'/ping?_='+Date.now(),{cache:'no-store'});
+      if(r && r.ok){
+        if(targetUrl) location.href=targetUrl;
+        else location.reload();
+        return;
+      }
+    }catch(e){}
+    await new Promise(function(res){setTimeout(res, 350);});
+  }
+}
 async function api(path, body, after){
   try{
     var r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
     var j=await r.json();
     if(!j.ok){toast(j.error||'요청 실패',true);return j;}
     if(j.message)toast(j.message,false);
-    if(after==='reload')setTimeout(function(){location.reload()}, 550);
-    else if(typeof after==='string' && after.startsWith('/'))setTimeout(function(){location.href=after}, 500);
+    if(after==='reload')setTimeout(function(){safeReload();}, 220);
+    else if(typeof after==='string' && after.startsWith('/'))setTimeout(function(){safeReload(after);}, 220);
     return j;
   }catch(e){
-    toast('연결 오류: '+e, true);
+    toast('일시적 통신 지연입니다. 다시 한 번 눌러 주세요.', true);
     return null;
   }
+}
+function _syncScriptConfirmDom(doneCnt, totalSecs, allSecsOk){
+  var cntBd=document.getElementById('sec_cnt_bd');
+  if(cntBd){
+    cntBd.textContent='파트 컨펌 '+doneCnt+'/'+totalSecs;
+    cntBd.className='bd '+(allSecsOk?'ok':'wait');
+  }
+  var allBtn=document.getElementById('btn_confirm_all_script');
+  if(allBtn){
+    allBtn.setAttribute('data-confirmed', allSecsOk?'1':'0');
+    allBtn.className=(allSecsOk?'ok':'pri')+' sm';
+    allBtn.textContent=allSecsOk?'✓ 대본 전체 컨펌됨':'✓ 전체 파트 한 번에 컨펌';
+  }
+  window._cScript = !!allSecsOk;
+  var prodBtn=document.getElementById('btn_produce_start');
+  if(prodBtn && !window._anyStageRunning){
+    var ready = !!(window._cTitle && window._cThumb && window._cScript);
+    prodBtn.disabled = !ready;
+    prodBtn.textContent = ready ? '🎬 영상 제작 시작 →' : '🔒 확정 후 제작';
+  }
+}
+async function toggleSectionConfirm(btn, ep, idx, totalSecs){
+  var curOk = btn.getAttribute('data-confirmed') === '1';
+  var nextVal = !curOk;
+  var card = document.getElementById('sec_card_'+idx);
+  var bd = document.getElementById('sec_bd_'+idx);
+  // 즉시 화면 반영 (0ms 반응, 스크롤 점프 없음)
+  btn.setAttribute('data-confirmed', nextVal ? '1' : '0');
+  btn.className = (nextVal ? 'ok' : 'pri') + ' sm';
+  btn.textContent = nextVal ? '✓ 컨펌됨' : '✓ 이 파트 컨펌';
+  if(card) card.classList.toggle('done', nextVal);
+  if(bd){
+    bd.className = 'bd ' + (nextVal ? 'ok' : 'wait');
+    bd.textContent = nextVal ? '✓ 컨펌 완료' : ('파트 '+(idx+1)+'/'+totalSecs);
+  }
+  var allBtns = document.querySelectorAll('[id^="btn_sec_cfm_"]');
+  var domDone = 0;
+  allBtns.forEach(function(b){ if(b.getAttribute('data-confirmed')==='1') domDone++; });
+  _syncScriptConfirmDom(domDone, totalSecs, totalSecs>0 && domDone===totalSecs);
+
+  var j = await api(P+'/api/ep/confirm_section', {ep:ep, section_idx:idx, val:nextVal}, null);
+  if(!j || !j.ok){
+    // 실패 시 원복
+    btn.setAttribute('data-confirmed', curOk ? '1' : '0');
+    btn.className = (curOk ? 'ok' : 'pri') + ' sm';
+    btn.textContent = curOk ? '✓ 컨펌됨' : '✓ 이 파트 컨펌';
+    if(card) card.classList.toggle('done', curOk);
+    if(bd){
+      bd.className = 'bd ' + (curOk ? 'ok' : 'wait');
+      bd.textContent = curOk ? '✓ 컨펌 완료' : ('파트 '+(idx+1)+'/'+totalSecs);
+    }
+    return;
+  }
+  if(typeof j.done_cnt === 'number'){
+    _syncScriptConfirmDom(j.done_cnt, j.total_secs||totalSecs, !!j.all_secs_ok);
+  }
+}
+async function toggleAllScriptConfirm(btn, ep, autoEdit){
+  var curOk = btn.getAttribute('data-confirmed') === '1';
+  var nextVal = !curOk;
+  var allBtns = document.querySelectorAll('[id^="btn_sec_cfm_"]');
+  var totalSecs = allBtns.length;
+  allBtns.forEach(function(b, i){
+    b.setAttribute('data-confirmed', nextVal ? '1' : '0');
+    b.className = (nextVal ? 'ok' : 'pri') + ' sm';
+    b.textContent = nextVal ? '✓ 컨펌됨' : '✓ 이 파트 컨펌';
+    var card = document.getElementById('sec_card_'+i);
+    var bd = document.getElementById('sec_bd_'+i);
+    if(card) card.classList.toggle('done', nextVal);
+    if(bd){
+      bd.className = 'bd ' + (nextVal ? 'ok' : 'wait');
+      bd.textContent = nextVal ? '✓ 컨펌 완료' : ('파트 '+(i+1)+'/'+totalSecs);
+    }
+  });
+  _syncScriptConfirmDom(nextVal ? totalSecs : 0, totalSecs, nextVal);
+  var j = await api(P+'/api/ep/confirm_part', {ep:ep, part:'script', val:nextVal, auto_edit:autoEdit}, null);
+  if(!j || !j.ok){ safeReload(); }
+}
+function selectThumbVariant(ep, vid){
+  var doUnlock = false;
+  if(window._thumbLocked){
+    if(!confirm('현재 확정(잠금)된 썸네일이 있습니다. 잠금을 해제하고 '+vid+'안으로 변경할까요?')) return;
+    doUnlock = true;
+  }
+  api(P+'/api/ep/select_thumb', {ep:ep, variant_id:vid, unlock:doUnlock}, 'reload');
+}
+function rerenderThumbVariant(ep, vid){
+  var doUnlock = false;
+  if(window._thumbLocked){
+    if(!confirm('현재 확정(잠금)된 썸네일입니다. 잠금을 해제하고 수정한 문구를 반영할까요?')) return;
+    doUnlock = true;
+  }
+  toast('썸네일 다시 생성 중...');
+  api(P+'/api/ep/rerender_thumb', {
+    ep:ep, variant_id:vid, unlock:doUnlock,
+    label:document.getElementById('th_lbl').value,
+    quote_white:document.getElementById('th_qw').value,
+    quote_green:document.getElementById('th_qg').value,
+    line1:document.getElementById('th_l1').value,
+    line2:document.getElementById('th_l2').value,
+    line2_color:document.getElementById('th_col').value
+  }, 'reload');
+}
+function regenThumbsWithSkills(btn, ep){
+  var doUnlock = false;
+  if(window._thumbLocked){
+    if(!confirm('현재 확정(잠금)된 썸네일이 있습니다. 잠금을 해제하고 카피라이팅 스킬로 3안을 새로 뽑을까요?')) return;
+    doUnlock = true;
+  }
+  var h = document.getElementById('thumb_regen_hint').value.trim();
+  btn.disabled = true;
+  btn.textContent = '⏳ 후킹 3안 렌더링 중...';
+  toast('CLICK + 손실회피 카피라이팅 스킬로 썸네일 3종을 새로 설계·렌더링 중입니다...');
+  api(P+'/api/ep/regenerate_thumbs', {ep:ep, hint:h, unlock:doUnlock}, 'reload').then(function(j){
+    if(!j || !j.ok){ btn.disabled=false; btn.textContent='⚡ 카피라이팅 스킬로 썸네일 3안 다시 뽑기'; }
+  });
 }
 function copyTextById(id, label){
   var el=document.getElementById(id);
@@ -326,14 +477,16 @@ async function publishToYoutube(ep){
   var privKo={'unlisted':'검수용 일부공개','private':'나만 보기(비공개)','public':'전체 공개'}[priv]||priv;
   var tEl=document.getElementById('yt_title_'+ep);
   var dEl=document.getElementById('yt_desc_'+ep);
+  var gEl=document.getElementById('yt_tags_'+ep);
   var cEl=document.getElementById('yt_comm_'+ep);
   if(!confirm(ep.toUpperCase()+' 완성 영상을 유튜브에 ['+privKo+'] 상태로 지금 올릴까요?'))return;
-  toast('유튜브로 영상·썸네일·댓글을 올리는 중입니다. 잠시만 기다려 주세요...');
+  toast('유튜브로 영상·썸네일·SEO 설명(챕터)·메타태그·첫 댓글을 올리는 중입니다...');
   await api(P+'/api/ep/upload_youtube', {
     ep: ep,
     privacy: priv,
     title: tEl?tEl.value:'',
     description: dEl?dEl.value:'',
+    tags: gEl?gEl.value:'',
     comment: cEl?cEl.value:''
   }, 'reload');
 }
@@ -374,7 +527,7 @@ def render_ep_switcher(cur_ep, suffix=""):
 def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
     poll_js = ""
     if auto_poll_sec > 0:
-        poll_js = f"setTimeout(function(){{if(!document.activeElement||['INPUT','TEXTAREA','SELECT'].indexOf(document.activeElement.tagName)<0)location.reload();}}, {int(auto_poll_sec * 1000)});"
+        poll_js = f"setTimeout(function(){{if(!document.activeElement||['INPUT','TEXTAREA','SELECT'].indexOf(document.activeElement.tagName)<0)safeReload();}}, {int(auto_poll_sec * 1000)});"
     conn_bar = render_connection_bar()
     eps = E.list_eps()
     if not cur_ep or cur_ep not in eps:
@@ -678,14 +831,15 @@ def _split_script_sections(md):
 
 
 def _img_src_or_data_uri(ep, filename, ts_now):
-    """Vercel 서버리스 인스턴스 간 /tmp 격리 문제를 방지하기 위해 썸네일 파일을 data URI로 인라인 반환한다."""
-    import base64
-    p = C.ep_dir(ep) / filename
-    if not p.exists():
-        p = C.ep_dir(ep) / "thumbnail.jpg"
-    if p.exists() and p.stat().st_size < 600_000:
-        b64 = base64.b64encode(p.read_bytes()).decode("ascii")
-        return f"data:image/jpeg;base64,{b64}"
+    """Vercel 서버리스에서만 data URI로 인라인하고, 로컬 서버에서는 고속 정적 URL로 반환해 페이지 크기를 30배 줄인다."""
+    if os.environ.get("VERCEL"):
+        import base64
+        p = C.ep_dir(ep) / filename
+        if not p.exists():
+            p = C.ep_dir(ep) / "thumbnail.jpg"
+        if p.exists() and p.stat().st_size < 600_000:
+            b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+            return f"data:image/jpeg;base64,{b64}"
     return f"{PREFIX}/media/{esc(ep)}/{esc(filename)}?t={ts_now}"
 
 
@@ -736,10 +890,12 @@ def render_ep_detail(ep):
         is_sel = (c == cur_clean_title or c == s["title"])
         d_info = detail_map.get(c) or {}
         mech_lbl = d_info.get("mechanism") or SK.classify_title_hook_mechanism(c, fallback_idx=idx)
+        copy_bdg = d_info.get("copy_badge") or SK.evaluate_loss_aversion_and_hook(c)["badge"]
         js_c = json.dumps(c, ensure_ascii=False)
         cand_rows_list.append(
             f"""<div class="cand-item {'on' if is_sel else ''}" style="cursor:pointer" onclick="document.getElementById('title_inp').value={esc(js_c, True)};api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:{esc(js_c, True)}}},'reload')">
               <span class="bd {'ok' if is_sel else 'unk'}">{idx+1}</span>
+              <span class="sk-chip" style="margin:0;font-size:12px;padding:2px 8px;background:#241c12;border-color:#d4943a;color:#ffd285">{esc(copy_bdg)}</span>
               <span class="sk-chip" style="margin:0;font-size:12px;padding:2px 8px">{esc(mech_lbl)}</span>
               <span style="font-weight:800;flex:1;font-size:16.5px">{esc(c)}</span>
               <button type="button" class="sm {'ok' if is_sel else 'pri'}" style="min-height:32px;font-size:13px;padding:0 12px" onclick="event.stopPropagation();document.getElementById('title_inp').value={esc(js_c, True)};api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:{esc(js_c, True)}}},'reload')">
@@ -753,8 +909,8 @@ def render_ep_detail(ep):
     t_vars = meta.get("thumb_variants") or []
     chosen_tid = str(meta.get("chosen_thumb") or "A").upper()
     cur_tv = next((v for v in t_vars if str(v.get("id")).upper() == chosen_tid), t_vars[0] if t_vars else {
-        "id": "A", "label": "박사", "quote_white": "가격만 보면 ", "quote_green": "후회합니다",
-        "line1": "정육 쇼케이스 사기 전", "line2": "꼭 봐야 할 '7가지'", "line2_color": "MINT"
+        "id": "A", "label": "박사", "quote_white": "모르고 사면 ", "quote_green": "돈 날립니다",
+        "line1": "정육 쇼케이스 사기 전", "line2": "놓치면 후회 '4가지'", "line2_color": "MINT"
     })
     ts_now = int(time.time())
     if not (C.ep_dir(ep) / "thumbnail_A.jpg").exists():
@@ -763,7 +919,7 @@ def render_ep_detail(ep):
         except Exception:
             pass
 
-    click_angles_default = ("손실회피·경고형", "스펙비교·체크형", "현장기준·직설형")
+    click_angles_default = ("손실회피·돈낭비 경고 카피", "착각반박·함정폭로 카피", "계약제동·강력후킹 카피")
     var_cards = []
     for idx, v in enumerate(t_vars[:3]):
         vid = str(v.get("id") or ("A", "B", "C")[idx]).upper()
@@ -774,14 +930,15 @@ def render_ep_detail(ep):
         l1_txt = str(v.get("line1") or "").strip()
         l2_txt = str(v.get("line2") or "").strip()
         ang_lbl = str(v.get("click_angle") or click_angles_default[idx % 3])
+        th_bdg = str(v.get("copy_badge") or SK.evaluate_loss_aversion_and_hook(f"{q_txt} {l1_txt} {l2_txt}")["badge"])
         var_cards.append(f"""
         <div class="{'v-on' if is_on else ''}" style="background:#12141a;padding:14px;border-radius:14px;border:2px solid {'#D4F25A' if is_on else '#282c36'}">
           <div class="row" style="justify-content:space-between;margin-bottom:6px">
             <div>
               <b style="font-size:18px;color:#D4F25A">썸네일 문구 {idx+1} ({esc(vid)}안)</b>
-              <div style="font-size:12px;color:#9aa3b5;margin-top:2px">⚡ {esc(ang_lbl)}</div>
+              <div style="font-size:12px;color:#ffd285;margin-top:2px">{esc(th_bdg)} · {esc(ang_lbl)}</div>
             </div>
-            <button type="button" class="sm {'pri' if is_on else ''}" onclick="api(P+'/api/ep/select_thumb',{{ep:'{esc(ep)}',variant_id:'{esc(vid)}'}},'reload')">
+            <button type="button" class="sm {'pri' if is_on else ''}" onclick="selectThumbVariant('{esc(ep)}','{esc(vid)}')">
               {"✓ 선택됨" if is_on else "이 문구 선택"}
             </button>
           </div>
@@ -819,13 +976,13 @@ def render_ep_detail(ep):
         <div class="sec-card {'done' if is_sec_ok else ''}" id="sec_card_{idx}">
           <div class="sec-top">
             <div class="row" style="gap:7px">
-              <span class="bd {'ok' if is_sec_ok else 'wait'}" style="font-size:12.5px;padding:2px 9px">{'✓ 컨펌 완료' if is_sec_ok else f'파트 {idx+1}/{len(sec_blocks)}'}</span>
+              <span id="sec_bd_{idx}" class="bd {'ok' if is_sec_ok else 'wait'}" style="font-size:12.5px;padding:2px 9px">{'✓ 컨펌 완료' if is_sec_ok else f'파트 {idx+1}/{len(sec_blocks)}'}</span>
               <h3 class="sec-title">{esc(first_ln)}</h3>
             </div>
             <div class="row" style="gap:6px">
-              <button type="button" class="sm" style="font-size:12.5px;min-height:30px;padding:0 10px;border-radius:8px;background:#262b38;border:1px solid #55607a" onclick="var fb=document.getElementById('fbbox_{idx}');var ed=document.getElementById('pfix_{idx}');ed.style.display='none';fb.style.display=(fb.style.display==='none'?'block':'none')">💬 부분 피드백 재작업</button>
-              <button type="button" class="sm" style="font-size:12.5px;min-height:30px;padding:0 10px;border-radius:8px;background:#20232d;border:1px solid #3c4254" onclick="var ed=document.getElementById('pfix_{idx}');var fb=document.getElementById('fbbox_{idx}');fb.style.display='none';ed.style.display=(ed.style.display==='none'?'block':'none')">✏ 직접 수정</button>
-              <button type="button" class="{'ok' if is_sec_ok else 'pri'} sm" style="font-size:12.5px;min-height:30px;padding:0 12px;border-radius:8px" onclick="api(P+'/api/ep/confirm_section',{{ep:'{esc(ep)}',section_idx:{idx},val:{'false' if is_sec_ok else 'true'}}},'reload')">
+              <button type="button" class="sm" style="font-size:13px;min-height:36px;padding:0 12px;border-radius:8px;background:#262b38;border:1px solid #55607a" onclick="var fb=document.getElementById('fbbox_{idx}');var ed=document.getElementById('pfix_{idx}');ed.style.display='none';var show=(fb.style.display==='none');fb.style.display=show?'block':'none';if(show)setTimeout(function(){{document.getElementById('fbinp_{idx}').focus();}},50)">💬 부분 피드백 재작업</button>
+              <button type="button" class="sm" style="font-size:13px;min-height:36px;padding:0 12px;border-radius:8px;background:#20232d;border:1px solid #3c4254" onclick="var ed=document.getElementById('pfix_{idx}');var fb=document.getElementById('fbbox_{idx}');fb.style.display='none';var show=(ed.style.display==='none');ed.style.display=show?'block':'none';if(show)setTimeout(function(){{document.getElementById('pfix_inp_{idx}').focus();}},50)">✏ 직접 수정</button>
+              <button type="button" id="btn_sec_cfm_{idx}" data-confirmed="{'1' if is_sec_ok else '0'}" class="{'ok' if is_sec_ok else 'pri'} sm" style="font-size:13.5px;min-height:36px;padding:0 14px;border-radius:8px" onclick="toggleSectionConfirm(this,'{esc(ep)}',{idx},{len(sec_blocks)})">
                 {"✓ 컨펌됨" if is_sec_ok else "✓ 이 파트 컨펌"}
               </button>
             </div>
@@ -910,12 +1067,14 @@ def render_ep_detail(ep):
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:4px">
         <div>
-          <b style="font-size:20px;color:#D4F25A">① 유튜브 제목 (언제든 다른 후보 선택 · 새로 뽑기 가능)</b>
+          <b style="font-size:20px;color:#D4F25A">① 유튜브 제목 (손실회피 · 후킹 카피라이팅 기본 탑재)</b>
           <div class="sk-bar">
-            <span class="sk-chip">⚡ hook-writer (5대 훅 메커니즘 코드 적용)</span>
-            <span class="sk-chip">⚡ youtube-long-form (CHAIN)</span>
-            <span class="sk-chip">⚡ youtube-publishing-and-metadata (INDEX 전진배치)</span>
-            <span class="sk-chip">⚡ social-seo</span>
+            <span class="sk-chip">🔥 손실회피·후킹 카피라이팅 필수 ON</span>
+            <span class="sk-chip">⚡ hook-writer</span>
+            <span class="sk-chip">⚡ caption-writer (스크롤 정지 카피)</span>
+            <span class="sk-chip">⚡ contrarian-and-opinion (STAND 반박)</span>
+            <span class="sk-chip">⚡ before-after</span>
+            <span class="sk-chip">⚡ INDEX 전진배치</span>
           </div>
         </div>
         <button type="button" class="{'ok' if c_title else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:{'false' if c_title else 'true'},auto_edit:{auto_edit_js}}},'reload')">
@@ -927,8 +1086,8 @@ def render_ep_detail(ep):
         <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">직접 수정 저장</button>
       </div>
       <div class="row" style="margin-bottom:10px;padding:10px 12px;background:#161b12;border:1px solid #394a24;border-radius:10px;gap:8px">
-        <input type="text" id="title_regen_hint" placeholder="원하는 방향 입력 (선택사항 — 예: 가격 차이 강조 / 숫자 기준 강조 / 담백한 직설형)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
-        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="var btn=this;var h=document.getElementById('title_regen_hint').value.trim();btn.disabled=true;btn.textContent='⏳ 스킬로 5개 생성 중...';toast('hook-writer · CHAIN · INDEX 마케팅 스킬로 제목 5개를 새로 뽑는 중입니다...');api(P+'/api/ep/regenerate_titles',{{ep:'{esc(ep)}',hint:h}},'reload').catch(function(){{btn.disabled=false;btn.textContent='⚡ 마케팅 스킬로 제목 5개 다시 뽑기';}})">⚡ 마케팅 스킬로 제목 5개 다시 뽑기</button>
+        <input type="text" id="title_regen_hint" placeholder="원하는 후킹 톤 입력 (선택사항 — 예: 돈 날리는 손실 더 세게 / 초보 실수 반박형)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
+        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="var btn=this;var h=document.getElementById('title_regen_hint').value.trim();btn.disabled=true;btn.textContent='⏳ 카피 5안 생성 중...';toast('카피라이팅·손실회피 후킹 스킬로 제목 5개를 새로 뽑는 중입니다...');api(P+'/api/ep/regenerate_titles',{{ep:'{esc(ep)}',hint:h}},'reload').catch(function(){{btn.disabled=false;btn.textContent='⚡ 카피라이팅 스킬로 제목 5개 다시 뽑기';}})">⚡ 카피라이팅 스킬로 제목 5개 다시 뽑기</button>
       </div>
       <div class="cand-list">{cand_rows}</div>
     </div>
@@ -937,11 +1096,13 @@ def render_ep_detail(ep):
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:4px">
         <div>
-          <b style="font-size:20px;color:#D4F25A">② 썸네일 문구 3개 (A / B / C)</b>
+          <b style="font-size:20px;color:#D4F25A">② 썸네일 문구 3개 (A / B / C — 손실회피 · 0.8초 후킹 카피)</b>
           <div class="sk-bar">
-            <span class="sk-chip">⚡ thumbnail-design (CLICK 프레임워크: Show vs Tell · 고대비 · 3안 A/B/C 테스트)</span>
+            <span class="sk-chip">🔥 손실회피·후킹 카피 필수 ON</span>
+            <span class="sk-chip">⚡ thumbnail-design (CLICK: Show vs Tell)</span>
             <span class="sk-chip">⚡ hook-writer</span>
-            <span class="sk-chip">⚡ platform-specs-and-validation</span>
+            <span class="sk-chip">⚡ caption-writer</span>
+            <span class="sk-chip">⚡ quote-cards-and-text-graphics</span>
           </div>
         </div>
         <button type="button" class="{'ok' if c_thumb else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:{auto_edit_js}}},'reload')">
@@ -949,8 +1110,8 @@ def render_ep_detail(ep):
         </button>
       </div>
       <div class="row" style="margin-bottom:10px;padding:10px 12px;background:#161b12;border:1px solid #394a24;border-radius:10px;gap:8px">
-        <input type="text" id="thumb_regen_hint" placeholder="원하는 썸네일 문구 톤 (선택사항 — 예: 더 짧고 강렬하게 / 스펙 숫자 강조)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
-        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="var btn=this;var h=document.getElementById('thumb_regen_hint').value.trim();btn.disabled=true;btn.textContent='⏳ CLICK 3안 렌더링 중...';toast('thumbnail-design(CLICK) 스킬로 썸네일 3종을 새로 설계·렌더링 중입니다...');api(P+'/api/ep/regenerate_thumbs',{{ep:'{esc(ep)}',hint:h}},'reload').catch(function(){{btn.disabled=false;btn.textContent='⚡ 마케팅 스킬로 썸네일 3안 다시 뽑기';}})">⚡ 마케팅 스킬로 썸네일 3안 다시 뽑기</button>
+        <input type="text" id="thumb_regen_hint" placeholder="원하는 썸네일 후킹 톤 (선택사항 — 예: 위기감 더 강하게 / 반전 질문형)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
+        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="regenThumbsWithSkills(this,'{esc(ep)}')">⚡ 카피라이팅 스킬로 썸네일 3안 다시 뽑기</button>
       </div>
       <div class="alt-grid">{"".join(var_cards)}</div>
 
@@ -980,7 +1141,7 @@ def render_ep_detail(ep):
           <input type="hidden" id="th_lbl" value="{esc(cur_tv.get('label','박사'), True)}">
           <input type="hidden" id="th_col" value="{esc(cur_tv.get('line2_color','MINT'), True)}">
           <div class="row" style="margin-top:8px;justify-content:flex-end">
-            <button type="button" class="pri sm" onclick="toast('썸네일 다시 생성 중...');api(P+'/api/ep/rerender_thumb',{{ep:'{esc(ep)}',variant_id:'{esc(chosen_tid)}',label:document.getElementById('th_lbl').value,quote_white:document.getElementById('th_qw').value,quote_green:document.getElementById('th_qg').value,line1:document.getElementById('th_l1').value,line2:document.getElementById('th_l2').value,line2_color:document.getElementById('th_col').value}},'reload')">문구 반영하기</button>
+            <button type="button" class="pri sm" onclick="rerenderThumbVariant('{esc(ep)}','{esc(chosen_tid)}')">문구 반영하기</button>
           </div>
         </div>
       </details>
@@ -992,7 +1153,7 @@ def render_ep_detail(ep):
         <div>
           <div class="row" style="gap:8px">
             <b style="font-size:20px;color:#D4F25A">③ 유튜브 대본 (파트별 컨펌 · 부분 피드백 재작업)</b>
-            <span class="bd {'ok' if confirmed_sec_cnt==len(sec_blocks) and len(sec_blocks)>0 else 'wait'}" style="font-size:13.5px;padding:3px 10px">파트 컨펌 {confirmed_sec_cnt}/{len(sec_blocks)}</span>
+            <span id="sec_cnt_bd" class="bd {'ok' if confirmed_sec_cnt==len(sec_blocks) and len(sec_blocks)>0 else 'wait'}" style="font-size:13.5px;padding:3px 10px">파트 컨펌 {confirmed_sec_cnt}/{len(sec_blocks)}</span>
             <span class="bd unk" style="font-size:13.5px;padding:3px 10px">{s['chars']:,}자 · 약 {mins_est}분</span>
             <button type="button" id="btn_font_xl" class="sm" style="font-size:12.5px;min-height:30px;padding:0 10px" onclick="toggleScriptFontSize()">🔍 글자 조금 크게 (+)</button>
           </div>
@@ -1005,27 +1166,68 @@ def render_ep_detail(ep):
           </div>
         </div>
         <div class="row" style="gap:8px">
-          <button type="button" class="{'ok' if c_script else 'pri'} sm" style="font-size:14.5px;min-height:40px" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:{'false' if c_script else 'true'},auto_edit:{auto_edit_js}}},'reload')">
+          <button type="button" id="btn_confirm_all_script" data-confirmed="{'1' if c_script else '0'}" class="{'ok' if c_script else 'pri'} sm" style="font-size:14.5px;min-height:40px" onclick="toggleAllScriptConfirm(this,'{esc(ep)}',{auto_edit_js})">
             {"✓ 대본 전체 컨펌됨" if c_script else "✓ 전체 파트 한 번에 컨펌"}
           </button>
-          <button type="button" class="pri sm" style="font-size:14.5px;min-height:40px" {"disabled" if (any_stage_running or not (c_title and c_thumb and c_script)) else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
+          <button type="button" id="btn_produce_start" class="pri sm" style="font-size:14.5px;min-height:40px" {"disabled" if (any_stage_running or not (c_title and c_thumb and c_script)) else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
             {"⏳ 영상 제작 중..." if any_stage_running else ("🎬 영상 제작 시작 →" if (c_title and c_thumb and c_script) else "🔒 확정 후 제작")}
           </button>
         </div>
       </div>
       <div id="script_reader_box" class="script-wrap">{"".join(sec_html_list)}</div>
+      <script>window._cTitle={'true' if c_title else 'false'};window._cThumb={'true' if c_thumb else 'false'};window._cScript={'true' if c_script else 'false'};window._thumbLocked={'true' if thumb_locked else 'false'};window._anyStageRunning={'true' if any_stage_running else 'false'};</script>
+    </div>
+
+    <!-- ④ 유튜브 노출 최적화 SEO (설명 · 챕터별 타임라인 · 검색 메타태그 · 고정 첫 댓글) -->
+    <div class="card {'srcbox' if (c_title and c_thumb and c_script) else ''}" id="yt_seo_card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <div>
+          <div class="row" style="gap:8px">
+            <b style="font-size:20px;color:#D4F25A">④ 유튜브 SEO 패키지 (설명 · 챕터 타임라인 · 메타태그 · 첫 댓글)</b>
+            <span class="bd {'ok' if (c_title and c_thumb and c_script) else 'unk'}" style="font-size:13px;padding:3px 10px">{'✓ 컨펌 완료 · 자동 작성됨' if (c_title and c_thumb and c_script) else '컨펌 완료 시 자동 작성'}</span>
+            <span class="bd unk" style="font-size:12.5px;padding:3px 9px">{esc(yt_meta.get('timing_source') or '대본 분량 추정 시각')}</span>
+          </div>
+          <div class="sk-bar">
+            <span class="sk-chip">⚡ youtube-publishing-and-metadata (INDEX)</span>
+            <span class="sk-chip">⚡ social-seo</span>
+            <span class="sk-chip">⚡ hashtag-strategy</span>
+            <span class="sk-chip">⚡ keyword-research (메타태그 {len(yt_meta.get('tags') or [])}개 · 챕터 {len(yt_meta.get('chapters') or [])}개)</span>
+          </div>
+        </div>
+        <div class="row" style="gap:6px">
+          <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;min-height:38px;font-size:14px" onclick="var b=this;b.disabled=true;b.textContent='⏳ 대본 분석 중...';toast('확정 대본을 분석해 유튜브 SEO 설명·챕터 타임라인·메타태그·첫 댓글을 작성 중입니다...');api(P+'/api/ep/generate_seo',{{ep:'{esc(ep)}',use_llm:true}},'reload').catch(function(){{b.disabled=false;b.textContent='⚡ 대본 분석해 SEO 다시 작성';}})">⚡ 대본 분석해 SEO 다시 작성</button>
+          <button type="button" class="pri sm" style="min-height:38px;font-size:14px" onclick="api(P+'/api/ep/save_seo',{{ep:'{esc(ep)}',description:document.getElementById('ep_seo_desc').value,tags:document.getElementById('ep_seo_tags').value,comment:document.getElementById('ep_seo_comm').value}},'reload')">💾 SEO 저장</button>
+        </div>
+      </div>
+
+      <div class="r2" style="gap:12px">
+        <div style="flex:1.35">
+          <div class="row" style="justify-content:space-between;margin-bottom:2px">
+            <label style="font-size:14.5px;font-weight:800;color:#cfd4df">📄 유튜브 설명란 (상단 SEO 요약 + 핵심 정리 + 챕터별 타임라인 + 해시태그)</label>
+            <button type="button" class="sm" style="min-height:28px;font-size:12px;padding:0 9px" onclick="copyTextById('ep_seo_desc','유튜브 설명란')">📋 복사</button>
+          </div>
+          <textarea id="ep_seo_desc" style="min-height:220px;font-size:14.5px;line-height:1.65">{esc(yt_meta.get('description',''))}</textarea>
+        </div>
+        <div style="flex:1">
+          <div class="row" style="justify-content:space-between;margin-bottom:2px">
+            <label style="font-size:14.5px;font-weight:800;color:#cfd4df">🏷️ 검색 메타태그 (쉼표 구분 · YouTube 500자 한도 내 자동 최적화)</label>
+            <button type="button" class="sm" style="min-height:28px;font-size:12px;padding:0 9px" onclick="copyTextById('ep_seo_tags','검색 메타태그')">📋 복사</button>
+          </div>
+          <textarea id="ep_seo_tags" style="min-height:92px;font-size:14px;line-height:1.55">{esc(', '.join(yt_meta.get('tags') or []))}</textarea>
+          <div class="row" style="justify-content:space-between;margin:8px 0 2px">
+            <label style="font-size:14.5px;font-weight:800;color:#cfd4df">💬 고정 첫 댓글 (시청자 댓글 참여 유도)</label>
+            <button type="button" class="sm" style="min-height:28px;font-size:12px;padding:0 9px" onclick="copyTextById('ep_seo_comm','고정 첫 댓글')">📋 복사</button>
+          </div>
+          <textarea id="ep_seo_comm" style="min-height:92px;font-size:14px;line-height:1.55">{esc(yt_meta.get('comment',''))}</textarea>
+        </div>
+      </div>
 
       <details style="margin-top:10px">
-        <summary style="font-size:14.5px;min-height:40px">⚡ 클로드코드 플러그인({sk_ui['installed_plugin_count']}종) · 프롬프트 주입 스킬({sk_ui['total_loaded_count']}종) & 유튜브 SEO 설명란 (INDEX)</summary>
+        <summary style="font-size:14.5px;min-height:40px">⚡ 클로드코드 플러그인({sk_ui['installed_plugin_count']}종) · 프롬프트 주입 스킬({sk_ui['total_loaded_count']}종) 상세 보기</summary>
         <div class="in">
           <div style="margin-bottom:10px;background:#121815;border:1px solid #2b4432;border-radius:10px;padding:10px 12px">
             <b style="font-size:14px;color:#8de3a8">🔌 실제 설치된 Claude Code 공식 플러그인</b>
             <div class="sk-bar" style="margin-top:6px">{plug_rows}</div>
-          </div>
-          <div style="margin-bottom:10px;background:#12151d;border:1px solid #2b3242;border-radius:10px;padding:10px 12px">
-            <b style="font-size:14px;color:#D4F25A">📺 [youtube-publishing-and-metadata (INDEX)] 자동 생성된 유튜브 설명란 & 타임스탬프 챕터 (업로드 시 그대로 반영)</b>
-            <pre class="log" style="font-size:13px;max-height:150px;margin-top:6px">{esc(yt_meta.get('description',''))}</pre>
-            <div style="font-size:12.5px;color:#aeb4c2;margin-top:6px"><b>추천 태그:</b> {esc(', '.join(yt_meta.get('tags') or []))}</div>
           </div>
           {sk_feature_rows}
         </div>
@@ -1189,13 +1391,26 @@ def render_history():
               </div>
             </div>
           </div>
-          <details style="margin-top:10px">
-            <summary>설명글 · 첫 댓글 확인</summary>
+          <details style="margin-top:10px" {"open" if it["has_final"] else ""}>
+            <summary>📺 유튜브 SEO 패키지 (제목 · 챕터 타임라인 설명란 · 메타태그 {len(it.get('tags') or [])}개 · 첫 댓글)</summary>
             <div class="in">
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <span class="bd unk" style="font-size:13px">{esc(it.get('timing_source') or '대본 기반 타임라인')}</span>
+                <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;min-height:34px;font-size:13.5px" onclick="var b=this;b.disabled=true;b.textContent='⏳ SEO 분석 중...';toast('대본을 분석해 SEO 설명·챕터 타임라인·메타태그를 새로 생성 중...');api(P+'/api/ep/generate_seo',{{ep:'{esc(ep)}',use_llm:true}},'reload')">⚡ 대본 분석해 SEO·챕터·태그 다시 작성</button>
+              </div>
+              <label class="muted" style="font-size:13.5px">제목</label>
               <input type="text" id="yt_title_{esc(ep)}" value="{esc(it['title'], True)}" style="margin-bottom:8px">
+              <label class="muted" style="font-size:13.5px">검색 메타태그 (쉼표 구분 · YouTube 업로드 시 자동 입력)</label>
+              <input type="text" id="yt_tags_{esc(ep)}" value="{esc(', '.join(it.get('tags') or []), True)}" style="margin-bottom:8px;font-size:14.5px">
               <div class="r2">
-                <textarea id="yt_desc_{esc(ep)}" style="min-height:110px">{esc(it['description'])}</textarea>
-                <textarea id="yt_comm_{esc(ep)}" style="min-height:110px">{esc(it['comment'])}</textarea>
+                <div>
+                  <label class="muted" style="font-size:13.5px">설명란 (상단 SEO + 챕터 타임라인 + 해시태그)</label>
+                  <textarea id="yt_desc_{esc(ep)}" style="min-height:170px;font-size:14.5px">{esc(it['description'])}</textarea>
+                </div>
+                <div>
+                  <label class="muted" style="font-size:13.5px">고정 첫 댓글</label>
+                  <textarea id="yt_comm_{esc(ep)}" style="min-height:170px;font-size:14.5px">{esc(it['comment'])}</textarea>
+                </div>
               </div>
             </div>
           </details>
@@ -1461,25 +1676,37 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send_json(self, obj, code=200):
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Content-Length", str(len(raw)))
-        self.end_headers()
-        self.wfile.write(raw)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass
 
     def _send_html(self, html_str, code=200):
         raw = html_str.encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(raw)))
-        self.end_headers()
-        self.wfile.write(raw)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass
 
     def do_GET(self):
         pu = urlparse(self.path)
         path = unquote(pu.path.rstrip("/") or "/")
         qs = parse_qs(pu.query)
+
+        if path in ("/ping", PREFIX + "/ping"):
+            return self._send_json({"ok": True, "ts": time.time()})
 
         if path == "/":
             self.send_response(302)
@@ -1784,10 +2011,15 @@ class Handler(BaseHTTPRequestHandler):
                 auto_msg = ""
                 if cfm.get("title") and cfm.get("thumb") and cfm.get("script"):
                     E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 전체 파트 컨펌 완료")
+                    try:
+                        G.trigger_youtube_seo_on_confirm(ep)
+                        auto_msg += " · 유튜브 SEO 설명·챕터 타임라인·메타태그 자동 생성 완료"
+                    except Exception:
+                        pass
                     if C.get_automation_config().get("auto_edit_on_confirm", True):
                         ok_p, p_msg = S.start_pipeline(ep, 1)
                         if ok_p:
-                            auto_msg = f" → {p_msg}"
+                            auto_msg += f" → {p_msg}"
                 elif not all_secs_ok and E.summary(ep)["status"] == "컨펌 완료":
                     E.set_status(ep, "컨펌 대기", f"대본 파트 {sec_idx+1} 컨펌 해제됨")
                 done_cnt = sum(1 for i in range(total_secs) if sec_cfm.get(str(i)))
@@ -1817,6 +2049,11 @@ class Handler(BaseHTTPRequestHandler):
                 if cfm.get("title") and cfm.get("thumb") and cfm.get("script"):
                     E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 확정 완료")
                     msg = f"{part_ko} 확정 완료!"
+                    try:
+                        G.trigger_youtube_seo_on_confirm(ep)
+                        msg += " 유튜브 SEO 설명·챕터 타임라인·메타태그 자동 생성 완료!"
+                    except Exception:
+                        pass
                     if auto_edit:
                         ok_p, p_msg = S.start_pipeline(ep, 1)
                         if ok_p:
@@ -1838,43 +2075,84 @@ class Handler(BaseHTTPRequestHandler):
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
                 msg = f"{ep.upper()} 확정 완료"
+                try:
+                    G.trigger_youtube_seo_on_confirm(ep)
+                    msg += " · 유튜브 SEO 설명·챕터 타임라인·메타태그 자동 생성 완료"
+                except Exception:
+                    pass
                 if auto_edit:
                     ok_p, p_msg = S.start_pipeline(ep, 1)
                     if ok_p:
                         msg += f" → {p_msg}"
                 return self._send_json({"ok": True, "status_line": new_line, "message": msg})
 
+            if path == PREFIX + "/api/ep/generate_seo":
+                ep = data.get("ep") or ""
+                use_llm = bool(data.get("use_llm", True))
+                if not C.valid_ep(ep):
+                    return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
+                pkg = G.generate_youtube_seo_package(ep, use_llm=use_llm)
+                return self._send_json({
+                    "ok": True,
+                    "youtube_metadata": pkg,
+                    "message": f"{ep.upper()} 대본 분석 완료! SEO 설명 · 챕터 {len(pkg.get('chapters') or [])}개 · 메타태그 {len(pkg.get('tags') or [])}개가 자동 작성되었습니다."
+                })
+
+            if path == PREFIX + "/api/ep/save_seo":
+                ep = data.get("ep") or ""
+                if not C.valid_ep(ep):
+                    return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
+                pkg = G.save_custom_youtube_seo(
+                    ep,
+                    description=data.get("description"),
+                    tags=data.get("tags"),
+                    comment=data.get("comment"),
+                )
+                return self._send_json({
+                    "ok": True,
+                    "youtube_metadata": pkg,
+                    "message": f"{ep.upper()} 유튜브 SEO 설명 · 챕터 · 메타태그({len(pkg.get('tags') or [])}개)를 저장했습니다."
+                })
+
             if path == PREFIX + "/api/ep/select_title":
                 ep = data.get("ep") or ""
                 new_t = str(data.get("title") or "").strip()
                 if not C.valid_ep(ep) or not new_t:
                     return self._send_json({"ok": False, "error": "회차와 제목을 확인해 주세요."})
-                G.update_episode_title(ep, new_t)
-                return self._send_json({"ok": True, "message": "제목을 변경했습니다."})
+                G.update_episode_title(ep, new_t, unlock_confirm=True)
+                return self._send_json({"ok": True, "message": "제목을 선택했습니다. 확인 후 [✓ 이 제목으로 확정]을 눌러 주세요."})
 
             if path == PREFIX + "/api/ep/select_thumb":
                 ep = data.get("ep") or ""
                 vid = str(data.get("variant_id") or "A").upper()
+                unlock = bool(data.get("unlock", False))
                 if not C.valid_ep(ep):
                     return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
                 meta = G.get_meta(ep)
+                if unlock:
+                    cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+                    cfm["thumb"] = False
                 if G.is_thumb_locked(ep, meta):
-                    return self._send_json({"ok": False, "error": "확정된 썸네일(thumbnail.jpg)은 잠겨 있어 덮어쓸 수 없습니다. (EP01 확정본 보호)"})
+                    return self._send_json({"ok": False, "error": "이미 확정된 썸네일입니다. 먼저 [🔒 썸네일 확정됨] 버튼을 눌러 잠금을 해제해 주세요."})
                 meta["chosen_thumb"] = vid
                 G.save_meta(ep, meta)
                 ed = C.ep_dir(ep)
                 src_v = ed / f"thumbnail_{vid}.jpg"
                 if not src_v.exists():
-                    G.render_all_thumb_variants(ep)
+                    G.render_all_thumb_variants(ep, force_unlock=True)
                 if src_v.exists():
                     shutil.copy2(str(src_v), str(ed / "thumbnail.jpg"))
                 return self._send_json({"ok": True, "message": f"{vid}안으로 선택했습니다."})
 
             if path == PREFIX + "/api/ep/rerender_thumb":
                 ep = data.get("ep") or ""
+                unlock = bool(data.get("unlock", False))
                 if not C.valid_ep(ep):
                     return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
                 meta = G.get_meta(ep)
+                if unlock:
+                    cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+                    cfm["thumb"] = False
                 if G.is_thumb_locked(ep, meta):
                     return self._send_json({"ok": False, "error": "확정된 썸네일(thumbnail.jpg)은 잠겨 있어 다시 그리기로 덮어쓸 수 없습니다."})
                 vid = str(data.get("variant_id") or "A").upper()
@@ -1981,7 +2259,8 @@ class Handler(BaseHTTPRequestHandler):
                 title = str(data.get("title") or "")
                 desc = str(data.get("description") or "")
                 comm = str(data.get("comment") or "")
-                ok, msg = Y.upload_episode_to_youtube(ep, privacy=privacy, title=title, description=desc, comment=comm)
+                tags = data.get("tags", None)
+                ok, msg = Y.upload_episode_to_youtube(ep, privacy=privacy, title=title, description=desc, comment=comm, tags=tags)
                 return self._send_json({"ok": ok, "message": msg if ok else "", "error": "" if ok else msg})
 
             if path == PREFIX + "/api/youtube/check":
@@ -2032,13 +2311,32 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json({"ok": False, "error": str(e)[:240]}, 200)
 
 
+class ImmortalThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 64
+
+    def handle_error(self, request, client_address):
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError, OSError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def main():
     C.STATE.mkdir(parents=True, exist_ok=True)
     C.LOGS.mkdir(parents=True, exist_ok=True)
     threading.Thread(target=_drive_auto_watcher_loop, daemon=True).start()
-    srv = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"Hansung YouTube WebApp listening on http://{HOST}:{PORT}{PREFIX}", flush=True)
-    srv.serve_forever()
+    while True:
+        try:
+            srv = ImmortalThreadingHTTPServer((HOST, PORT), Handler)
+            print(f"Hansung YouTube WebApp listening on http://{HOST}:{PORT}{PREFIX}", flush=True)
+            srv.serve_forever(poll_interval=0.5)
+        except KeyboardInterrupt:
+            break
+        except Exception:
+            traceback.print_exc()
+            time.sleep(0.5)
 
 
 if __name__ == "__main__":

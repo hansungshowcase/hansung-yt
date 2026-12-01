@@ -56,12 +56,13 @@ STRUCTURED_FALLBACK_CHAIN = ("gemini-4-neon", "gemini-4-carbon", "claude-opus-5-
 BANNED_WORDS_INLINE = ", ".join(R.BANNED_WORDS)
 
 CARBON_GOLDEN_ANCHOR = """
-[현업 업자가 옆에서 진짜 필요한 선택 고민만 짚어주는 실전 가이드 문체 기준 — '가전만랩·리펭' 스타일]
-▶ 도입부 톤 예시 (소비자가 실제로 겪는 가격·방식 선택 고민으로 담백하게 진입):
-"정육쇼케이스 새로 사려고 알아보면 같은 여섯 자짜리인데도 어디는 삼백오십만 원, 어디는 오백오십만 원을 부릅니다. 직냉식이 좋다, 간냉식이 편하다, 실외기는 밖으로 빼야 한다 말도 다 달라서 처음 고르실 땐 뭐부터 정해야 할지 막막하실 텐데요. 소비자가 뜯어볼 수도 없는 어려운 부품 얘기 말고, 계약 전에 대표님이 실제로 결정하고 체크하셔야 돈 안 날리는 현실 기준들만 딱 정리해 드리겠습니다."
+[처음 듣는 사람도 1초 만에 이해되는 직관적 입말 + 초반 호기심 유지 기준 — '지식인사이드·리펭·가전만랩' 스타일]
+▶ 1번(문제 공감) & 2번(얻는 것) 핵심 원칙 — 본론 정답을 미리 다 까발리지 말고 '적당한 공감 + 확실한 이득 + 궁금증(Open Loop)'만 던질 것!:
+- [문제 공감 예시]: "정육쇼케이스 새로 사려고 두세 군데 전화해 보시면 처음부터 좀 당황스러우실 거예요. 분명 겉보기엔 똑같은 여섯 자짜리 진열장인데 왜 어디는 350만 원을 부르고, 어디는 550만 원이 넘어갈까요? 그냥 부르는 게 값인가 싶으시죠? 아닙니다. 문제는 파는 곳마다 자기네 말이 맞다고만 할 뿐, 정작 어디서 가격과 성능이 갈리는지는 속 시원히 안 알려 준다는 거예요. 결국 모양이랑 당장 찍힌 금액만 보고 도장을 찍으셨다가, 한 번 들여놓으면 크고 무거워 바꿀 수도 없어서 몇 년 내내 돈으로 고생하시는 분들이 정말 많습니다."
+- [얻는 것 예시]: "그래서 오늘 영상 딱 하나로 깔끔하게 끝내 드리겠습니다. 몇 분만 끝까지 보시고 나면 남의 말에 휘둘리지 않고 불필요한 지출을 백만 원 이상 아끼면서, 대표님 가게에 딱 맞는 쇼케이스를 스스로 고르실 수 있을 거예요. 계약서 도장 찍기 전에 현업 업자들이 진짜 먼저 보라는 네 가지가 대체 뭔지, 바로 시작하겠습니다."
 
-▶ 본론 톤 예시 (진짜 구매자가 고민하는 양자택일 + 현업 업자만 아는 현실 장단점과 결론):
-"가장 많이 고민하시는 게 실외기를 기계 밑에 넣는 내치형으로 할지, 에어컨처럼 건물 밖으로 빼는 외치형으로 할지입니다. 내치형은 코드만 꽂으면 바로 돌아가니까 별도 배관 공사비가 한 푼도 안 듭니다. 대신 냉장 기계가 돌면서 나오는 뜨거운 바람과 소음이 전부 매장 안으로 들어와요. 매장이 스무 평 넘게 넓고 환기가 잘되면 내치형도 괜찮지만, 열 평 안팎 매장에 내치형을 놓으면 한여름에 에어컨을 틀어도 실내가 후끈거리고 손님과 대화할 때 소음이 거슬립니다. 반대로 기계를 밖으로 빼는 외치형은 매장이 조용하고 시원해서 좁은 매장에 훨씬 유리한데요. 다만 외벽 타공과 배관 작업으로 거리에 따라 보통 삼십만 원에서 칠십만 원 이상 공사비가 추가되니까, 계약 전에 밖에 실외기 놓을 자리가 있는지와 이웃 소음 민원이 없는지부터 먼저 확인하셔야 합니다."
+▶ 본론 직관성 원칙 (왜 그런 현상이 생기는지 일상 비유로 먼저 짚어 주어 '뭔 소리야?'가 절대 안 나오게 할 것):
+"냉장 기계가 쇼케이스 밑에 같이 들어 있는 걸 내치형, 에어컨 실외기처럼 건물 밖으로 따로 빼는 걸 외치형이라고 하는데요. 내치형은 콘센트만 꽂으면 돌아가니 추가 공사비가 안 들어요. 근데 냉장고는 안을 차갑게 만드는 대신 밖으로 뜨거운 열기를 뿜어내잖아요. 내치형은 그 더운 바람이랑 모터 소리가 기계 밑 구멍으로 나와서 전부 가게 안으로 퍼집니다. 스무 평 넘게 넓으면 괜찮은데, 열 평 안팎 작은 가게에 내치형을 놓으면 여름에 에어컨을 틀어도 더운 바람 때문에 가게가 잘 안 시원해져요."
 """.strip()
 
 ANTI_FLUFF_CONSTITUTION = """
@@ -829,9 +830,9 @@ def _stage2_write_draft(ep, keyword, notes, doctor_notes, ep01_hook="", model=No
 {skill_block}
 
 [집필 핵심 원칙]
-1. **초반부터 겁주기·소설 빼고 바로 본질로 들어가라**:
-   - "통장 잔고", "장마철 물방울", "마른 고기 버린다" 같은 자극적 공포 멘트로 시작하지 마라.
-   - 구매자가 실제로 겪는 현실 궁금증(비슷해 보이는데 왜 가격이 갈리는지, 일반 쇼케이스와 뭐가 다른지)으로 담백하게 시작하라.
+1. **초반(1번 문제 공감 · 2번 얻는 것)에는 정답을 다 까발리지 말고 '적당한 공감 + 확실한 이득 + 궁금증'만 열어라**:
+   - 초반부터 본론 사양 이름(직냉식·간냉식 등)을 줄줄이 스포일러하지 마라!
+   - 1번(문제 공감)에서는 구매자가 현실에서 겪는 답답함(겉모습은 같은데 가격만 다르고 파는 곳마다 말이 달라 혼란스러운 상황)에 적당히 공감하고, 2번(이 영상을 보면 얻는 것)에서는 끝까지 봤을 때 얻는 확실한 금전적·실질적 이득과 "대체 그 핵심 기준이 뭔지" 궁금증만 당긴 뒤 바로 본론으로 진입하라.
 2. **모든 문단에 진짜 제품 지식을 꽉 채워라**:
    - 짧은 문장으로 `구조/스펙 설명 → 장점과 단점 → 그래서 어떤 매장에 맞는지` 순서로 또렷하게 정리하라.
    - 억지 영업사원 대사 연극(`"..."라고 속삭이면`, `"..."라고 말씀하세요`)을 남발하지 마라.
@@ -1814,3 +1815,240 @@ def export_final_bundle_to_desktop(ep, open_browser=True):
                 webbrowser.open(dst_html.as_uri(), new=1)
         except Exception:
             pass
+    return dst_html, dst_md
+
+
+YT_SEO_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "above_fold_hook": {"type": "string"},
+        "key_takeaways": {"type": "array", "items": {"type": "string"}, "minItems": 3, "maxItems": 6},
+        "chapter_labels": {"type": "array", "items": {"type": "string"}, "minItems": 3},
+        "seo_tags": {"type": "array", "items": {"type": "string"}, "minItems": 10, "maxItems": 25},
+        "hashtags": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 8},
+        "pinned_comment": {"type": "string"},
+    },
+    "required": ["above_fold_hook", "key_takeaways", "chapter_labels", "seo_tags", "hashtags", "pinned_comment"],
+}
+
+
+def _sanitize_seo_text(txt):
+    s = str(txt or "").replace("사장님", "대표님").replace("여러분", "대표님")
+    s = re.sub(r"0\d{1,2}-\d{3,4}-\d{4}", "", s)
+    for bad in ("한성쇼케이스", "김포 공장", "김포공장", "저희 공장", "상담 전화", "견적 문의"):
+        s = s.replace(bad, "")
+    return re.sub(r"[ \t]{2,}", " ", s).strip()
+
+
+def _normalize_tags_within_limit(raw_tags, fallback_tags=None, max_total_chars=460, max_count=22):
+    merged = []
+    seen = set()
+    for t in list(raw_tags or []) + list(fallback_tags or []):
+        c = _sanitize_seo_text(re.sub(r"[#\"'“”‘’<>]", "", str(t or ""))).strip()
+        if not c or len(c) < 2 or len(c) > 36:
+            continue
+        k = c.lower()
+        if k in seen:
+            continue
+        seen.add(k)
+        merged.append(c)
+    out = []
+    tot = 0
+    for t in merged:
+        add_len = len(t) + (1 if out else 0)
+        if tot + add_len > max_total_chars or len(out) >= max_count:
+            break
+        out.append(t)
+        tot += add_len
+    return out
+
+
+def generate_youtube_seo_package(ep, use_llm=True):
+    """확정된 대본(script.md) 전체와 실제/추정 챕터 시각(section_timing.json)을 파악해
+    유튜브 노출 최적화 설명란 + 챕터별 타임라인 + 검색 메타태그(최대 22개·460자 이내) + 해시태그 + 고정 첫 댓글을 자동 작성·저장한다."""
+    if not C.valid_ep(ep):
+        raise ValueError(f"존재하지 않는 회차입니다: {ep}")
+    md = E.read_script(ep)
+    meta = get_meta(ep)
+    title = (E.title_of(md) or meta.get("chosen_title") or meta.get("keyword") or ep.upper()).strip()
+    kw = (meta.get("keyword") or title).strip()
+
+    secs_full = S._parse_script_sections_full(md)
+    timing_p = C.work_dir(ep) / "section_timing.json"
+    sec_timings = C.read_json(timing_p, None) if timing_p.exists() else None
+    sec_inputs = [{"idx": sc["idx"], "title": sc["heading"], "speech": sc["dialogue"]} for sc in secs_full]
+
+    base_pkg = SK.build_youtube_metadata_from_skills(ep, title, kw, sec_inputs, section_timings=sec_timings)
+    seo_mode = "deterministic"
+
+    if use_llm and not os.environ.get("VERCEL") and _has_any_llm_backend() and secs_full:
+        try:
+            sec_outline = "\n".join(
+                f"[{i}] {sc['heading']}\n   대사 요약: {sc['dialogue'][:220]}"
+                for i, sc in enumerate(secs_full)
+            )
+            skill_block = SK.build_skill_prompt_block(
+                ["title_hook", "production"],
+                include_raw_excerpts=True,
+                max_skills_per_feature=3,
+                excerpt_chars=180,
+            )
+            sys_msg = (
+                "너는 유튜브 검색 노출(YouTube SEO)과 시청 지속률·댓글 참여를 극대화하는 수석 유튜브 그로스 에디터다. "
+                "반드시 주어진 확정 대본에 실제로 등장하는 스펙·수치·비교 내용만 바탕으로 SEO 설명란, 챕터명, 검색 메타태그, 해시태그, 고정 첫 댓글을 JSON으로 작성하라. "
+                "전화번호·자사명('한성쇼케이스', '김포 공장')·판매 안내·'사장님' 호칭은 절대 넣지 마라."
+            )
+            prompt = f"""아래 확정 대본을 꼼꼼히 읽고 유튜브 업로드용 노출 최적화 SEO 패키지를 작성하라.
+
+[영상 제목] {title}
+[핵심 키워드] {kw}
+[섹션 개수] 총 {len(secs_full)}개 (chapter_labels 배열은 반드시 이 순서 그대로 {len(secs_full)}개 작성!)
+
+{skill_block}
+
+[작성 기준]
+1. `above_fold_hook`: 유튜브 설명란 맨 위 2~3줄(더보기 접히기 전 노출 구간). 핵심 검색 키워드를 자연스럽게 포함하고 클릭한 대표님이 끝까지 볼 이유를 담백하게 요약하라.
+2. `key_takeaways`: 대본 본론에서 다룬 실제 수치·규격·비교 기준 4~5개 핵심 정리(한 줄씩 깔끔하게).
+3. `chapter_labels`: 아래 [0]~[{len(secs_full)-1}] 섹션 각각에 1:1 대응하는 간결하고 클릭하고 싶은 챕터 제목 {len(secs_full)}개 (시간 숫자는 쓰지 말고 제목만).
+4. `seo_tags`: 유튜브 스튜디오 메타태그 15~22개 (대표 핵심 키워드 + 2~3어절 롱테일 검색어 + 대본에 실제 나온 부품/규격/비교 키워드 조합, 쉼표 없이 배열로).
+5. `hashtags`: 설명란 하단 해시태그 5~6개 (예: `#정육쇼케이스`, 공백 없이).
+6. `pinned_comment`: 시청자(대표님)가 자기 매장 평수·업종·고민 사양을 자연스럽게 댓글로 남기고 싶게 만드는 질문형 고정 댓글 2~3문장.
+
+---
+[확정 대본 섹션별 내용]
+{sec_outline}
+"""
+            ai_res = _call_claude_structured(prompt, YT_SEO_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=180, sys_msg=sys_msg)
+            if isinstance(ai_res, dict):
+                hook = _sanitize_seo_text(ai_res.get("above_fold_hook") or "")
+                takeaways = [
+                    "✔ " + _sanitize_seo_text(x).lstrip("✔✓-·• ")
+                    for x in (ai_res.get("key_takeaways") or [])
+                    if _sanitize_seo_text(x)
+                ]
+                raw_labels = [_sanitize_seo_text(x) for x in (ai_res.get("chapter_labels") or [])]
+                chapters, timing_src = SK.build_chapter_timeline(
+                    sec_inputs,
+                    section_timings=sec_timings,
+                    custom_labels=raw_labels if len(raw_labels) == len(secs_full) else None,
+                )
+                tags = _normalize_tags_within_limit(ai_res.get("seo_tags"), fallback_tags=base_pkg.get("tags"))
+                raw_hashes = [
+                    "#" + re.sub(r"[^가-힣A-Za-z0-9]", "", str(h or ""))
+                    for h in (ai_res.get("hashtags") or [])
+                ]
+                hashtags = [h for h in dict.fromkeys(raw_hashes) if len(h) >= 3][:7]
+                if not hashtags:
+                    hashtags = base_pkg.get("hashtags") or []
+                comment = _sanitize_seo_text(ai_res.get("pinned_comment") or "") or base_pkg["comment"]
+
+                takeaway_block = "\n".join(takeaways[:5]) if takeaways else f"✔ {kw} 핵심 기준 총정리"
+                chapter_block = "\n".join(chapters)
+                description = (
+                    f"{hook}\n\n"
+                    f"[영상 핵심 정리]\n{takeaway_block}\n\n"
+                    f"[타임라인 챕터]\n{chapter_block}\n\n"
+                    f"{' '.join(hashtags)}"
+                )
+                base_pkg.update({
+                    "description": description,
+                    "comment": comment,
+                    "chapters": chapters,
+                    "timing_source": timing_src,
+                    "tags": tags,
+                    "hashtags": hashtags,
+                    "seo_mode": "ai_script_analysis",
+                    "updated_at": C.now_ko(),
+                })
+                seo_mode = "ai_script_analysis"
+        except Exception:
+            base_pkg["seo_mode"] = "deterministic"
+    else:
+        base_pkg["seo_mode"] = seo_mode
+
+    meta = get_meta(ep)
+    meta["youtube_metadata"] = base_pkg
+    save_meta(ep, meta)
+    return base_pkg
+
+
+def trigger_youtube_seo_on_confirm(ep):
+    """컨펌 완료 직후 즉시 대본 기반 SEO 패키지(설명·챕터 타임라인·메타태그·첫 댓글)를 저장하고,
+    백그라운드에서 LLM 심층 SEO 최적화로 한 번 더 업그레이드한다."""
+    pkg = generate_youtube_seo_package(ep, use_llm=False)
+    if not os.environ.get("VERCEL") and _has_any_llm_backend():
+        threading.Thread(target=generate_youtube_seo_package, args=(ep, True), daemon=True).start()
+    return pkg
+
+
+def save_custom_youtube_seo(ep, description="", tags="", comment=""):
+    """웹앱 화면에서 직접 수정한 유튜브 설명란(챕터 포함)·검색 태그·고정 첫 댓글을 meta.json에 저장한다."""
+    if not C.valid_ep(ep):
+        raise ValueError(f"존재하지 않는 회차입니다: {ep}")
+    meta = get_meta(ep)
+    yt_meta = dict(meta.get("youtube_metadata") or {})
+    if description is not None:
+        yt_meta["description"] = str(description).strip()
+        yt_meta["chapters"] = [
+            ln.strip() for ln in yt_meta["description"].splitlines()
+            if re.match(r"^\d{1,2}:\d{2}(?::\d{2})?\s+.+", ln.strip())
+        ]
+    if tags is not None:
+        if isinstance(tags, str):
+            raw_list = [t.strip() for t in re.split(r"[,\n]+", tags) if t.strip()]
+        else:
+            raw_list = list(tags)
+        yt_meta["tags"] = _normalize_tags_within_limit(raw_list)
+    if comment is not None:
+        yt_meta["comment"] = str(comment).strip()
+    yt_meta["updated_at"] = C.now_ko()
+    yt_meta["seo_mode"] = "custom_edited"
+    meta["youtube_metadata"] = yt_meta
+    save_meta(ep, meta)
+    return yt_meta
+
+
+def sync_youtube_chapter_timings(ep):
+    """편집 3단계(section_timing.json) 및 8단계(final.mp4) 완료 시 실측 내레이션 시각으로
+    meta.json['youtube_metadata']의 [타임라인 챕터] 시각을 1초 오차 없이 자동 갱신한다."""
+    if not C.valid_ep(ep):
+        return None
+    timing_p = C.work_dir(ep) / "section_timing.json"
+    if not timing_p.exists():
+        return None
+    sec_timings = C.read_json(timing_p, []) or []
+    if not sec_timings:
+        return None
+
+    md = E.read_script(ep)
+    secs_full = S._parse_script_sections_full(md)
+    sec_inputs = [{"idx": sc["idx"], "title": sc["heading"], "speech": sc["dialogue"]} for sc in secs_full]
+
+    meta = get_meta(ep)
+    yt_meta = dict(meta.get("youtube_metadata") or {})
+    if not yt_meta.get("description"):
+        return generate_youtube_seo_package(ep, use_llm=False)
+
+    # 기존 챕터 라벨을 유지하면서 시각만 실측(section_timing.json)으로 교체
+    old_chapters = yt_meta.get("chapters") or []
+    old_labels = [re.sub(r"^\d{1,2}:\d{2}(?::\d{2})?\s+", "", str(c)).strip() for c in old_chapters if str(c).strip()]
+    new_chapters, timing_src = SK.build_chapter_timeline(
+        sec_inputs,
+        section_timings=sec_timings,
+        custom_labels=old_labels if len(old_labels) == len(sec_inputs) else None,
+    )
+    new_block = "\n".join(new_chapters)
+    desc = str(yt_meta.get("description") or "")
+    pat = re.compile(r"(\[(?:타임라인\s*챕터|타임스탬프\s*챕터)\]\s*\n)((?:\d{1,2}:\d{2}(?::\d{2})?\s+[^\n]+\n?)+)")
+    if pat.search(desc):
+        desc = pat.sub(lambda m: m.group(1) + new_block + "\n", desc, count=1)
+    else:
+        desc = desc.rstrip() + f"\n\n[타임라인 챕터]\n{new_block}"
+
+    yt_meta["description"] = desc.strip()
+    yt_meta["chapters"] = new_chapters
+    yt_meta["timing_source"] = timing_src
+    yt_meta["updated_at"] = C.now_ko()
+    meta["youtube_metadata"] = yt_meta
+    save_meta(ep, meta)
+    return yt_meta

@@ -1423,6 +1423,12 @@ def _run_stage_impl(ep, num, log):
         srt_text, line_cnt = _build_script_aligned_srt(section_timings, stt_words=stt_words)
         srt_p = w / "narration.srt"
         C.atomic_write_text(srt_p, srt_text)
+        try:
+            from . import generator as G
+            G.sync_youtube_chapter_timings(ep)
+            log("실측 내레이션 시각으로 유튜브 설명란 [타임라인 챕터] 자동 동기화 완료.")
+        except Exception:
+            pass
         total_dur = _probe_duration(nw)
         log(f"ElevenLabs 재전사 시각 + 대본 원문 글자 기준 work/narration.srt 자막 {line_cnt}줄 생성 완료 (총 길이 {total_dur/60:.1f}분).")
         return f"ElevenLabs 편집본 재전사(단어 {len(stt_words)}개) 및 대본 정합 SRT 자막({line_cnt}줄) 완료"
@@ -1830,6 +1836,12 @@ def _run_stage_impl(ep, num, log):
             check=True, cwd=str(w), env=C.env(), creationflags=flags
         )
         final_dur = _probe_duration(final_mp4)
+        try:
+            from . import generator as G
+            G.sync_youtube_chapter_timings(ep)
+            log("최종 영상 기준 유튜브 [타임라인 챕터] · SEO 메타데이터 동기화 완료.")
+        except Exception:
+            pass
         log(f"final.mp4 완성: 길이 {final_dur:.1f}초 ({final_dur/60:.1f}분), 용량 {final_mp4.stat().st_size / 1e6:.1f} MB")
         return f"final.mp4 출력 완료 (길이 {final_dur/60:.1f}분 · {final_mp4.stat().st_size / 1e6:.1f} MB)"
 

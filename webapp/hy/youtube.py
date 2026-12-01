@@ -73,17 +73,17 @@ def cred_set(service, user, secret_val):
 
 
 def get_oauth_client():
-    """(client_id, client_secret, refresh_token, app_source) 반환 — cred.ps1 지연/실패 시에도 영구 백업에서 즉시 복구."""
+    """(client_id, client_secret, refresh_token, app_source) 반환 — 디스크 영구 백업 우선 조회로 PowerShell 지연을 없앤다."""
     persisted = C.read_json(OAUTH_BACKUP_FILE, {}) or {}
-    cid = C.cred_get(CRED_SERVICE, "client_id") or persisted.get("client_id") or os.environ.get("HANSUNG_YT_CLIENT_ID") or ""
-    sec = C.cred_get(CRED_SERVICE, "client_secret") or persisted.get("client_secret") or os.environ.get("HANSUNG_YT_CLIENT_SECRET") or ""
+    cid = persisted.get("client_id") or os.environ.get("HANSUNG_YT_CLIENT_ID") or C.cred_get(CRED_SERVICE, "client_id") or ""
+    sec = persisted.get("client_secret") or os.environ.get("HANSUNG_YT_CLIENT_SECRET") or C.cred_get(CRED_SERVICE, "client_secret") or ""
     app_source = CRED_SERVICE if (cid and sec) else ""
     if not (cid and sec):
         cid = C.cred_get(FALLBACK_APP_SERVICE, "client_id") or ""
         sec = C.cred_get(FALLBACK_APP_SERVICE, "client_secret") or ""
         if cid and sec:
             app_source = FALLBACK_APP_SERVICE
-    rt = C.cred_get(CRED_SERVICE, "refresh_token") or persisted.get("refresh_token") or os.environ.get("HANSUNG_YT_REFRESH_TOKEN") or ""
+    rt = persisted.get("refresh_token") or os.environ.get("HANSUNG_YT_REFRESH_TOKEN") or C.cred_get(CRED_SERVICE, "refresh_token") or ""
     if cid and sec and rt and not persisted.get("refresh_token"):
         _save_oauth_persist(cid, sec, rt)
     return cid, sec, rt, app_source
@@ -402,7 +402,7 @@ def disconnect_account():
 
 
 def build_video_metadata(ep):
-    """skills.py(youtube-publishing-and-metadata INDEX · social-seo) 기반 유튜브 제목·설명글(타임스탬프 챕터)·태그·첫 댓글을 생성한다.
+    """skills.py(youtube-publishing-and-metadata INDEX · social-seo · hashtag-strategy) 기반 유튜브 제목·설명글(타임라인 챕터)·메타태그·첫 댓글을 생성한다.
     100% 정보성 정책을 유지해 설명글에 전화번호·판매 안내를 넣지 않는다."""
     from . import skills as SK
     from . import stages as S
@@ -413,6 +413,8 @@ def build_video_metadata(ep):
     kw = meta.get("keyword") or "업소용 쇼케이스 선택 기준"
     title = (s.get("title") or meta.get("chosen_title") or kw).strip()
 
+    timing_p = C.work_dir(ep) / "section_timing.json"
+    sec_timings = C.read_json(timing_p, None) if timing_p.exists() else None
     sk_meta = meta.get("youtube_metadata") if isinstance(meta.get("youtube_metadata"), dict) else None
     if not sk_meta or not sk_meta.get("description"):
         secs = S._parse_script_sections_full(md)
@@ -420,7 +422,8 @@ def build_video_metadata(ep):
             ep,
             title,
             kw,
-            [{"title": sec.get("heading", ""), "speech": sec.get("dialogue", "")} for sec in secs],
+            [{"idx": sec.get("idx", i), "title": sec.get("heading", ""), "speech": sec.get("dialogue", "")} for i, sec in enumerate(secs)],
+            section_timings=sec_timings,
         )
 
     desc = str(sk_meta.get("description") or "").strip()
@@ -428,15 +431,18 @@ def build_video_metadata(ep):
         f"대표님 매장은 현재 어떤 평수와 판매 방식으로 준비(또는 운영) 중이신가요?\n"
         f"'{kw}' 관련해서 고민 중인 사양이나 매장 조건을 댓글로 남겨주시면 다음 영상에서 실전 기준으로 정리해 드리겠습니다."
     )
-    tags = [str(t).strip() for t in (sk_meta.get("tags") or []) if str(t).strip()][:12]
-    if not tags:
-        tags = [kw, "업소용쇼케이스", "쇼케이스선택기준", "업소용냉장고"]
+    tags = G._normalize_tags_within_limit(sk_meta.get("tags") or [], fallback_tags=[kw, "업소용 쇼케이스", "업소용 냉장고"])
+    chapters = list(sk_meta.get("chapters") or [])
+    timing_source = str(sk_meta.get("timing_source") or ("실측 내레이션 시각 기준" if sec_timings else "대본 분량 추정 시각"))
 
     return {
         "title": title[:100],
         "description": desc,
         "comment": comment,
         "tags": tags,
+        "chapters": chapters,
+        "timing_source": timing_source,
+        "seo_mode": str(sk_meta.get("seo_mode") or "deterministic"),
         "categoryId": str(sk_meta.get("category_id") or "27"),
     }
 
@@ -507,6 +513,9 @@ def list_publish_history():
             "error": rec.get("error") or "",
             "description": rec.get("description") or pkg["description"],
             "comment": rec.get("comment") or pkg["comment"],
+            "tags": rec.get("tags") or pkg["tags"],
+            "chapters": pkg.get("chapters") or [],
+            "timing_source": pkg.get("timing_source") or "",
         })
     return out
 
@@ -572,8 +581,18 @@ def _desc_to_posty_html(text):
     return "".join(f"<p>{escape(ln)}</p>" if ln else "<p><br></p>" for ln in lines)
 
 
-def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", description="", comment=""):
-    """Posty API + MCP 플러그인을 통해 지정된 유튜브 채널로 영상 + 1280x720 커스텀 썸네일 + 설명글/태그를 업로드(즉시 예약)한다."""
+def _parse_upload_tags(tags, default_tags):
+    if tags is None or tags == "":
+        return G._normalize_tags_within_limit(default_tags or [])
+    if isinstance(tags, str):
+        raw = [t.strip() for t in re.split(r"[,\n]+", tags) if t.strip()]
+    else:
+        raw = [str(t).strip() for t in tags if str(t).strip()]
+    return G._normalize_tags_within_limit(raw, fallback_tags=default_tags if not raw else None)
+
+
+def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", description="", comment="", tags=None):
+    """Posty API + MCP 플러그인을 통해 지정된 유튜브 채널로 영상 + 1280x720 커스텀 썸네일 + SEO 설명글/챕터/메타태그/첫 댓글을 업로드(즉시 예약)한다."""
     from . import rules as R
     ed = C.ep_dir(ep)
     final_mp4 = ed / "final.mp4"
@@ -582,6 +601,7 @@ def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", des
     up_title = (title or pkg["title"]).strip()[:100]
     up_desc = (description or pkg["description"]).strip()
     up_comment = (comment or pkg["comment"]).strip()
+    up_tags = _parse_upload_tags(tags, pkg.get("tags"))
     if privacy not in ("private", "unlisted", "public"):
         privacy = "unlisted"
 
@@ -590,6 +610,7 @@ def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", des
         "title": up_title,
         "description": up_desc,
         "comment": up_comment,
+        "tags": up_tags,
         "privacy": privacy,
         "via": "Posty",
         "channel_title": channel_info.get("title") or "",
@@ -606,7 +627,7 @@ def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", des
             "title": up_title,
             "type": privacy,
             "selfDeclaredMadeForKids": "no",
-            "tags": [{"value": t, "label": t} for t in (pkg.get("tags") or [])[:12]],
+            "tags": [{"value": t, "label": t} for t in up_tags[:22]],
         }
         if th_media:
             yt_settings["thumbnail"] = {"id": str(th_media["id"]), "path": str(th_media["path"])}
@@ -697,7 +718,7 @@ def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", des
         return False, f"Posty 유튜브 업로드 오류: {e}"
 
 
-def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", comment=""):
+def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", comment="", tags=None):
     """Posty 채널이 연결되어 있으면 Posty 로 업로드하고, 아니면 기존 Google OAuth 로 업로드한다."""
     if not C.valid_ep(ep):
         return False, "올바른 회차 이름이 아닙니다."
@@ -710,7 +731,7 @@ def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", 
     if st.get("mode") == "posty":
         if not st.get("connected") or not st.get("channel"):
             return False, "Posty 계정은 연결되었지만 업로드할 유튜브 채널이 아직 선택되지 않았습니다. [계정 연결] 메뉴에서 한성쇼케이스 유튜브 채널을 선택해 주세요."
-        return upload_episode_via_posty(ep, st["channel"], privacy=privacy, title=title, description=description, comment=comment)
+        return upload_episode_via_posty(ep, st["channel"], privacy=privacy, title=title, description=description, comment=comment, tags=tags)
 
     cid, sec, rt, _ = get_oauth_client()
     if not (cid and sec and rt):
@@ -720,6 +741,7 @@ def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", 
     up_title = (title or pkg["title"]).strip()[:100]
     up_desc = (description or pkg["description"]).strip()
     up_comment = (comment or pkg["comment"]).strip()
+    up_tags = _parse_upload_tags(tags, pkg.get("tags"))
     if privacy not in ("private", "unlisted", "public"):
         privacy = "unlisted"
 
@@ -728,6 +750,7 @@ def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", 
         "title": up_title,
         "description": up_desc,
         "comment": up_comment,
+        "tags": up_tags,
         "privacy": privacy,
         "error": "",
     })
@@ -737,12 +760,12 @@ def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", 
         acc_tok = tok_res["access_token"]
         video_bytes = final_mp4.read_bytes()
 
-        # 1) Resumable upload 세션 시작
+        # 1) Resumable upload 세션 시작 (제목 + 챕터 포함 SEO 설명란 + 검색 메타태그 최대 22개)
         meta_body = {
             "snippet": {
                 "title": up_title,
                 "description": up_desc,
-                "tags": pkg["tags"],
+                "tags": up_tags,
                 "categoryId": pkg["categoryId"],
                 "defaultLanguage": "ko",
                 "defaultAudioLanguage": "ko",

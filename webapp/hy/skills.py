@@ -22,12 +22,22 @@ EXTERNAL_SKILL_DIRS = [
 ]
 
 HOOK_MECHANISMS: list[tuple[str, str, str]] = [
-    ("손실회피·비용방지", "Stakes / Mistake", "모르면 손해 보거나 중복 지출하는 비용·실수 지점을 짚어 클릭 유도"),
-    ("호기심격차·비교해부", "Curiosity / Gap", "겉보기엔 같은데 가격·성능이 갈리는 결정적 차이를 열어 궁금증 유발"),
-    ("구체숫자·스펙기준", "Specificity / Number", "정확한 가지 수·온도·치수 숫자를 작은따옴표(' ')로 박아 신뢰 확보"),
-    ("통념반박·착각교정", "Contrarian / Myth-Bust", "초보 구매자가 흔히 착각하는 통념을 뒤집어 시선 고정"),
-    ("자가진단·체크리스트", "Checklist / Self-Relevance", "계약·견적 전에 내 매장 기준으로 바로 대조해 볼 확인 기준 제시"),
+    ("손실회피·돈낭비경고", "Loss Aversion / Cost Trap", "모르고 계약하면 수백만 원 날리거나 두 번 돈 쓰는 손실 지점 직격"),
+    ("후회방지·실패차단훅", "Mistake / Regret Block", "겉모습·길이만 보고 샀다가 바꿀 수도 없어 땅을 치는 실패 상황 차단"),
+    ("통념반박·착각격파훅", "Contrarian / Myth-Bust", "초보 창업자가 영업사원 말만 믿고 가장 많이 속는 착각 반박"),
+    ("수명·선도격차후킹", "High-Stakes Gap Hook", "겉은 똑같은데 고기 색깔과 기계 수명이 극단적으로 갈리는 결정적 이유"),
+    ("계약직전·긴급제동훅", "Stop-Before-Sign Hook", "견적서에 도장 찍기 직전 이거 안 따지면 고스란히 손해 보는 급소"),
 ]
+
+LOSS_AVERSION_RE = re.compile(
+    r"손해|후회|실패|낭비|날립|날리|두\s*번|중복|못\s*바꿉|버립|버리|속지|속습|속는|함정|실수|조심|피하|치명적|수명|변색|갈변|마릅|고장|아끼려다|잘못"
+)
+STRONG_HOOK_RE = re.compile(
+    r"모르면|보고\s*고르면|보고\s*사면|보셨나요|멈추|찍기\s*전|사기\s*전|들이기\s*전|착각|절대|왜\s|다릅니다|아닙니다|갈리는|가르는|진짜\s*이유|진짜\s*봐|숨은"
+)
+DRY_TEXTBOOK_RE = re.compile(
+    r"(?:온도부터[^,]*까지|출입문\s*치수부터[^,]*까지|구매\s*가이드$|완벽\s*정리$|총정리$|종류와\s*특징$)"
+)
 
 # 기능별 클로드 코드 마케팅 스킬 매핑 및 핵심 프레임워크 정의
 FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
@@ -57,41 +67,51 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
         ],
     },
     "title_hook": {
-        "title": "② 유튜브 핵심 제목 5안 & 오프닝 훅(Hook) 설계",
+        "title": "② 유튜브 제목 카피라이팅 5안 (손실회피 · 강력 후킹 기본 탑재)",
         "module": "webapp/hy/generator.py · webapp/hy/skills.py",
-        "frameworks": ["CHAIN (Click → Hook → AVD → Iterate → Next)", "Hook-Writer 5-Mechanism Matrix", "INDEX Front-Loaded SEO"],
+        "frameworks": [
+            "Loss-Aversion & High-Tension Copywriting",
+            "Caption-Writer Scroll-Stop First Line",
+            "STAND Contrarian Hook",
+            "CHAIN & INDEX Front-Loaded SEO",
+        ],
         "skills": [
             "hook-writer",
+            "caption-writer",
+            "contrarian-and-opinion",
+            "before-after-and-transformation",
+            "viral-reverse-engineering",
+            "writing-style-and-tone",
             "youtube-long-form",
             "youtube-publishing-and-metadata",
             "social-seo",
-            "ai-search-optimization",
-            "contrarian-and-opinion",
-            "experimentation-and-ab-testing",
-            "hashtag-strategy",
         ],
         "action_rules": [
-            "[youtube-long-form (CHAIN)] 낚시성 과장(전기세 폭탄 등)을 배제하고 대본 본문에서 실제로 해결해 주는 가장 강력한 팩트에서 제목 약속을 뽑는다. 채널 꼬리표(쇼케이스 클래스, 쇼케이스 박사, EP.NN 등)는 절대 붙이지 않고 깔끔한 핵심 제목만 남긴다.",
-            "[hook-writer] 한 가지 표현만 말 바꾸기하지 말고 5가지 서로 다른 훅 메커니즘(① 손실회피·비용방지, ② 호기심격차·비교해부, ③ 구체숫자·스펙기준, ④ 통념반박·착각교정, ⑤ 자가진단·체크리스트)으로 5안을 각각 설계한다.",
-            "[youtube-publishing-and-metadata (INDEX)] 모바일 검색 노출과 즉시 인지를 위해 제목 앞 25자 이내에 핵심 검색 키워드(정육쇼케이스 등)를 전진 배치(Front-load)하고 전체 길이는 16~46자 내외로 유지한다.",
+            "[hook-writer + caption-writer (카피라이팅 제1원칙)] 밋밋한 교과서식 요약형 제목('~스펙 정리', '~부터 ~까지', '~체크리스트')은 전면 금지한다. **5개 후보 전부 기본적으로 손실회피 심리(모르면 돈 낭비·재구매 불가·고기 변색·중복 지출) 또는 강력한 스크롤 정지 후킹(착각 격파·결정적 격차·계약 직전 제동)**이 반드시 들어가야 한다.",
+            "[contrarian-and-opinion (STAND) + before-after] 초보 구매자가 흔히 저지르는 실수('가로 길이만 보고 계약', '일반 냉장고랑 같겠지')를 정면으로 뒤집고, 알고 살 때와 모르고 살 때의 결과 격차를 선명한 구어 카피로 압축한다.",
+            "[youtube-long-form (CHAIN) + INDEX] 저급 낚시어('전기세 폭탄', '충격')나 채널 꼬리표('쇼케이스 클래스', '박사', 'EP.01') 없이, 대본 본문이 실제로 증명하는 팩트 기반 손실회피 카피만 쓰며 앞 22자 안에 핵심 키워드를 배치한다.",
         ],
     },
     "thumbnail": {
-        "title": "③ 썸네일 문구 3안(A/B/C) & CLICK 프레임워크 검증",
+        "title": "③ 썸네일 카피라이팅 3안(A/B/C) & CLICK 손실회피·후킹 검증",
         "module": "webapp/hy/generator.py · webapp/hy/skills.py · tools/thumb_jisik.py",
-        "frameworks": ["CLICK (Clarify → Lead → Invoke → Contrast → Keep testing)", "Show-vs-Tell Complementarity"],
+        "frameworks": [
+            "CLICK (Clarify → Lead → Invoke → Contrast → Keep testing)",
+            "Loss-Aversion Micro-Copywriting (0.8초 위기감·후킹)",
+            "Show-vs-Tell Complementarity",
+        ],
         "skills": [
             "thumbnail-design",
             "hook-writer",
-            "brand-profile",
+            "caption-writer",
+            "quote-cards-and-text-graphics",
+            "contrarian-and-opinion",
             "platform-specs-and-validation",
-            "design-and-templates",
-            "experimentation-and-ab-testing",
         ],
         "action_rules": [
-            "[thumbnail-design (CLICK - Clarify & Show vs Tell)] 썸네일과 제목은 하나의 세트다. 제목 문구를 그대로 복붙(단어 중복 60% 초과 금지)하지 않고, 썸네일은 1초 만에 직관적 위기감·핵심 포인트를 보여주고(Show) 제목이 구체 주제를 설명한다(Tell).",
-            "[thumbnail-design (CLICK - Contrast & Mobile Legibility)] 모바일 소형 화면(168×94)에서도 즉시 읽히도록 상단 따옴표 훅(합계 11자 이내) + 하단 고대비 2줄(각 10자 이내) 제한을 엄수한다.",
-            "[thumbnail-design (CLICK - Keep Testing)] A안(손실 회피·경고형), B안(스펙 비교·기준형), C안(현장 체크·직설형) 3가지 서로 다른 심리 변수로 시안 3종을 설계하고 1280×720 픽셀 잘림/겹침을 코드로 자동 검수한다.",
+            "[thumbnail-design (CLICK) + caption-writer + quote-cards] 썸네일에 건조한 부품명 나열('동파이프·스텐304 / 4대 스펙') 금지! **A/B/C 3안 모두 0.8초 만에 손실회피 성향을 건드리거나 클릭하지 않고는 못 배기는 후킹 카피**를 상단 말풍선과 하단 2줄에 장착한다.",
+            "[Show vs Tell] 제목 문구를 그대로 복붙하지 않고 썸네일은 직관적 위기감·반전 질문을 던지고(Show) 제목이 구체 대상을 짚어 준다(Tell).",
+            "[A/B/C 3대 후킹 각도 & 픽셀 검수] A안(손실회피·돈낭비 경고 카피), B안(착각반박·함정폭로 카피), C안(계약제동·강력후킹 카피) 3종을 모바일 가독 글자수(말풍선 11자·하단 10자 이내) 및 1280×720 픽셀 무결성으로 자동 검증한다.",
         ],
     },
     "script": {
@@ -117,9 +137,9 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
             "hansung-yt-daily-script",
         ],
         "action_rules": [
-            "[educational-content-and-how-to (TEACH)] 뻔한 상식 재탕을 금지하고 저장·공유 가치가 있는 실전 스펙 기준(구조 원리 → 방식별 명확한 장단점 → 매장 조건별 양자택일 공식)을 한 파트에 하나씩 완결성 있게 가르친다.",
+            "[educational-content-and-how-to (TEACH)] 소비자가 뜯어볼 수 없는 공장 내부 원부자재 나열(동파이프, 철판 번호 등)을 배제하고, 직냉·간냉, 내치·외치, 대면·오픈, 기성 규격·반입 동선, 유리·조명·총액 견적처럼 구매자가 실제로 고민하고 체크할 수 있는 선택지와 현업 업자 실무 조언만 가르친다.",
             "[scripting-and-storyboarding (SCENE)] 모든 섹션마다 **대사**(Audio/VO)와 **화면**(Visual: 비교 도표·체크카드 + 쇼케이스 부위별 실사 클로즈업) 2단 구성을 1:1 매칭하고 대사 2,800~3,500자(약 7.5~8.5분) 호흡을 지킨다.",
-            "[writing-style-and-tone (STYLE)] AI 특유의 오글거리는 상황극·가짜 경험담·감정 과잉·기계적 대조문('~가 아니라 ~')·군더더기 서두를 완전히 걷어내고, 실제 규격·온도·자재 수치와 담백한 단문 구어체로 정보 밀도를 채운다.",
+            "[writing-style-and-tone (STYLE)] AI 특유의 오글거리는 상황극·가짜 경험담·감정 과잉·기계적 대조문('~가 아니라 ~')·군더더기 서두를 완전히 걷어내고, 담백한 단문 구어체로 방식별 장단점과 매장 조건별 선택 기준을 또렷하게 짚어 준다.",
         ],
     },
     "partial_rewrite": {
@@ -338,23 +358,48 @@ def strip_title_clutter(raw_title: str) -> str:
     s = re.sub(r"\s*\((?:쇼케이스\s*박사|쇼케이스\s*클래스|한성쇼케이스[^)]*)\)\s*$", "", s)
     s = re.sub(r"\s*쇼케이스\s*(?:클래스|박사)\s*(?:EP\.?\s*\d+)?\s*$", "", s, flags=re.I)
     s = re.sub(r"\s*EP\.?\s*\d+\s*$", "", s, flags=re.I)
-    s = s.strip(" \"'“”")
+    if len(s) >= 2 and ((s[0] == '"' and s[-1] == '"') or (s[0] == "'" and s[-1] == "'") or (s[0] == "“" and s[-1] == "”")):
+        s = s[1:-1].strip()
     return re.sub(r"\s{2,}", " ", s).strip()
 
 
+def evaluate_loss_aversion_and_hook(text: str) -> dict[str, Any]:
+    """제목·썸네일 문구에 손실회피(Loss Aversion) 또는 강력한 스크롤 정지 후킹(Hook) 카피라이팅이 탑재되었는지 판별한다."""
+    t = str(text or "").strip()
+    has_loss = bool(LOSS_AVERSION_RE.search(t))
+    has_hook = bool(STRONG_HOOK_RE.search(t))
+    is_dry = bool(DRY_TEXTBOOK_RE.search(t)) and not has_loss
+    passed = (has_loss or has_hook) and not is_dry
+    if has_loss and has_hook:
+        badge = "🔥 손실회피+강력후킹"
+    elif has_loss:
+        badge = "💸 손실회피 타격"
+    elif has_hook:
+        badge = "⚡ 호기심·반전 후킹"
+    else:
+        badge = "⚠ 후킹 약함"
+    return {
+        "has_loss_aversion": has_loss,
+        "has_hook": has_hook,
+        "is_dry_textbook": is_dry,
+        "passed": passed,
+        "badge": badge,
+    }
+
+
 def classify_title_hook_mechanism(title: str, fallback_idx: int = 0) -> str:
-    """제목 문구가 `hook-writer` 5대 메커니즘 중 어느 축에 해당하는지 코드로 판별한다."""
+    """제목 문구가 손실회피·후킹 카피라이팅 5대 축 중 어디에 해당하는지 코드로 판별한다."""
     t = title or ""
-    if re.search(r"손해|후회|실수|낭비|날립|피하|주의|조심|놓치|아끼려다|중복", t):
-        return "손실회피·비용방지"
-    if re.search(r"착각|오해|속지|다릅니다|아닙니다|절대\s*사지|모르고|함정", t):
-        return "통념반박·착각교정"
-    if re.search(r"차이|갈리는|왜\s|비교|vs|VS|다른\s*이유|비싼\s*이유", t):
-        return "호기심격차·비교해부"
-    if re.search(r"체크|확인|점검|질문|기준표|고르는\s*법|구매\s*전", t) and not re.search(r"'\d+", t):
-        return "자가진단·체크리스트"
-    if re.search(r"\d+\s*(?:가지|단계|개|℃|도|자|mm|만원|%)", t):
-        return "구체숫자·스펙기준"
+    if re.search(r"못\s*바꿉|후회|실패|망합|버립|잘못\s*들이면", t):
+        return "후회방지·실패차단훅"
+    if re.search(r"돈|손해|낭비|날립|두\s*번|중복|아끼려다", t):
+        return "손실회피·돈낭비경고"
+    if re.search(r"착각|오해|속지|속는|보고\s*고르면|보고\s*사면|다릅니다|함정", t):
+        return "통념반박·착각격파훅"
+    if re.search(r"찍기\s*전|계약\s*전|사기\s*전|멈추|안\s*물어보면|모르면", t):
+        return "계약직전·긴급제동훅"
+    if re.search(r"차이|갈리는|가르는|수명|왜\s", t):
+        return "수명·선도격차후킹"
     return HOOK_MECHANISMS[fallback_idx % len(HOOK_MECHANISMS)][0]
 
 
@@ -363,8 +408,8 @@ def score_and_filter_titles_with_skills(
     keyword: str = "정육쇼케이스",
     forbid_used: bool = True,
 ) -> list[dict[str, Any]]:
-    """`hook-writer` + `youtube-publishing-and-metadata (INDEX)` + `youtube-long-form (CHAIN)` 기준을
-    Python 코드로 실행해 제목 후보를 정제·채점·검증한다."""
+    """`hook-writer` + `caption-writer` + `contrarian-and-opinion` + `INDEX` 카피라이팅 기준을
+    Python 코드로 실행해 손실회피·후킹이 살아있는 제목만 높은 점수로 정제·검증한다."""
     kw_tokens = [w for w in re.split(r"\s+", (keyword or "정육쇼케이스").strip()) if len(w) >= 2]
     primary_stem = kw_tokens[0].replace(" ", "") if kw_tokens else "쇼케이스"
 
@@ -392,32 +437,43 @@ def score_and_filter_titles_with_skills(
             continue
         seen.add(norm_key)
 
-        score = 70
+        hk = evaluate_loss_aversion_and_hook(clean)
+        score = 62
         notes: list[str] = []
-        # 1) INDEX: 핵심 키워드 앞부분(25자 이내) 배치 점수
+        # 1) 핵심 카피라이팅 점수: 손실회피 + 강력 후킹 필수 가점 / 평이한 설명형 대폭 감점
+        if hk["has_loss_aversion"]:
+            score += 16
+            notes.append("손실회피 타격")
+        if hk["has_hook"]:
+            score += 10
+            notes.append("스크롤 정지 훅")
+        if hk["is_dry_textbook"] or not hk["passed"]:
+            score -= 22
+            notes.append("평이한 나열형 감점")
+        # 2) INDEX: 핵심 키워드 앞부분(25자 이내) 배치 점수
         compact_front = clean[:25].replace(" ", "")
         seo_front = (primary_stem[:4] in compact_front) or ("쇼케이스" in compact_front)
         if seo_front:
-            score += 12
+            score += 8
             notes.append("INDEX 키워드 전진 배치")
-        # 2) 모바일·데스크톱 가독 길이 (16~46자 최적)
+        # 3) 모바일·데스크톱 가독 길이 (16~46자 최적) 및 숫자·따옴표 강조
         ln = len(clean)
         if 16 <= ln <= 46:
-            score += 8
-            notes.append(f"적정 길이({ln}자)")
+            score += 4
         elif ln > 54:
             score -= 8
-        # 3) hook-writer 구체성 (숫자 또는 작은따옴표 강조)
         if re.search(r"'\S[^']*'", clean) or re.search(r"\d+", clean):
-            score += 6
-            notes.append("구체 숫자·강조 훅")
-        # 4) 메커니즘 분류
+            score += 4
+            notes.append("구체 숫자·강조")
+
         mech = classify_title_hook_mechanism(clean, fallback_idx=idx)
         results.append({
             "title": clean,
             "mechanism": mech,
+            "copy_badge": hk["badge"],
+            "hook_passed": hk["passed"],
             "seo_front": seo_front,
-            "score": min(100, score),
+            "score": max(30, min(100, score)),
             "skill_notes": notes,
         })
     return results
@@ -444,11 +500,16 @@ def validate_and_fix_thumbs_with_skills(
 
     title_words = _tokenize_ko_words(chosen_title)
     angle_names = {
-        "A": "손실회피·경고형 (CLICK-A)",
-        "B": "스펙비교·체크형 (CLICK-B)",
-        "C": "현장기준·직설형 (CLICK-C)",
+        "A": "손실회피·돈낭비 경고 카피",
+        "B": "착각반박·함정폭로 카피",
+        "C": "계약제동·강력후킹 카피",
     }
-    default_labels = ("박사", "기준", "핵심")
+    fallback_hooks = (
+        ("모르고 사면 ", "돈 날립니다"),
+        ("길이만 보고 ", "사셨나요?"),
+        ("도장 찍기 전 ", "멈추세요"),
+    )
+    default_labels = ("박사", "주의", "핵심")
     fixed_list: list[dict[str, Any]] = []
 
     for i, raw_v in enumerate((variants or [])[:3]):
@@ -463,12 +524,17 @@ def validate_and_fix_thumbs_with_skills(
         l1 = str(v.get("line1") or "").replace("사장님", "대표님").strip()
         l2 = str(v.get("line2") or "").replace("사장님", "대표님").strip()
         if forbid_used:
-            for field_val_name in ("qw", "qg", "l1", "l2"):
-                pass
             qw = qw.replace("중고", "신품")
             qg = qg.replace("중고", "기준")
             l1 = l1.replace("중고", "쇼케이스")
             l2 = l2.replace("중고", "핵심")
+
+        # 손실회피·후킹 카피라이팅 코드 검증: 건조한 부품명만 나열해 훅이 없으면 상단 말풍선을 손실회피 후킹 문구로 보강
+        full_copy_txt = f"{qw} {qg} {l1} {l2}"
+        hk_eval = evaluate_loss_aversion_and_hook(full_copy_txt)
+        if not hk_eval["passed"]:
+            qw, qg = fallback_hooks[i]
+            hk_eval = evaluate_loss_aversion_and_hook(f"{qw} {qg} {l1} {l2}")
 
         # CLICK 모바일 1초 가독 글자수 상한 보정 (픽셀 잘림 사전 차단)
         if len(qw) + len(qg) > 12:
@@ -481,7 +547,7 @@ def validate_and_fix_thumbs_with_skills(
         if len(l2) > 11:
             l2 = l2[:11].rstrip()
 
-        c2 = str(v.get("line2_color") or ("MINT" if vid == "A" else ("GOLD" if vid == "B" else "MINT"))).upper()
+        c2 = str(v.get("line2_color") or ("MINT" if vid == "A" else ("GOLD" if vid == "B" else "RED"))).upper()
         if c2 not in ("MINT", "GOLD", "RED"):
             c2 = "MINT"
 
@@ -494,6 +560,8 @@ def validate_and_fix_thumbs_with_skills(
             "line2": l2,
             "line2_color": c2,
             "click_angle": angle_names[vid],
+            "copy_badge": hk_eval["badge"],
+            "hook_passed": hk_eval["passed"],
         }
 
         # 픽셀 레이아웃 실측 검사 & 초과 시 자동 축약
@@ -551,79 +619,189 @@ def get_claude_plugins_status() -> dict[str, Any]:
     }
 
 
-def build_youtube_metadata_from_skills(ep: str, title: str, keyword: str, sections: list[dict[str, Any]]) -> dict[str, Any]:
-    """`youtube-publishing-and-metadata` (INDEX 프레임워크) 및 `social-seo` 스킬을 적용해
-    유튜브 설명란(Above-the-fold 요약 + 타임스탬프 챕터 + 핵심 해시태그)과 태그·첫 댓글을 자동 생성한다 (100% 정보성, 판매문구·전화번호 제외)."""
-    kw = (keyword or "쇼케이스 선택 기준").strip()
-    clean_t = strip_title_clutter(title) or kw
+def _format_yt_ts(sec: float) -> str:
+    s = max(0, int(round(float(sec or 0.0))))
+    hh = s // 3600
+    mm = (s % 3600) // 60
+    ss = s % 60
+    return f"{hh}:{mm:02d}:{ss:02d}" if hh > 0 else f"{mm:02d}:{ss:02d}"
+
+
+def build_chapter_timeline(
+    sections: list[dict[str, Any]],
+    section_timings: list[dict[str, Any]] | None = None,
+    custom_labels: list[str] | None = None,
+) -> tuple[list[str], str]:
+    """YouTube 공식 챕터 규칙(00:00 시작, 최소 10초 간격, MM:SS 제목)을 만족하는 챕터 타임라인 리스트와 기준 출처를 반환한다."""
     chapters: list[str] = []
-    body_topics: list[str] = []
+    timing_map: dict[int, float] = {}
+    if section_timings:
+        for i, item in enumerate(section_timings):
+            sidx = int(item.get("section_idx", i))
+            timing_map[sidx] = float(item.get("start_sec", 0.0))
+
+    has_measured = bool(timing_map)
     cur_sec = 0.0
-    for sec in sections:
-        mm = int(cur_sec // 60)
-        ss = int(cur_sec % 60)
+    last_ts = -999.0
+    clean_idx = 0
+    for i, sec in enumerate(sections or []):
         raw_t = str(sec.get("title") or sec.get("heading") or "").strip()
         sec_title = re.sub(r"^#+\s*", "", raw_t)
         sec_title = re.sub(r"^\d+\.\s*", "", sec_title).strip()
         if not sec_title or "근거" in sec_title or "확인이 필요한 사실" in sec_title:
             continue
-        chapters.append(f"{mm:02d}:{ss:02d} {sec_title}")
-        if not any(x in sec_title for x in ("문제 공감", "얻는 것", "구독", "내용 정리", "마무리")):
-            body_topics.append(re.sub(r"^[①-⑩]\s*", "", sec_title).strip())
+
+        if custom_labels and clean_idx < len(custom_labels) and str(custom_labels[clean_idx]).strip():
+            label = str(custom_labels[clean_idx]).strip()[:42]
+        else:
+            label = sec_title[:42]
+
+        sec_idx = int(sec.get("idx", i))
+        ts = timing_map.get(sec_idx, cur_sec) if has_measured else cur_sec
+        if clean_idx == 0:
+            ts = 0.0
+        elif ts - last_ts < 10.0:
+            ts = last_ts + 10.0
+
+        chapters.append(f"{_format_yt_ts(ts)} {label}")
+        last_ts = ts
+        clean_idx += 1
+
         speech_txt = str(sec.get("speech") or sec.get("dialogue") or "")
         speech_chars = len(re.sub(r"\s+", "", speech_txt))
-        cur_sec += max(12.0, speech_chars / 6.9 + 1.5)
+        cur_sec += max(12.0, speech_chars / 6.9 + 0.55)
 
-    topic_summary = " · ".join(body_topics[:4]) if body_topics else f"{kw} 핵심 구조와 사양 선택 기준"
+    if not chapters:
+        chapters = ["00:00 인트로 및 핵심 요약"]
+    src_lbl = "실측 내레이션 시각 기준" if has_measured else "대본 분량 추정 시각 (제작 완료 시 실측 자동 동기화)"
+    return chapters, src_lbl
+
+
+def _extract_script_seo_tags(title: str, keyword: str, full_script_text: str) -> list[str]:
+    """확정 대본 본문과 제목·키워드에서 실제 유튜브 검색 수요가 높은 메타태그(총 460자 이내)를 자동 추출한다."""
+    kw = (keyword or "쇼케이스 선택 기준").strip()
+    corpus = f"{title} {kw} {full_script_text}"
+    tags: list[str] = []
+
+    def _add(t: str):
+        t = re.sub(r"[#\"'“”‘’<>]", "", str(t or "")).strip()
+        t = re.sub(r"\s{2,}", " ", t)
+        if not t or len(t) < 2 or len(t) > 35:
+            return
+        if any(bad in t for bad in ("한성쇼케이스", "김포공장", "031-", "사장님")):
+            return
+        if t.lower() not in {x.lower() for x in tags}:
+            tags.append(t)
+
+    _add(kw)
+    _weak_single_tokens = {
+        "구매할", "구매", "주의사항", "방법", "이유", "고르는", "고르는법", "알아보기",
+        "정리", "비교", "선택", "기준", "하는", "되는", "위한", "완벽", "총정리", "필수",
+    }
+    for tok in re.split(r"[\s,·/()]+", kw):
+        t_clean = tok.strip()
+        if len(t_clean) >= 3 and t_clean not in _weak_single_tokens and not re.search(r"(할|하는|되는|위한)$", t_clean):
+            _add(t_clean)
+
+    # 대본 내 실제 등장한 도메인 스펙·비교·검색어 매핑
+    domain_patterns = [
+        (r"정육\s*쇼케이스|정육점", ["정육쇼케이스", "정육쇼케이스 추천", "정육쇼케이스 구매", "정육쇼케이스 가격", "정육점 창업", "정육평대"]),
+        (r"대면형|오픈형|오픈\s*평대|세미다단", ["대면형 쇼케이스", "오픈형 쇼케이스", "유럽형 쇼케이스", "다단 쇼케이스"]),
+        (r"직냉식|간냉식|자동\s*제상", ["직냉식 간냉식 차이", "직냉식 쇼케이스", "간냉식 쇼케이스", "쇼케이스 자동제상"]),
+        (r"동파이프|구리|알루미늄", ["구리 동파이프", "쇼케이스 배관", "업소용 냉장고 수명"]),
+        (r"스텐\s*304|STS304|430", ["스텐 304", "업소용 쇼케이스 자재"]),
+        (r"900|1100|깊이|기성\s*규격|4자|5자|6자|7자|8자", ["쇼케이스 규격", "정육쇼케이스 사이즈", "쇼케이스 6자", "쇼케이스 깊이 900 1100"]),
+        (r"콤프레셔|마력|인버터|외치|실외기|내장형", ["쇼케이스 콤프레셔", "외치형 쇼케이스", "실외기 분리형", "인버터 쇼케이스"]),
+        (r"열선|페어\s*유리|결로|김서림", ["쇼케이스 결로 방지", "열선 페어유리"]),
+        (r"정육\s*전용|LED|조명|선홍빛|갈변", ["정육점 조명", "정육 전용 LED", "고기 갈변 방지"]),
+        (r"숙성고|드라이에이징|웻에이징", ["고기숙성고", "드라이에이징 숙성고", "웻에이징", "정육 숙성고 추천"]),
+        (r"반찬|밀키트|마트|다단", ["반찬가게 쇼케이스", "밀키트 쇼케이스", "다단 오픈쇼케이스"]),
+        (r"카페|케이크|제과|베이커리|마카롱", ["카페 쇼케이스", "제과 쇼케이스", "케이크 쇼케이스", "카페 창업 장비"]),
+        (r"중고|폐업", ["중고 쇼케이스", "중고 정육쇼케이스 주의사항"]),
+        (r"청소|절전|전기세|방열핀", ["쇼케이스 전기세 절약", "업소용 쇼케이스 관리법"]),
+        (r"견적|총액|반입|A/S|보증", ["쇼케이스 견적 비교", "업소용 냉장고 AS", "업소용 쇼케이스 고르는법"]),
+    ]
+    for pat, kws in domain_patterns:
+        if re.search(pat, corpus, re.I):
+            for k in kws:
+                _add(k)
+
+    for base in ("업소용 쇼케이스", "업소용 냉장고", "쇼케이스 구매 가이드", "자영업 창업"):
+        _add(base)
+
+    # YouTube API snippet.tags 총합 500자 제한 안전 준수 (460자 이내)
+    out: list[str] = []
+    tot_len = 0
+    for t in tags:
+        add_len = len(t) + (1 if out else 0)
+        if tot_len + add_len > 460 or len(out) >= 22:
+            break
+        out.append(t)
+        tot_len += add_len
+    return out
+
+
+def build_youtube_metadata_from_skills(
+    ep: str,
+    title: str,
+    keyword: str,
+    sections: list[dict[str, Any]],
+    section_timings: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """`youtube-publishing-and-metadata` (INDEX) + `social-seo` + `hashtag-strategy` 스킬을 적용해
+    대본 내용을 분석한 유튜브 설명란(SEO 요약 + 핵심 정리 + 챕터 타임라인 + 해시태그), 검색 메타태그(최대 22개), 고정 첫 댓글을 생성한다."""
+    kw = (keyword or "쇼케이스 선택 기준").strip()
+    clean_t = strip_title_clutter(title) or kw
+    chapters, timing_source = build_chapter_timeline(sections, section_timings=section_timings)
+
+    body_bullets: list[str] = []
+    full_dialogue_parts: list[str] = []
+    for sec in sections or []:
+        raw_t = str(sec.get("title") or sec.get("heading") or "").strip()
+        sec_title = re.sub(r"^#+\s*", "", raw_t)
+        sec_title = re.sub(r"^\d+\.\s*", "", sec_title).strip()
+        dlg = str(sec.get("speech") or sec.get("dialogue") or "").strip()
+        if dlg:
+            full_dialogue_parts.append(dlg)
+        if sec_title and not any(x in sec_title for x in ("문제 공감", "얻는 것", "구독", "내용 정리", "마무리", "근거", "확인이 필요한 사실")):
+            clean_b = re.sub(r"^[①-⑩]\s*", "", sec_title).strip()
+            body_bullets.append(f"✔ {clean_b}")
+
+    full_script_txt = "\n".join(full_dialogue_parts)
+    tags = _extract_script_seo_tags(clean_t, kw, full_script_txt)
+
     above_fold = (
-        f"이번 영상에서는 '{kw}'를 주제로 매장 대표님들이 실제 현장에서 놓치기 쉬운 핵심 기준을 정리했습니다.\n"
-        f"핵심 포인트: {topic_summary}."
+        f"{clean_t}\n"
+        f"'{kw}'를 준비하시는 대표님들이 겉모습과 가격표만 보고 손해 보지 않도록, 현장에서 꼭 따져야 할 핵심 기준만 깔끔하게 정리했습니다."
     )
-    chapter_block = "\n".join(chapters) if chapters else "00:00 핵심 요약"
+    takeaway_block = "\n".join(body_bullets[:5]) if body_bullets else f"✔ {kw} 핵심 사양과 매장별 선택 기준 총정리"
+    chapter_block = "\n".join(chapters)
+    hashtags = [f"#{re.sub(r'[^가-힣A-Za-z0-9]', '', t)}" for t in tags[:6] if re.sub(r'[^가-힣A-Za-z0-9]', '', t)]
+    hash_line = " ".join(dict.fromkeys(hashtags))
 
-    base_tokens = [re.sub(r"[^가-힣A-Za-z0-9]", "", t) for t in re.split(r"[\s,·/()]+", kw) if len(t.strip()) >= 2]
-    tags: list[str] = [kw]
-    for cand in base_tokens + ["쇼케이스", "업소용쇼케이스", "업소용냉장고", "매장창업"]:
-        if cand and cand not in tags:
-            tags.append(cand)
-    if any(w in kw for w in ("정육", "고기", "한우", "평대")):
-        for t in ("정육쇼케이스", "정육평대", "정육점창업", "직냉식간냉식"):
-            if t not in tags:
-                tags.append(t)
-    elif any(w in kw for w in ("숙성", "에이징")):
-        for t in ("고기숙성고", "드라이에이징", "웻에이징", "정육숙성고"):
-            if t not in tags:
-                tags.append(t)
-    elif any(w in kw for w in ("카페", "케이크", "제과", "베이커리")):
-        for t in ("카페쇼케이스", "제과쇼케이스", "케이크쇼케이스", "카페창업"):
-            if t not in tags:
-                tags.append(t)
-    elif any(w in kw for w in ("다단", "오픈", "반찬", "마트")):
-        for t in ("오픈쇼케이스", "다단쇼케이스", "반찬가게창업", "밀키트매장"):
-            if t not in tags:
-                tags.append(t)
-    tags = tags[:12]
-
-    hash_tags = " ".join(f"#{re.sub(r'[^가-힣A-Za-z0-9]', '', t)}" for t in tags[:6] if re.sub(r'[^가-힣A-Za-z0-9]', '', t))
     description = (
         f"{above_fold}\n\n"
-        f"[타임스탬프 챕터]\n{chapter_block}\n\n"
-        f"{hash_tags}"
+        f"[영상 핵심 정리]\n{takeaway_block}\n\n"
+        f"[타임라인 챕터]\n{chapter_block}\n\n"
+        f"{hash_line}"
     )
     comment = (
         f"대표님 매장은 현재 어떤 평수와 판매 방식으로 준비(또는 운영) 중이신가요?\n"
         f"'{kw}' 관련해서 비교 중인 사양이나 고민되는 조건을 댓글로 남겨주시면 다음 영상에서 실전 기준으로 정리해 드리겠습니다."
     )
     return {
-        "skill": "youtube-publishing-and-metadata (INDEX) · social-seo",
+        "skill": "youtube-publishing-and-metadata (INDEX) · social-seo · hashtag-strategy",
         "primary_keyword": kw,
         "title": clean_t[:100],
         "description": description,
         "comment": comment,
         "chapters": chapters,
+        "timing_source": timing_source,
         "tags": tags,
+        "hashtags": list(dict.fromkeys(hashtags)),
         "category_id": "27",  # Education / Howto
         "made_for_kids": False,
+        "updated_at": C.now_ko(),
     }
 
 
