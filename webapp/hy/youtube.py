@@ -129,20 +129,32 @@ def _fetch_my_channel(access_token):
 
 
 _YT_MEM_CACHE = {"at": 0.0, "data": None}
+_POSTY_KEY_CACHE = {"loaded": False, "read_key": "", "up_key": ""}
+_POSTY_LIST_CACHE = {"at": 0.0, "res": None}
 
 
-def _posty_get_integrations():
+def _posty_get_integrations(force=False):
     """Posty 공개 API(/public/v1/integrations)로 현재 연결된 전체 채널 목록을 조회한다."""
-    read_key = C.cred_get("posty", "health-read")
-    up_key = C.cred_get("posty", "api")
+    now = time.time()
+    if not force and _POSTY_LIST_CACHE["res"] is not None and (now - _POSTY_LIST_CACHE["at"] < 120):
+        return _POSTY_LIST_CACHE["res"]
+    if not _POSTY_KEY_CACHE["loaded"]:
+        _POSTY_KEY_CACHE["read_key"] = C.cred_get("posty", "health-read") or ""
+        _POSTY_KEY_CACHE["up_key"] = C.cred_get("posty", "api") or ""
+        _POSTY_KEY_CACHE["loaded"] = True
+    read_key = _POSTY_KEY_CACHE["read_key"]
+    up_key = _POSTY_KEY_CACHE["up_key"]
     if not read_key:
-        return [], bool(up_key), "Posty 읽기 키(posty / health-read)가 자격 증명에 없습니다."
+        res = ([], bool(up_key), "Posty 읽기 키(posty / health-read)가 자격 증명에 없습니다.")
+        _POSTY_LIST_CACHE["at"] = now
+        _POSTY_LIST_CACHE["res"] = res
+        return res
     req = urllib.request.Request(
         POSTY_API_BASE + "/public/v1/integrations",
         headers={"Authorization": read_key, "User-Agent": "hansung-yt/1.0 (posty-check)"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=6) as r:
             raw = json.loads(r.read().decode("utf-8"))
         ints = raw.get("integrations") if isinstance(raw, dict) else raw
         yt_list = []
@@ -162,9 +174,15 @@ def _posty_get_integrations():
                 "needs_reconnect": bool(it.get("needsReconnect")),
                 "is_logicnam": (cid == LOGICNAM_YT_POSTY_ID or "로직남" in str(it.get("name") or "") or "logicnam" in str(it.get("profile") or "").lower()),
             })
-        return yt_list, bool(up_key), ""
+        res = (yt_list, bool(up_key), "")
+        _POSTY_LIST_CACHE["at"] = now
+        _POSTY_LIST_CACHE["res"] = res
+        return res
     except Exception as e:
-        return [], bool(up_key), f"Posty 채널 목록 조회 실패: {type(e).__name__}"
+        res = ([], bool(up_key), f"Posty 채널 목록 조회 실패: {type(e).__name__}")
+        _POSTY_LIST_CACHE["at"] = now
+        _POSTY_LIST_CACHE["res"] = res
+        return res
 
 
 def select_posty_channel(channel_id):
@@ -195,7 +213,7 @@ def get_account_status(force_check=False):
         return cached
 
     selected_id = str(cached.get("selected_posty_channel_id") or "").strip()
-    yt_channels, has_upload_key, posty_err = _posty_get_integrations()
+    yt_channels, has_upload_key, posty_err = _posty_get_integrations(force=force_check)
     posty_account_ok = (not posty_err) and has_upload_key
 
     # 1) Posty에서 명시적으로 선택한(또는 로직남 외 새로 추가된) 유튜브 채널이 있으면 Posty 모드 사용

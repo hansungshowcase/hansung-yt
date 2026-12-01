@@ -355,16 +355,18 @@ def check_episode_rules(ep):
     route = _resolve_route_for_ep(ep=ep, title=title)
     results = []
 
-    # 규칙 1: 깔끔한 핵심 제목 (불필요한 '쇼케이스 클래스 / 쇼케이스 박사' 꼬리표 금지)
+    # 규칙 1: 깔끔한 핵심 제목 + 손실회피·후킹 카피라이팅 탑재 검증
+    from . import skills as SK
     has_clutter = any(x in title for x in ("쇼케이스 클래스", "쇼케이스 박사", "EP."))
-    h01_ok = bool(title and 10 <= len(title) <= 60 and not has_clutter)
+    hk_chk = SK.evaluate_loss_aversion_and_hook(title)
+    h01_ok = bool(title and 10 <= len(title) <= 60 and not has_clutter and hk_chk["passed"])
     results.append({
         "id": "규칙1",
-        "title": "유튜브 제목 (군더더기 꼬리표 없이 핵심 제목만 깔끔하게)",
-        "skill": "hook-writer · youtube-long-form · youtube-publishing-and-metadata",
+        "title": "유튜브 제목 (핵심 제목 + 손실회피·후킹 카피라이팅)",
+        "skill": "hook-writer · caption-writer · contrarian-and-opinion · INDEX",
         "ok": h01_ok,
         "level": "pass" if h01_ok else "warn",
-        "detail": "불필요한 꼬리표 없이 핵심 제목만 깔끔하게 구성됨" if h01_ok else "제목 뒤 꼬리표(쇼케이스 클래스/박사/EP.)를 빼고 10~60자 핵심 제목만 남겨 주세요."
+        "detail": f"핵심 제목 구성 및 카피라이팅({hk_chk['badge']}) 통과" if h01_ok else "꼬리표를 제거하고 손실회피 또는 후킹 포인트가 담긴 핵심 제목으로 설정해 주세요."
     })
 
     # 규칙 2: 대본 6단 소제목 순서 + 꼬리말

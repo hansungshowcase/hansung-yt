@@ -1983,13 +1983,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == PREFIX + "/api/ep/regenerate_thumbs":
                 ep = data.get("ep") or ""
                 hint = str(data.get("hint") or "").strip()
+                unlock = bool(data.get("unlock", False))
                 if not C.valid_ep(ep):
                     return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
-                variants = G.regenerate_thumbs_with_skills(ep, angle_hint=hint)
+                variants = G.regenerate_thumbs_with_skills(ep, angle_hint=hint, force=unlock)
                 return self._send_json({
                     "ok": True,
                     "thumb_variants": variants,
-                    "message": f"마케팅 스킬(CLICK 프레임워크)로 새 썸네일 3안(A/B/C)을 생성·렌더링했습니다."
+                    "message": "마케팅 스킬(CLICK 프레임워크)로 새 썸네일 3안(A/B/C)을 생성·렌더링했습니다."
                 })
 
             if path == PREFIX + "/api/ep/confirm_section":
@@ -2009,7 +2010,8 @@ class Handler(BaseHTTPRequestHandler):
                 cfm["script"] = all_secs_ok
                 G.save_meta(ep, meta)
                 auto_msg = ""
-                if cfm.get("title") and cfm.get("thumb") and cfm.get("script"):
+                all_ready = bool(cfm.get("title") and cfm.get("thumb") and cfm.get("script"))
+                if all_ready:
                     E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 전체 파트 컨펌 완료")
                     try:
                         G.trigger_youtube_seo_on_confirm(ep)
@@ -2025,6 +2027,11 @@ class Handler(BaseHTTPRequestHandler):
                 done_cnt = sum(1 for i in range(total_secs) if sec_cfm.get(str(i)))
                 return self._send_json({
                     "ok": True,
+                    "val": val,
+                    "done_cnt": done_cnt,
+                    "total_secs": total_secs,
+                    "all_secs_ok": all_secs_ok,
+                    "all_ready": all_ready,
                     "message": f"파트 {sec_idx+1} {'컨펌 완료!' if val else '컨펌 해제됨.'} (전체 {done_cnt}/{total_secs}개 파트 컨펌됨){auto_msg}"
                 })
 
@@ -2046,7 +2053,8 @@ class Handler(BaseHTTPRequestHandler):
                 G.save_meta(ep, meta)
 
                 part_ko = {"title": "제목", "thumb": "썸네일", "script": "대본 전체 파트"}[part]
-                if cfm.get("title") and cfm.get("thumb") and cfm.get("script"):
+                all_ready = bool(cfm.get("title") and cfm.get("thumb") and cfm.get("script"))
+                if all_ready:
                     E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 확정 완료")
                     msg = f"{part_ko} 확정 완료!"
                     try:
@@ -2058,9 +2066,13 @@ class Handler(BaseHTTPRequestHandler):
                         ok_p, p_msg = S.start_pipeline(ep, 1)
                         if ok_p:
                             msg += f" ({p_msg})"
-                    return self._send_json({"ok": True, "message": msg})
+                    return self._send_json({"ok": True, "val": val, "all_ready": True, "message": msg})
+                if not val and E.summary(ep)["status"] == "컨펌 완료":
+                    E.set_status(ep, "컨펌 대기", f"{part_ko} 확정 해제됨")
                 return self._send_json({
                     "ok": True,
+                    "val": val,
+                    "all_ready": False,
                     "message": f"{part_ko} {'확정 완료!' if val else '확정 해제됨.'}"
                 })
 
