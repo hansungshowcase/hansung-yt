@@ -56,19 +56,22 @@ STRUCTURED_FALLBACK_CHAIN = ("gemini-4-neon", "gemini-4-carbon", "claude-opus-5-
 BANNED_WORDS_INLINE = ", ".join(R.BANNED_WORDS)
 
 CARBON_GOLDEN_ANCHOR = """
-[담백·고밀도 실전 가이드 문체 기준 — 소설 같은 상황극·감정 과잉·억지 대사 연극을 일절 빼고, '가전만랩·리펭'처럼 군더더기 없이 실제 스펙·구조 차이·선택 기준으로 꽉 채울 것]
-▶ 도입부 톤 예시 (겁주기·드라마 없이 구매자가 실제로 품는 궁금증과 핵심 구조 차이로 바로 진입):
-"정육쇼케이스 새로 사려고 찾아보면 겉모습은 다 비슷해 보이는데 가격 차이가 꽤 큽니다. 보급형은 이백만 원대인 것도 있고, 사양 좀 들어간 모델은 사백만 원에서 오백만 원이 넘어가죠. 그냥 디자인 차이인가 싶거나 싸게 일반 업소용 냉장 쇼케이스 사서 고기 넣으면 안 되나 생각하시는 분들도 많은데요. 정육쇼케이스는 일반 음료나 반찬 냉장고랑 온도 설계부터 내부 자재까지 구조가 완전히 다릅니다."
+[현업 업자가 옆에서 진짜 필요한 선택 고민만 짚어주는 실전 가이드 문체 기준 — '가전만랩·리펭' 스타일]
+▶ 도입부 톤 예시 (소비자가 실제로 겪는 가격·방식 선택 고민으로 담백하게 진입):
+"정육쇼케이스 새로 사려고 알아보면 같은 여섯 자짜리인데도 어디는 삼백오십만 원, 어디는 오백오십만 원을 부릅니다. 직냉식이 좋다, 간냉식이 편하다, 실외기는 밖으로 빼야 한다 말도 다 달라서 처음 고르실 땐 뭐부터 정해야 할지 막막하실 텐데요. 소비자가 뜯어볼 수도 없는 어려운 부품 얘기 말고, 계약 전에 대표님이 실제로 결정하고 체크하셔야 돈 안 날리는 현실 기준들만 딱 정리해 드리겠습니다."
 
-▶ 본론 톤 예시 (짧고 명쾌한 단문 + 실제 규격·부품·수치 알맹이 + 매장별 명확한 결론):
-"사이즈 보실 때 다들 가로 길이만 재시는데, 실제로 더 중요한 건 앞뒤 깊이입니다. 가로 규격은 한 자에 300밀리 기준으로 소형 매장은 네다섯 자, 일반 정육점은 여섯 자에서 일곱 자를 가장 많이 쓰는데요. 앞뒤 깊이는 보통 900밀리 모델과 1100밀리 유럽형 모델로 나뉩니다. 상가 출입문 폭이 보통 850에서 900밀리 정도라 깊이 1100밀리짜리는 문으로 안 들어가서 앞유리를 분리하거나 사다리차를 불러야 하는 경우가 생깁니다. 또 외형만 크고 실제 고기 트레이가 올라가는 내부 유효 깊이가 좁으면 진열량이 안 나오고, 반대로 너무 깊으면 뒤에서 일할 때 맨 앞줄까지 손이 안 닿아 허리에 무리가 갑니다. 그래서 소형 매장이나 통로가 좁은 곳은 900밀리, 공간이 여유롭고 진열량을 늘리고 싶다면 문 폭 확인 후 1100밀리로 가시면 됩니다."
+▶ 본론 톤 예시 (진짜 구매자가 고민하는 양자택일 + 현업 업자만 아는 현실 장단점과 결론):
+"가장 많이 고민하시는 게 실외기를 기계 밑에 넣는 내치형으로 할지, 에어컨처럼 건물 밖으로 빼는 외치형으로 할지입니다. 내치형은 코드만 꽂으면 바로 돌아가니까 별도 배관 공사비가 한 푼도 안 듭니다. 대신 냉장 기계가 돌면서 나오는 뜨거운 바람과 소음이 전부 매장 안으로 들어와요. 매장이 스무 평 넘게 넓고 환기가 잘되면 내치형도 괜찮지만, 열 평 안팎 매장에 내치형을 놓으면 한여름에 에어컨을 틀어도 실내가 후끈거리고 손님과 대화할 때 소음이 거슬립니다. 반대로 기계를 밖으로 빼는 외치형은 매장이 조용하고 시원해서 좁은 매장에 훨씬 유리한데요. 다만 외벽 타공과 배관 작업으로 거리에 따라 보통 삼십만 원에서 칠십만 원 이상 공사비가 추가되니까, 계약 전에 밖에 실외기 놓을 자리가 있는지와 이웃 소음 민원이 없는지부터 먼저 확인하셔야 합니다."
 """.strip()
 
 ANTI_FLUFF_CONSTITUTION = """
-[AI 쓰레기글(상황극·물타기·빈말) 절대 금지 원칙]
-1. 오글거리는 소설·상황극 금지: "통장 잔고가 아슬아슬", "시멘트 먼지 날리는 빈 상가", "목수 반장님이 먹줄을 튕기며", "영업사원이 속삭이면", "첫 장마철 물방울", "아낀 돈을 토해낸다", "가슴 치는" 같은 AI 특유의 드라마 묘사와 인위적인 긴 대사 인용을 절대 쓰지 마라.
-2. 텅 빈 추상어 금지: 모든 문단에는 반드시 실제 장비 지식(정확한 온도 대역, 가로·깊이·단수 치수, 동파이프·스텐304 등 내부 자재 차이, 모터 마력 수·인버터·실외기 방식, 반입비 포함 총액과 부품 호환성)이 구체적으로 들어가야 한다.
-3. 담백하고 또렷한 사람 말투: 미사여구 없이 짧고 깔끔한 문장으로 '왜 차이가 나는지 → 장단점이 뭔지 → 어떤 매장에 어떤 사양이 맞는지'만 명확하게 정리해 주어라.
+[원고 핀트 & AI 쓰레기글 차단 절대 원칙]
+1. 소비자가 체크 불가능하거나 실제로 고민하지 않는 공장 내부 자재 타령 금지:
+   - 소비자는 단열재를 뜯어 파이프 재질(동파이프 vs 알루미늄)이나 철판 번호(스텐 304 vs 430)를 검사할 수 없으며 구매 전에 그런 걸 고민하지 않는다! 이런 탁상공론 자재 나열을 절대 쓰지 마라.
+2. 진짜 소비자가 구매 전에 고민하는 선택지와 현업 업자만 알려주는 실무 조언으로만 채울 것:
+   - 대면형 vs 오픈형(평대·다단) 판매 방식 및 전기세 차이, 진열장과 보관 냉장고 역할 분리, 인테리어 목공 전 기성 규격(4·5·6·8자) 확정과 출입문 폭·작업 동선·배수구 체크, 직냉식(자동 제상 필수) vs 간냉식 선택, 내치형(일체형) vs 외치형(분리형) 실외기 선택, 곡면 vs 각진 유리·결로 막는 페어 열선 유리·정육 전용 LED·분리형 바닥판, 본체값 함정 vs 안착 포함 최종 총액 비교와 한여름 우리 동네 A/S 출동망처럼 **구매자가 직접 결정·확인할 수 있는 100% 실전 정보**만 다룬다.
+3. 오글거리는 소설·상황극 금지:
+   - "통장 잔고", "시멘트 먼지", "목수 반장님이 먹줄을 튕기며", "영업사원이 속삭이면", "아낀 돈을 토해낸다" 같은 AI 드라마 묘사를 절대 쓰지 말고, 담백하고 명쾌한 구어 단문으로 '왜 고민되는지 → 양쪽 장단점이 뭔지 → 내 매장엔 어느 쪽이 맞는지'만 또렷하게 짚어라.
 """.strip()
 
 
@@ -603,7 +606,7 @@ def _call_claude_text(prompt, sys_msg, model=None, timeout=360):
     raise RuntimeError(f"생성 실패 (LLM 호출 오류: {last_err})")
 
 
-def _call_claude_structured(prompt, schema, model=None, timeout=360, sys_msg=None):
+def _call_claude_structured(prompt, schema, model=None, timeout=360, sys_msg=None, fast_thinking=False):
     """구조화 JSON 생성 + 실패 시 STRUCTURED_FALLBACK_CHAIN 자동 승계."""
     if not sys_msg:
         sys_msg = (
@@ -618,7 +621,12 @@ def _call_claude_structured(prompt, schema, model=None, timeout=360, sys_msg=Non
             continue
         if (not is_gem) and not R.find_claude_exe():
             continue
-        levels = ("MEDIUM",) if "carbon" in str(cur).lower() else (("HIGH", "MEDIUM") if is_gem else ("HIGH",))
+        if "carbon" in str(cur).lower():
+            levels = ("MEDIUM",)
+        elif fast_thinking and is_gem:
+            levels = ("MEDIUM", "LOW")
+        else:
+            levels = ("HIGH", "MEDIUM") if is_gem else ("HIGH",)
         call_timeout = min(timeout, 210) if "carbon" in str(cur).lower() else timeout
         for idx_try, lv in enumerate(levels):
             try:
@@ -950,20 +958,22 @@ def _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md, model
         "너는 유튜브 '쇼케이스 클래스'(화자: 쇼케이스 박사)의 패키징 디렉터다. "
         "대사 본문은 이미 확정되어 있으므로 제목 5안, 지식인사이드 규격 썸네일 3종, 각 섹션 번호별 화면 연출, 근거, 확인 질문만 JSON으로 반환하라."
     )
-    skill_block = SK.build_skill_prompt_block(["title_hook", "thumbnail"], include_raw_excerpts=True, max_skills_per_feature=3, excerpt_chars=180)
+    skill_block = SK.build_skill_prompt_block(["title_hook", "thumbnail"], include_raw_excerpts=True, max_skills_per_feature=5, excerpt_chars=220)
     prompt = f"""주제: {keyword}
 회차: EP.{ep_num}
 보유 촬영 영상 파일: {', '.join(vnames[:8]) if vnames else '쇼케이스 실사 영상'}
 
 {skill_block}
 
-[패키징 규칙]
+[패키징 규칙 — 제목·썸네일 모두 손실회피 성향 + 카피라이팅 후킹 필수!]
 1. `title_candidates` (5개):
-   - 불필요한 채널 꼬리표(`ㅣ쇼케이스 클래스`, `EP.01`, `(쇼케이스 박사)` 등)는 **절대 붙이지 말고** 클릭하고 싶은 **깔끔한 핵심 제목만** 작성하라 (예: `정육쇼케이스 구매할 때 모르면 손해 보는 '핵심 스펙 4가지'`).
+   - 불필요한 채널 꼬리표(`ㅣ쇼케이스 클래스`, `EP.01`, `(쇼케이스 박사)` 등)는 **절대 붙이지 말고** 클릭하고 싶은 **순수 핵심 제목만** 작성하라.
+   - **5개 후보 전부 기본적으로 손실회피 심리(모르면 돈 날림·두 번 지출·재구매 불가·고기 손실) 또는 강력한 후킹(흔한 착각 반박·결정적 격차·계약 직전 제동)**이 살아 있어야 한다! 밋밋한 교과서식 나열(`~온도부터 자재까지`, `~체크리스트 정리`)은 절대 쓰지 마라.
    - 금지어("전기세 폭탄", "절대 놓치면 안 될"), 자사명("한성쇼케이스", "김포 공장"), 주제 외 '중고' 단어 금지.
 2. `thumb_variants` (3개: A, B, C):
-   - `label`: 2~3자 (`"박사"`, `"전문가"`, `"기준"` 등 — `"제조사"` 금지)
-   - `quote_white`(6자 이내) + `quote_green`(5자 이내): 합계 11자 이내
+   - **3안 전부 건조한 부품명 나열을 금지**하고, 0.8초 만에 손실회피·위기감·반전 후킹이 꽂히는 카피로 설계하라 (제목 문구 복붙 금지!).
+   - `label`: 2~3자 (`"박사"`, `"주의"`, `"핵심"` 등 — `"제조사"` 금지)
+   - `quote_white`(6자 이내) + `quote_green`(5자 이내): 합계 11자 이내의 손실회피·후킹 말풍선
    - `line1`(10자 이내), `line2`(10자 이내, 작은따옴표 강조), `line2_color`(`"MINT"|"GOLD"|"RED"`)
 3. `section_visuals`: 아래 `0`번부터 `{len(parsed_sections)-1}`번 섹션까지 각각 2줄씩 종이 질감 배경 + 비교 도식/체크표 + 보유 실사 클로즈업을 정직하게 매칭하라 ("김포 공장", 전화번호, 판매문구, '사장님' 절대 금지).
 4. `grounds` (3~5개) 및 `verify_questions` (1~3개): 리서치 노트의 확인된 사실 근거와 대표님 확인 사항 정리.
@@ -1511,8 +1521,8 @@ THUMB_REGEN_SCHEMA = {
 
 
 def regenerate_titles_with_skills(ep, angle_hint=""):
-    """`hook-writer` + `youtube-long-form (CHAIN)` + `youtube-publishing-and-metadata (INDEX)` 마케팅 스킬을
-    현재 대본 본문에 직접 실행해 서로 다른 5가지 훅 메커니즘의 새 핵심 제목 5개를 뽑고 선택 대기로 연다."""
+    """`hook-writer` + `caption-writer` + `contrarian-and-opinion` + `before-after` + `INDEX` 카피라이팅 스킬을
+    현재 대본 본문에 직접 실행해, 5안 모두 손실회피 성향과 강력한 후킹이 탑재된 핵심 제목 5개를 뽑는다."""
     if not C.valid_ep(ep):
         raise ValueError("올바른 회차 이름이 아닙니다.")
     meta = get_meta(ep)
@@ -1523,56 +1533,56 @@ def regenerate_titles_with_skills(ep, angle_hint=""):
     outline = _build_sections_outline_context(md)
     prev_cands = meta.get("title_candidates") or []
 
-    skill_block = SK.build_skill_prompt_block(["title_hook"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=360)
+    skill_block = SK.build_skill_prompt_block(["title_hook"], include_raw_excerpts=True, max_skills_per_feature=6, excerpt_chars=340)
     used_ban = "- 신품 구매 기준 영상이므로 **'중고'라는 단어는 제목에 절대 쓰지 마라!**\n" if route.forbid_used_market else ""
     hint_txt = f"\n[대표님 추가 요청 방향]\n- {angle_hint.strip()}\n" if str(angle_hint or "").strip() else ""
     prev_txt = "\n".join(f"- {t}" for t in prev_cands[:5]) if prev_cands else "- (없음)"
 
     sys_msg = (
-        "너는 상업용 장비 리뷰 유튜브(가전만랩·리펭·지식인사이드 스타일)의 수석 타이틀 카피라이터다. "
-        "클로드 코드 마케팅 스킬(hook-writer, youtube-long-form CHAIN, INDEX)을 엄격히 적용해 "
-        "대본의 실제 알맹이에서 뽑은 서로 다른 5가지 메커니즘의 깔끔한 핵심 제목 5개만 JSON으로 반환하라."
+        "너는 지식인사이드·가전만랩급 클릭률(CTR)을 뽑아내는 유튜브 전문 카피라이터다. "
+        "클로드 코드의 카피라이팅·후킹 스킬(hook-writer, caption-writer, contrarian-and-opinion, before-after)을 적용해, "
+        "밋밋한 요약형 제목은 단 1개도 쓰지 말고 **5개 전부 구매자의 손실회피 본능을 찌르거나 스크롤을 멈추게 하는 강력한 후킹 카피**로 설계하라."
     )
     prompt = f"""회차 주제: {keyword}
 {hint_txt}
 {skill_block}
 
-[필수 제목 작성 수칙]
-1. **군더더기 꼬리표 전면 금지**: 뒤에 `ㅣ쇼케이스 클래스`, `쇼케이스 박사`, `EP.01`, `(한성쇼케이스)` 같은 문구를 **단 한 글자도 붙이지 말고** 순수 핵심 제목만 작성하라!
-2. **5가지 서로 다른 `hook-writer` 메커니즘으로 1개씩 총 5개 설계**:
-   - 1번(`손실회피·비용방지`): 모르고 계약하면 중복 지출하거나 손해 보는 지점 강조
-   - 2번(`호기심격차·비교해부`): 겉보기엔 똑같은데 가격·선도가 갈리는 결정적 스펙 차이
-   - 3번(`구체숫자·스펙기준`): 대본 속 핵심 가지 수나 온도·규격 숫자를 작은따옴표(`' '`)로 선명하게 제시
-   - 4번(`통념반박·착각교정`): 초보 창업자가 흔히 착각하는 구매 실수를 바로잡는 관점
-   - 5번(`자가진단·체크리스트`): 견적서 받기 전 내 매장 조건에 맞춰 바로 확인하는 실전 기준
-3. **INDEX 검색 키워드 전진 배치**: 제목 앞 22자 안에 핵심 검색어(`정육쇼케이스` 또는 주제 핵심어)를 자연스럽게 배치하라 (전체 길이 18~44자).
-4. **과장·금지어 차단**: `"전기세 폭탄"`, `"절대 놓치면 안 될"`, `"충격"` 같은 저급 낚시어 금지.
-{used_ban}5. **기존 제목과 겹치지 않는 신선한 문장**으로 뽑아라:
+[필수 카피라이팅 & 손실회피 후킹 수칙]
+1. **군더더기 꼬리표 전면 금지**: 뒤에 `ㅣ쇼케이스 클래스`, `쇼케이스 박사`, `EP.01`, `(한성쇼케이스)` 같은 문구를 **절대 붙이지 말고** 핵심 카피 제목만 작성하라!
+2. **평이한 교과서식 제목 전면 금지 (`~온도부터 자재까지`, `~출입문부터 모터까지`, `~구매 가이드`)**:
+   - **5개 후보 전부 기본적으로 손실회피 성향(모르면 돈 날림·두 번 돈 씀·못 바꿈·고기 변색·수명 단축) 또는 강력한 반전 후킹**이 들어가야 한다!
+3. **5가지 서로 다른 카피라이팅 후킹 축으로 1개씩 총 5개 설계**:
+   - 1번(`손실회피·돈낭비경고`): 모르고 계약하면 중복 지출하거나 큰돈 날리는 급소 직격
+   - 2번(`후회방지·실패차단훅`): 한 번 들이면 쉽게 못 바꾸는 장비 특성상 잘못 샀을 때 겪는 후회 차단
+   - 3번(`통념반박·착각격파훅`): 초보 사장님들이 겉모습·가로 길이·싼 견적만 보고 가장 많이 속는 착각 격파
+   - 4번(`수명·선도격차후킹`): 똑같아 보이는데 고기 선도와 기기 수명이 극단적으로 갈리는 결정적 스펙 차이
+   - 5번(`계약직전·긴급제동훅`): 견적서에 도장 찍기 전 이것 안 따지면 고스란히 손해 보는 핵심 기준 (`'4가지'` 등 숫자 강조)
+4. **INDEX 검색 키워드 전진 배치**: 제목 앞 22자 안에 핵심 검색어(`정육쇼케이스` 등)를 배치하라 (전체 길이 20~44자).
+5. **과장·미확인 수치·금지어 차단**: `"전기세 폭탄"`, `"절대 놓치면 안 될"`, `"충격"` 같은 저급 낚시어 금지, 대본 본문에 없는 임의의 가격대 숫자 창작 금지.
+{used_ban}6. **기존 제목과 겹치지 않는 날카로운 카피**로 뽑아라:
 [기존 후보 참고 (그대로 복붙 금지)]
 {prev_txt}
 
 [현재 확정 대본 섹션 요약 (제목의 약속이 100% 대본 본문과 일치해야 함)]
 {outline}
 """
-    res = _call_claude_structured(prompt, TITLE_REGEN_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=150, sys_msg=sys_msg)
+    res = _call_claude_structured(prompt, TITLE_REGEN_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=90, sys_msg=sys_msg, fast_thinking=True)
     raw_items = res.get("candidates") or []
     raw_titles = [str(it.get("title") or "") for it in raw_items if isinstance(it, dict) and it.get("title")]
     scored = SK.score_and_filter_titles_with_skills(raw_titles, keyword=keyword, forbid_used=route.forbid_used_market)
-    # 모델이 준 mechanism 라벨 보존 보강
     for idx_s, sc_item in enumerate(scored):
         if idx_s < len(raw_items) and raw_items[idx_s].get("mechanism"):
             m_lbl = str(raw_items[idx_s]["mechanism"]).strip()
             if len(m_lbl) <= 18:
                 sc_item["mechanism"] = m_lbl
 
+    # 손실회피·후킹 통과 후보를 우선 정렬
+    scored.sort(key=lambda x: (1 if x.get("hook_passed") else 0, x.get("score", 0)), reverse=True)
     cands = [x["title"] for x in scored]
     if not cands:
         raise RuntimeError("새 제목 후보를 생성하지 못했습니다. 다시 시도해 주세요.")
 
-    rec_idx = int(res.get("recommended_index") or 0)
-    if not (0 <= rec_idx < len(cands)):
-        rec_idx = 0
-    chosen = cands[rec_idx]
+    chosen = cands[0]
 
     meta["title_candidates"] = cands
     meta["title_details"] = scored
@@ -1583,16 +1593,19 @@ def regenerate_titles_with_skills(ep, angle_hint=""):
         meta["youtube_metadata"]["title"] = chosen
     save_meta(ep, meta)
     update_episode_title(ep, chosen, unlock_confirm=True)
-    E.add_feedback(ep, "클로드코드 마케팅 스킬(hook-writer·CHAIN·INDEX)로 제목 5안 새로 생성", angle_hint or "5대 메커니즘 자동 설계")
+    E.add_feedback(ep, "카피라이팅·손실회피 후킹 스킬(hook-writer·caption-writer·STAND)로 제목 5안 새로 생성", angle_hint or "손실회피·강력후킹 5대 축 설계")
     return scored
 
 
-def regenerate_thumbs_with_skills(ep, angle_hint=""):
-    """`thumbnail-design (CLICK)` + `hook-writer` + `platform-specs-and-validation` 마케팅 스킬을 적용해
-    선택된 제목과 중복되지 않는(Show vs Tell) 새 썸네일 문구 3안(A/B/C)을 설계하고 1280×720 이미지를 즉시 재렌더링한다."""
+def regenerate_thumbs_with_skills(ep, angle_hint="", force=False):
+    """`thumbnail-design (CLICK)` + `hook-writer` + `caption-writer` + `quote-cards` 카피라이팅 스킬을 적용해
+    A/B/C 3안 모두 손실회피 성향과 0.8초 후킹이 살아있는 새 썸네일 문구를 설계하고 1280×720 이미지를 즉시 재렌더링한다.
+    단, 이미 썸네일 컨펌(confirm.thumb==True)이 완료된 경우 덮어쓰지 않고 보호한다."""
     if not C.valid_ep(ep):
         raise ValueError("올바른 회차 이름이 아닙니다.")
     meta = get_meta(ep)
+    if not force and is_thumb_locked(ep, meta):
+        raise ValueError("이미 확정(컨펌 완료)된 썸네일입니다. 새로 뽑으시려면 먼저 우측 상단 [🔒 썸네일 확정됨] 버튼을 눌러 잠금을 해제해 주세요.")
     md = E.read_script(ep)
     keyword = str(meta.get("keyword") or "정육쇼케이스 구매할 때 주의사항").strip()
     notes = str(meta.get("notes") or "").strip()
@@ -1600,37 +1613,40 @@ def regenerate_thumbs_with_skills(ep, angle_hint=""):
     route = RT.classify_episode(keyword, notes)
     outline = _build_sections_outline_context(md)
 
-    skill_block = SK.build_skill_prompt_block(["thumbnail"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=360)
+    skill_block = SK.build_skill_prompt_block(["thumbnail"], include_raw_excerpts=True, max_skills_per_feature=6, excerpt_chars=340)
     used_ban = "- 신품 구매 영상이므로 **'중고' 단어는 절대 넣지 마라**.\n" if route.forbid_used_market else ""
     hint_txt = f"\n[대표님 추가 요청 방향]\n- {angle_hint.strip()}\n" if str(angle_hint or "").strip() else ""
 
     sys_msg = (
-        "너는 유튜브 CTR과 시청 지속시간(Watch-time Share)을 동시에 잡는 수석 썸네일 디렉터다. "
-        "클로드 코드 `thumbnail-design (CLICK)` 프레임워크를 코드 수준으로 준수하여 A/B/C 3종 시안을 JSON으로 반환하라."
+        "너는 지식인사이드 스타일 고클릭률(CTR) 유튜브 썸네일 전문 카피라이터다. "
+        "건조한 부품명 나열은 절대 쓰지 말고, A/B/C 3안 모두 0.8초 만에 손실회피 심리를 찌르거나 강한 호기심 후킹을 거는 초단문 카피를 JSON으로 반환하라."
     )
     prompt = f"""현재 선택된 유튜브 제목: {chosen_title}
 주제: {keyword}
 {hint_txt}
 {skill_block}
 
-[필수 CLICK 설계 규칙]
-1. **Show vs Tell (제목 복붙 절대 금지!)**:
-   - 제목(`{chosen_title}`)에 이미 적힌 문장을 그대로 반복하지 말고, 모바일에서 0.8초 만에 시선을 잡는 직관적 대비·질문·핵심 포인트로 제목을 보완하라.
-2. **모바일 168×94 가독성 글자수 엄수 (픽셀 잘림 방지)**:
-   - `label`: 2~3자 (`"박사"`, `"기준"`, `"핵심"` 등 — `"제조사"` 금지)
-   - `quote_white`(5자 이내) + `quote_green`(5자 이내): 합쳐서 **10자 이내**의 짧은 상단 말풍선 훅
+[필수 CLICK + 손실회피 카피라이팅 설계 규칙]
+1. **3안 전부 손실회피·강력 후킹 필수 (건조한 스펙 나열 절대 금지!)**:
+   - `"동파이프 스텐304 / 온도·깊이·모터"`처럼 재미없는 부품 이름만 나열하지 마라!
+   - 상단 말풍선(`quote_white` + `quote_green`)과 하단 2줄(`line1`, `line2`)이 합쳐져 **"지금 안 보면 손해 본다 / 내가 놓친 함정이 있다"**는 직관적 후킹을 만들어야 한다.
+2. **Show vs Tell (제목 복붙 절대 금지!)**:
+   - 제목(`{chosen_title}`) 문장을 그대로 베끼지 말고, 썸네일은 위기감·반전 질문을 던져 제목과 시너지를 내라.
+3. **모바일 168×94 가독성 글자수 엄수 (픽셀 잘림 방지)**:
+   - `label`: 2~3자 (`"박사"`, `"주의"`, `"핵심"` 등 — `"제조사"` 금지)
+   - `quote_white`(5자 이내) + `quote_green`(5자 이내): 합쳐서 **10자 이내**의 강렬한 상단 말풍선 훅 (예: `"모르고 사면 " + "돈 날립니다"`, `"길이만 보고 " + "사셨나요?"`, `"도장 찍기 전 " + "멈추세요"`)
    - `line1`: **9자 이내** (첫째 줄)
-   - `line2`: **9자 이내** (둘째 줄, 핵심 숫자나 단어에 작은따옴표 `' '` 활용 가능)
+   - `line2`: **9자 이내** (둘째 줄, 핵심 숫자나 단어에 작은따옴표 `' '` 강조)
    - `line2_color`: `"MINT"` | `"GOLD"` | `"RED"`
-3. **A / B / C 3가지 서로 다른 심리 변수 설계 (Keep Testing)**:
-   - `A`안: 손실 회피·실수 방지 각도 (예: 견적서에서 놓치면 손해 보는 급소)
-   - `B`안: 핵심 스펙 비교·기준 각도 (예: 일반 냉장고 vs 정육 전용 구조 차이)
-   - `C`안: 매장 사장님 직설 조언 각도 (예: 계약 도장 찍기 전 필수 확인)
+4. **A / B / C 3가지 손실회피·후킹 카피 각도**:
+   - `A`안 (`손실회피·돈낭비 경고`): 싸다고 덥석 샀다가 고기 버리거나 두 번 돈 쓰는 손실 직격
+   - `B`안 (`착각반박·함정폭로`): 겉모습·가로 치수만 보고 고르는 흔한 착각 반박 후킹
+   - `C`안 (`계약제동·강력후킹`): 견적서 도장 찍기 직전 멈추게 만드는 결정적 급소
 {used_ban}
 [현재 대본 핵심 내용]
 {outline}
 """
-    res = _call_claude_structured(prompt, THUMB_REGEN_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=150, sys_msg=sys_msg)
+    res = _call_claude_structured(prompt, THUMB_REGEN_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=90, sys_msg=sys_msg, fast_thinking=True)
     raw_vars = res.get("thumb_variants") or []
     if len(raw_vars) < 3:
         raise RuntimeError("썸네일 3종 시안을 생성하지 못했습니다.")
@@ -1701,6 +1717,13 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
             "properties": {"section_markdown": {"type": "string"}},
             "required": ["section_markdown"],
         }
+        cur_sec_chars = len(R._extract_dialogue_only(target_blk))
+        total_now_chars = E.dialogue_chars(raw)
+        max_sec_budget = max(cur_sec_chars, min(cur_sec_chars + 120, cur_sec_chars + max(0, 3460 - total_now_chars)))
+        budget_rule = (
+            f"- 분량 엄수: 현재 전체 대사는 {total_now_chars:,}자(상한 3,500자), 이 섹션 대사는 {cur_sec_chars}자다. "
+            f"이 섹션의 순수 대사는 반드시 **{max(120, cur_sec_chars - 80)}~{max_sec_budget}자** 안에서 유지하라(전체 3,500자 초과 금지).\n"
+        )
         skill_block = SK.build_skill_prompt_block(["partial_rewrite"], include_raw_excerpts=True, max_skills_per_feature=3, excerpt_chars=160)
         prompt = (
             f"아래는 '쇼케이스 클래스'({ep.upper()}) 대본 중 {idx+1}번째 섹션 하나다.\n"
@@ -1709,6 +1732,7 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
             f"{CARBON_GOLDEN_ANCHOR}\n\n"
             f"{skill_block}\n\n"
             f"[절대 수칙]\n"
+            f"{budget_rule}"
             f"- 옆 섹션([전체 대본 아웃라인])과 내용이 중복되지 않게 이 섹션 고유 주제에만 집중하라.\n"
             f"- 당연한 상식 나열·억지 비유·창작 소품 실험(종이컵, 자석, 휴지 등) 절대 금지! 오직 아래 [검증된 도메인 팩트] 안의 수치·규격·현장 확인 행동만 사용하라.\n"
             f"{para_rule}{used_rule}"
