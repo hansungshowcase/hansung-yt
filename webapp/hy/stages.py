@@ -68,22 +68,22 @@ STAGE_DEFS = [
         "num": 6,
         "key": "s6",
         "skill": "infographic-and-data-viz · quote-cards-and-text-graphics · canva · design-and-templates · ai-video",
-        "title": "6단계. HyperFrames 모션 장면 렌더",
-        "desc": "[infographic-and-data-viz · quote-cards-and-text-graphics · canva] 종이 질감 배경, 흰 테두리 사진 스티커, 찢은 종이 소제목, 손글씨 동그라미·화살표가 들어간 16:9 장면을 구성하고 HyperFrames(0.9.15) 모션 엔진으로 렌더링합니다.",
+        "title": "6단계. HyperFrames 모션 장면 렌더 (@dalbeehq 클린 스튜디오 스타일)",
+        "desc": "[@dalbeehq 레퍼런스 스타일] 라이트/다크 교차 미니멀 스튜디오 배경, 우측 상단 챕터 진행 배지, 3D 원근 인포그래픽 카드, 핵심 수치 컬러 하이라이트 박스 스태거드 모션을 HyperFrames(0.9.15)로 렌더링합니다.",
     },
     {
         "num": 7,
         "key": "s7",
         "skill": "ai-music-and-sound (SCORE) · suno · podcast-and-audiograms",
         "title": "7단계. Mixkit 음악·효과음 준비 및 출처 기록",
-        "desc": "[ai-music-and-sound · podcast-and-audiograms] Mixkit Free License 배경음(calm.mp3)과 스티커/종이 전환 효과음(pop/click/ding)을 목소리 피크 대비 안전 레벨로 준비하고 credits.txt에 출처를 기록합니다.",
+        "desc": "[ai-music-and-sound · podcast-and-audiograms] Mixkit Free License 배경음(calm.mp3)과 깔끔한 섹션 전환 클릭/팝 효과음을 목소리 피크 대비 안전 레벨로 준비하고 credits.txt에 출처를 기록합니다.",
     },
     {
         "num": 8,
         "key": "s8",
         "skill": "captions-and-clipping (CLIP) · capcut (EDITS) · youtube-publishing-and-metadata (INDEX)",
-        "title": "8단계 (8~9). ffmpeg로 이어 붙이고 색보정·자막·오디오 한 번에 출력",
-        "desc": "[captions-and-clipping · capcut · youtube-publishing-and-metadata] ffmpeg로 전체 섹션 타임라인을 이어 붙이고 색보정·하단 중앙 한글 자막·오디오(내레이션 loudnorm + Mixkit BGM/효과음)를 한 번에 1920×1080 30fps final.mp4로 출력합니다.",
+        "title": "8단계 (8~9). ffmpeg 최종 합성 (@dalbeehq 검정 박스 단문 자막 · 1080p)",
+        "desc": "[@dalbeehq 레퍼런스 스타일] HyperFrames 모션 카드 위에 실사 쇼케이스 클립을 깔끔하게 배치하고, 하단 중앙 고대비 검정 박스 흰 글씨 단문 자막(18자 호흡)과 내레이션 loudnorm + Mixkit BGM/전환 효과음을 1920×1080 30fps final.mp4로 출력합니다.",
     },
 ]
 
@@ -639,7 +639,8 @@ def _build_script_aligned_srt(section_timings, stt_words=None):
         sec_start = float(st_item.get("start_sec") or 0.0)
         sec_dur = max(0.5, float(st_item.get("duration_sec") or 1.0))
         sec_end = sec_start + sec_dur
-        clauses = _split_korean_caption_clauses(dlg, max_chars=28)
+        # @dalbeehq 레퍼런스 스타일: 1줄 16~18자 내외 짧고 리드미컬한 단문 자막 호흡
+        clauses = _split_korean_caption_clauses(dlg, max_chars=18)
         if not clauses:
             continue
 
@@ -719,47 +720,318 @@ def _extract_unsplash_queries_from_script(sections):
     return queries[:5]
 
 
-def _render_reference_scene_card(ep, sec, stills, unsplash_imgs, out_png):
-    """6단계: PIPELINE 레퍼런스 스타일(종이 질감 배경 + 실사 사진 스티커(흰 테두리·색 외곽선·그림자) + 찢은 종이 소제목 + 손글씨 동그라미·화살표) 1920x1080 카드 생성."""
+def _smart_trim(text, max_len):
+    """단어 중간에서 글자가 어색하게 잘리지 않도록 어절 경계에서 깔끔하게 줄인다."""
+    s = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(s) <= max_len:
+        return s
+    cut = s[:max_len].rstrip(" ,·/(-")
+    if " " in cut and len(cut.rsplit(" ", 1)[0]) >= max_len // 2:
+        cut = cut.rsplit(" ", 1)[0].rstrip(" ,·/(-")
+    return cut
+
+
+def _extract_dalbee_spec_points(sec):
+    """@dalbeehq 스타일 인포그래픽 카드에 띄울 핵심 포인트 3줄(시청자용 깔끔한 핵심 스펙 요약)을 추출한다."""
+    pts = []
+    for v in (sec.get("visuals") or []):
+        clean = re.sub(r"\(IMG_\d{4}[^)]*\)", "", str(v)).strip(" -·•")
+        clean = re.sub(r"\s*(?:비교\s*그래프|비교\s*도면|비교\s*카드|비교표|역할\s*분리\s*도식|순환\s*단면도|단면도|그래픽|체크표|목차\s*카드|요약\s*카드|안내\s*카드)\s*$", "", clean).strip()
+        clean = re.sub(r"\s{2,}", " ", clean).strip(" ·,")
+        if clean and len(clean) >= 6:
+            pts.append(_smart_trim(clean, 46))
+    if len(pts) < 3:
+        sents = [s.strip() for s in re.split(r"(?<=[.?!。])\s+|\n+", sec.get("dialogue") or "") if len(s.strip()) >= 12]
+        scored = sorted(
+            sents,
+            key=lambda c: (0 if re.search(r"\d|영하|영상|직냉|간냉|동파이프|304|900|1100|마력|열선|총액", c) else 1),
+        )
+        for c in scored:
+            t = _smart_trim(c, 44)
+            if t and t not in pts:
+                pts.append(t)
+            if len(pts) >= 3:
+                break
+    while len(pts) < 3:
+        pts.append(_smart_trim(sec.get("heading", "핵심 확인 기준"), 38))
+    return pts[:3]
+
+
+def _highlight_key_specs_html(text, accent_hex="#E06C4F"):
+    """@dalbeehq 스타일: 핵심 수치·규격·핵심 키워드를 컬러 테두리 하이라이트 박스로 강조한다."""
+    import html as _h
+    esc_t = _h.escape(str(text or ""))
+    pat = re.compile(
+        r"(영하\s*\d+도(?:~영상\s*\d+도)?|\d+(?:[.,~-]\d+)?\s*(?:mm|밀리|cm|센티|도|자|평|년|%|퍼센트|만\s*원|원|단|열)|"
+        r"구리\s*동파이프|스텐\s*304|STS304|직냉식|간냉식|복층\s*페어유리|열선\s*유리|외치\s*분리형|대면형|오픈형|자동\s*제상)"
+    )
+    return pat.sub(
+        lambda m: f'<span class="hl" style="border-color:{accent_hex}">{m.group(1)}</span>',
+        esc_t,
+        count=2,
+    )
+
+
+def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename=""):
+    """6단계 [@dalbeehq 레퍼런스 스타일]:
+    - 라이트 스튜디오(#F5F3EE→#E9E4DB) / 다크 포커스(#0F1115→#181C24) 섹션 교차
+    - 좌측 상단 미니 브랜드 배지 + 우측 상단 챕터 진행 배지 (예: 03 / 09 · 온도·형태 구분)
+    - 좌측 깔끔한 둥근 모서리 실사 쇼케이스 영상 프레임 슬롯
+    - 우측 3D 원근 틸트 인포그래픽 스펙 카드 + 핵심 포인트 3개 스태거드 등장 + 수치 컬러 하이라이트 박스 스윕
+    - 하단 얇은 진행률 바 + 검정 박스 자막 안전 여백 확보
+    """
+    import html as _h
+    sidx = int(sec.get("idx") or 0)
+    is_dark = (sidx % 2 == 1)
+    heading_raw = str(sec.get("heading") or f"파트 {sidx+1}").strip()
+    heading_short = re.sub(r"^\d+\.\s*", "", heading_raw).strip()
+    step_str = f"{sidx + 1:02d} / {max(1, int(total_secs)):02d}"
+    pct = int(round(((sidx + 1) / max(1, int(total_secs))) * 100))
+    pts = _extract_dalbee_spec_points(sec)
+
+    if is_dark:
+        bg_css = "radial-gradient(circle at 22% 20%, #1c222e 0%, #0e1015 72%)"
+        card_bg = "#191d26"
+        card_bd = "#2b3242"
+        txt_main = "#f4f6fa"
+        txt_sub = "#a8b2c5"
+        pill_bg = "#202531"
+        pill_bd = "#333c50"
+        slot_bg = "#13161d"
+        slot_bd = "#2d3546"
+        accent = "#E06C4F"
+        accent_soft = "rgba(224, 108, 79, 0.16)"
+        pt_bg = "#141820"
+    else:
+        bg_css = "radial-gradient(circle at 22% 18%, #fbfaf7 0%, #ebe7de 75%)"
+        card_bg = "#ffffff"
+        card_bd = "#ded9ce"
+        txt_main = "#14171f"
+        txt_sub = "#555d6e"
+        pill_bg = "#ffffff"
+        pill_bd = "#d8d3c8"
+        slot_bg = "#ffffff"
+        slot_bd = "#d8d3c8"
+        accent = "#2563EB"
+        accent_soft = "rgba(37, 99, 235, 0.11)"
+        pt_bg = "#f7f5f0"
+
+    font_uri = ""
+    f_p = C.FONT_DIR / "GmarketSansBold.woff"
+    if not f_p.exists():
+        f_p = C.WEBAPP / "fonts" / "GmarketSansBold.woff"
+    if f_p.exists():
+        font_uri = f_p.resolve().as_uri()
+
+    pts_html = []
+    for i, ptxt in enumerate(pts):
+        hl_txt = _highlight_key_specs_html(ptxt, accent_hex=accent)
+        pts_html.append(
+            f'<div class="pt-item" id="pt_{i}">'
+            f'<div class="pt-num">{i+1:02d}</div>'
+            f'<div class="pt-txt">{hl_txt}</div>'
+            f'</div>'
+        )
+
+    inset_html = (
+        f'<div class="inset-wrap" id="inset_card">'
+        f'<img src="{_h.escape(still_filename)}" alt="">'
+        f'<div class="inset-cap">실물 체크 포인트</div>'
+        f'</div>'
+        if still_filename
+        else ""
+    )
+
+    return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+    {f"@font-face {{ font-family:'GmarketBold'; src:url('{font_uri}') format('woff'); font-weight:700; }}" if font_uri else ""}
+    *{{box-sizing:border-box;margin:0;padding:0}}
+    body{{margin:0;width:1920px;height:1080px;overflow:hidden;background:{bg_css};font-family:'Malgun Gothic','Pretendard','GmarketBold',sans-serif;color:{txt_main}}}
+    #root{{position:relative;width:1920px;height:1080px;overflow:hidden}}
+    .topbar{{position:absolute;top:40px;left:84px;right:84px;display:flex;align-items:center;justify-content:space-between;z-index:5}}
+    .brand-pill{{display:inline-flex;align-items:center;gap:12px;background:{pill_bg};border:1.5px solid {pill_bd};border-radius:999px;padding:10px 22px;box-shadow:0 8px 24px rgba(0,0,0,0.08)}}
+    .brand-dot{{width:14px;height:14px;border-radius:50%;background:{accent}}}
+    .brand-txt{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:22px;font-weight:800;letter-spacing:-0.4px;color:{txt_main}}}
+    .chap-pill{{display:inline-flex;align-items:center;gap:14px;background:{pill_bg};border:1.5px solid {pill_bd};border-radius:16px;padding:11px 22px;box-shadow:0 10px 26px rgba(0,0,0,0.09)}}
+    .chap-num{{font-family:'GmarketBold',sans-serif;font-size:20px;font-weight:900;color:#fff;background:{accent};padding:4px 12px;border-radius:8px}}
+    .chap-txt{{font-size:23px;font-weight:800;color:{txt_main};max-width:680px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+
+    /* 좌측 실사 쇼케이스 영상 프레임 슬롯 (하단 자막과 겹치지 않게 y=126..836, 710px 높이) */
+    .vid-slot{{position:absolute;left:84px;top:126px;width:828px;height:710px;border-radius:26px;background:{slot_bg};border:2px solid {slot_bd};box-shadow:0 26px 60px rgba(0,0,0,{'0.48' if is_dark else '0.14'});overflow:hidden}}
+    .vid-slot-badge{{position:absolute;top:18px;left:22px;font-size:16px;font-weight:800;color:{txt_sub};letter-spacing:0.4px}}
+
+    /* 우측 @dalbeehq 스타일 3D 원근 인포그래픽 스펙 카드 (하단 자막 안전 여백 확보) */
+    .stage-3d{{position:absolute;left:954px;top:126px;width:882px;height:710px;perspective:1400px}}
+    .spec-card{{width:100%;height:100%;background:{card_bg};border:2px solid {card_bd};border-radius:28px;padding:38px 42px;box-shadow:0 30px 70px rgba(0,0,0,{'0.52' if is_dark else '0.14'});display:flex;flex-direction:column;justify-content:center;gap:14px;transform-origin:center center;will-change:transform,opacity}}
+    .kicker{{display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:900;color:{accent};letter-spacing:0.3px;margin-bottom:10px}}
+    .kicker-bar{{width:28px;height:5px;border-radius:99px;background:{accent}}}
+    .sec-h{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:36px;line-height:1.3;font-weight:900;color:{txt_main};letter-spacing:-0.8px;word-break:keep-all}}
+    .pts-wrap{{display:flex;flex-direction:column;gap:18px;margin-top:22px}}
+    .pt-item{{display:flex;align-items:center;gap:18px;background:{pt_bg};border:1.5px solid {card_bd};border-radius:18px;padding:20px 24px;will-change:transform,opacity}}
+    .pt-num{{flex:none;width:44px;height:44px;border-radius:12px;background:{accent_soft};color:{accent};font-family:'GmarketBold',sans-serif;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center}}
+    .pt-txt{{font-size:25px;line-height:1.45;font-weight:700;color:{txt_main};word-break:keep-all}}
+    .hl{{display:inline-block;padding:1px 9px;margin:0 2px;border:2.5px solid {accent};border-radius:8px;background:{accent_soft};font-weight:900;transition:none}}
+    .inset-wrap{{display:none}}
+
+    /* 최하단 미세 진행률 트랙 (자막 아래 깔끔하게 배치) */
+    .prog-track{{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(128,128,128,0.18)}}
+    .prog-fill{{height:100%;width:{pct}%;background:{accent}}}
+    </style></head><body>
+    <div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-start="0" data-duration="4.0">
+      <div class="topbar" id="topbar">
+        <div class="brand-pill"><span class="brand-dot"></span><span class="brand-txt">쇼케이스 실전 가이드</span></div>
+        <div class="chap-pill"><span class="chap-num">{_h.escape(step_str)}</span><span class="chap-txt">{_h.escape(_smart_trim(heading_short, 28))}</span></div>
+      </div>
+
+      <div class="vid-slot">
+        <div class="vid-slot-badge">LIVE SHOWCASE CLIP</div>
+      </div>
+
+      <div class="stage-3d">
+        <div class="spec-card" id="spec_card">
+          <div>
+            <div class="kicker"><span class="kicker-bar"></span><span>KEY SPEC CHECK</span></div>
+            <div class="sec-h">{_h.escape(_smart_trim(heading_short, 34))}</div>
+            <div class="pts-wrap">{"".join(pts_html)}</div>
+          </div>
+          {inset_html}
+        </div>
+      </div>
+
+      <div class="prog-track"><div class="prog-fill"></div></div>
+    </div>
+    <script>
+    (function(){{
+      var dur = 4.0, cur = 0;
+      function clamp(x){{ return Math.max(0, Math.min(1, x)); }}
+      function easeOutCubic(x){{ x = clamp(x); return 1 - Math.pow(1 - x, 3); }}
+      var tl = {{
+        duration: function(){{ return dur; }},
+        time: function(t){{
+          if (typeof t === 'number') {{
+            cur = t;
+            var card = document.getElementById('spec_card');
+            if (card) {{
+              var enter = easeOutCubic(t / 0.55);
+              var floatWave = Math.sin(clamp((t - 0.55) / 3.45) * Math.PI * 2);
+              var rotY = -2.6 + floatWave * 0.65;
+              var ty = (1 - enter) * 26 + floatWave * 3.0;
+              card.style.opacity = (0.15 + 0.85 * enter).toFixed(3);
+              card.style.transform = 'translateY(' + ty.toFixed(2) + 'px) rotateY(' + rotY.toFixed(2) + 'deg)';
+            }}
+            for (var i = 0; i < 3; i++) {{
+              var pEl = document.getElementById('pt_' + i);
+              if (pEl) {{
+                var st = 0.35 + i * 0.28;
+                var pr = easeOutCubic((t - st) / 0.42);
+                var tx = (1 - pr) * 24;
+                pEl.style.opacity = pr.toFixed(3);
+                pEl.style.transform = 'translateX(' + tx.toFixed(2) + 'px)';
+              }}
+            }}
+            var ins = document.getElementById('inset_card');
+            if (ins) {{
+              var ip = easeOutCubic((t - 1.1) / 0.45);
+              ins.style.opacity = ip.toFixed(3);
+              ins.style.transform = 'translateY(' + ((1 - ip) * 16).toFixed(2) + 'px)';
+            }}
+          }}
+          return cur;
+        }},
+        seek: function(t){{ return this.time(t); }},
+        pause: function(){{ return this; }}
+      }};
+      window.__timelines = window.__timelines || {{}};
+      window.__timelines["root"] = tl;
+      tl.time(2.2);
+    }})();
+    </script></body></html>"""
+
+
+def _render_reference_scene_card(ep, sec, stills, unsplash_imgs, out_png, total_secs=9):
+    """6단계 [@dalbeehq 레퍼런스 스타일 Fallback 카드]:
+    라이트/다크 교차 클린 미니멀 스튜디오 + 우측 상단 챕터 배지 + 둥근 실사 슬롯 + 핵심 스펙 3줄 카드 (1920x1080)."""
     W, H = 1920, 1080
-    rng = np.random.default_rng(sec["idx"] + 11)
-    # 1) 따뜻한 종이 질감 배경 (#F4F1EA + 미세 종이 결 노이즈)
-    base = np.full((H, W, 3), (244, 240, 230), dtype=np.float32)
-    noise = rng.normal(0, 4.5, (H, W, 1))
-    grid_y = (np.sin(np.arange(H)[:, None] * 0.18) * 1.5)
-    paper = np.clip(base + noise + grid_y[..., None], 215, 252).astype(np.uint8)
-    cv = Image.fromarray(paper).convert("RGBA")
+    sidx = int(sec.get("idx") or 0)
+    is_dark = (sidx % 2 == 1)
+
+    # 1) 클린 스튜디오 배경 그라데이션 (라이트 #F5F3EE ↔ 다크 #10131A)
+    yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    if is_dark:
+        c_top = np.array((24, 29, 39), dtype=np.float32)
+        c_bot = np.array((13, 15, 20), dtype=np.float32)
+        card_fill = (25, 29, 38, 255)
+        card_out = (45, 53, 70, 255)
+        pt_fill = (20, 24, 32, 255)
+        txt_main = (244, 246, 250, 255)
+        accent = (224, 108, 79, 255)
+    else:
+        c_top = np.array((250, 248, 244), dtype=np.float32)
+        c_bot = np.array((235, 231, 222), dtype=np.float32)
+        card_fill = (255, 255, 255, 255)
+        card_out = (218, 213, 202, 255)
+        pt_fill = (247, 245, 240, 255)
+        txt_main = (20, 23, 31, 255)
+        accent = (37, 99, 235, 255)
+
+    grad = (c_top * (1.0 - yy[..., None]) + c_bot * yy[..., None])
+    bg_arr = np.broadcast_to(grad, (H, W, 3)).clip(0, 255).astype(np.uint8)
+    cv = Image.fromarray(bg_arr).convert("RGBA")
     d = ImageDraw.Draw(cv)
 
     font_path = str(C.FONT_DIR / "GmarketSansBold.woff")
     if not Path(font_path).exists():
         font_path = str(C.WEBAPP / "fonts" / "GmarketSansBold.woff")
-    f_title = ImageFont.truetype(font_path, 46)
-    f_sub = ImageFont.truetype(font_path, 34)
-    f_body = ImageFont.truetype(font_path, 30)
-    f_tag = ImageFont.truetype(font_path, 26)
+    f_title = ImageFont.truetype(font_path, 38)
+    f_pill = ImageFont.truetype(font_path, 24)
+    f_body = ImageFont.truetype(font_path, 25)
+    f_tag = ImageFont.truetype(font_path, 20)
 
-    # 2) 상단 찢은 종이 배너 (Torn paper header)
-    sh_hdr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    sh_d = ImageDraw.Draw(sh_hdr)
-    torn_pts = [(70, 52), (980, 48)]
-    for x in range(980, 68, -28):
-        jitter = int(rng.integers(-5, 6))
-        torn_pts.append((x, 142 + jitter))
-    sh_d.polygon([(x + 6, y + 8) for x, y in torn_pts], fill=(0, 0, 0, 65))
-    cv.alpha_composite(sh_hdr.filter(ImageFilter.GaussianBlur(8)))
+    heading_short = re.sub(r"^\d+\.\s*", "", str(sec.get("heading") or f"파트 {sidx+1}")).strip()
+    step_str = f"{sidx + 1:02d} / {max(1, int(total_secs)):02d}"
 
-    hdr_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    hd_d = ImageDraw.Draw(hdr_layer)
-    hd_d.polygon(torn_pts, fill=(24, 38, 28, 255), outline=(212, 242, 90, 255))
-    hd_d.text((105, 74), sec["heading"][:30], font=f_title, fill=(212, 242, 90, 255))
-    cv.alpha_composite(hdr_layer)
+    # 2) 상단 좌측 브랜드 배지 + 우측 챕터 진행 배지
+    d.rounded_rectangle((84, 40, 380, 96), radius=28, fill=card_fill, outline=card_out, width=2)
+    d.ellipse((106, 60, 122, 76), fill=accent)
+    d.text((136, 56), "쇼케이스 실전 가이드", font=f_pill, fill=txt_main)
 
-    # 3) 오른쪽 보조 실사 사진 스티커 (흰 테두리 + 색 외곽선 + 그림자)
+    chap_w = 640
+    d.rounded_rectangle((W - 84 - chap_w, 40, W - 84, 96), radius=16, fill=card_fill, outline=card_out, width=2)
+    d.rounded_rectangle((W - 84 - chap_w + 14, 51, W - 84 - chap_w + 124, 85), radius=8, fill=accent)
+    d.text((W - 84 - chap_w + 26, 57), step_str, font=f_tag, fill=(255, 255, 255, 255))
+    d.text((W - 84 - chap_w + 138, 56), heading_short[:22], font=f_pill, fill=txt_main)
+
+    # 3) 좌측 실사 영상 프레임 슬롯 (8단계에서 실사 클립이 올라감)
+    sh_l = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh_l).rounded_rectangle((94, 146, 922, 926), radius=26, fill=(0, 0, 0, 95 if is_dark else 38))
+    cv.alpha_composite(sh_l.filter(ImageFilter.GaussianBlur(18)))
+    d = ImageDraw.Draw(cv)
+    d.rounded_rectangle((84, 132, 912, 912), radius=26, fill=card_fill, outline=card_out, width=2)
+
+    # 4) 우측 스펙 인포그래픽 카드
+    rx0, ry0, rx1, ry1 = 954, 132, 1836, 912
+    sh_r = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh_r).rounded_rectangle((rx0 + 10, ry0 + 14, rx1 + 10, ry1 + 14), radius=28, fill=(0, 0, 0, 105 if is_dark else 42))
+    cv.alpha_composite(sh_r.filter(ImageFilter.GaussianBlur(20)))
+    d = ImageDraw.Draw(cv)
+    d.rounded_rectangle((rx0, ry0, rx1, ry1), radius=28, fill=card_fill, outline=card_out, width=2)
+
+    d.rounded_rectangle((rx0 + 40, ry0 + 38, rx0 + 72, ry0 + 44), radius=3, fill=accent)
+    d.text((rx0 + 84, ry0 + 30), "KEY SPEC CHECK", font=f_tag, fill=accent)
+    d.text((rx0 + 40, ry0 + 68), heading_short[:22], font=f_title, fill=txt_main)
+
+    pts = _extract_dalbee_spec_points(sec)
+    for i, sl in enumerate(pts):
+        py0 = ry0 + 145 + i * 116
+        d.rounded_rectangle((rx0 + 40, py0, rx1 - 40, py0 + 96), radius=16, fill=pt_fill, outline=card_out, width=2)
+        d.rounded_rectangle((rx0 + 58, py0 + 24, rx0 + 106, py0 + 72), radius=10, fill=accent)
+        d.text((rx0 + 68, py0 + 36), f"{i+1:02d}", font=f_tag, fill=(255, 255, 255, 255))
+        d.text((rx0 + 124, py0 + 34), sl[:29], font=f_body, fill=txt_main)
+
+    # 5) 우측 하단 보조 실사 인셋 이미지
     pool = list(stills) + list(unsplash_imgs)
     if pool:
-        p_img = Image.open(pool[sec["idx"] % len(pool)]).convert("RGB")
-        sw, sh = 740, 460
+        p_img = Image.open(pool[sidx % len(pool)]).convert("RGB")
+        sw, sh = rx1 - rx0 - 80, 210
         iw, ih = p_img.size
         tr = sw / sh
         if iw / ih > tr:
@@ -769,45 +1041,15 @@ def _render_reference_scene_card(ep, sec, stills, unsplash_imgs, out_png):
             nh = int(iw / tr)
             p_img = p_img.crop((0, (ih - nh) // 2, iw, (ih + nh) // 2))
         p_img = p_img.resize((sw, sh), Image.LANCZOS)
+        mask = Image.new("L", (sw, sh), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, sw - 1, sh - 1), radius=18, fill=255)
+        cv.paste(p_img.convert("RGBA"), (rx0 + 40, ry1 - sh - 36), mask)
 
-        # 스티커 프레임 (흰 테두리 16px + 초록/금색 외곽선 4px + 그림자)
-        pad = 20
-        st_box = Image.new("RGBA", (sw + pad * 2, sh + pad * 2), (0, 0, 0, 0))
-        sd = ImageDraw.Draw(st_box)
-        sd.rounded_rectangle((0, 0, sw + pad * 2 - 1, sh + pad * 2 - 1), radius=22, fill=(255, 255, 255, 255), outline=(25, 130, 72, 255), width=5)
-        st_box.paste(p_img.convert("RGBA"), (pad, pad))
-
-        sx, sy = 1040, 175
-        sh_st = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ImageDraw.Draw(sh_st).rounded_rectangle((sx + 10, sy + 14, sx + sw + pad * 2 + 10, sy + sh + pad * 2 + 14), radius=24, fill=(0, 0, 0, 95))
-        cv.alpha_composite(sh_st.filter(ImageFilter.GaussianBlur(14)))
-        cv.alpha_composite(st_box, (sx, sy))
-
-        # 4) 손글씨 느낌 빨간/노란 강조 동그라미 & 화살표
-        emph = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ed = ImageDraw.Draw(emph)
-        cx, cy = sx + sw // 2 + 20, sy + sh // 2 + 20
-        ed.arc((cx - 140, cy - 95, cx + 140, cy + 95), start=10, end=345, fill=(230, 48, 48, 235), width=8)
-        ed.arc((cx - 136, cy - 91, cx + 144, cy + 99), start=25, end=355, fill=(230, 48, 48, 180), width=5)
-        # 화살표
-        ed.line([(960, 420), (sx + 15, cy)], fill=(230, 48, 48, 235), width=8)
-        ed.polygon([(sx + 22, cy), (sx - 12, cy - 20), (sx - 8, cy + 22)], fill=(230, 48, 48, 235))
-        cv.alpha_composite(emph)
-
-    # 5) 하단 메모 카드 (찢은 종이 스타일 핵심 요약 포인트)
-    card_x, card_y, card_w, card_h = 1020, 690, 780, 230
-    sh_c = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh_c).rounded_rectangle((card_x + 6, card_y + 8, card_x + card_w + 6, card_y + card_h + 8), radius=18, fill=(0, 0, 0, 60))
-    cv.alpha_composite(sh_c.filter(ImageFilter.GaussianBlur(10)))
-
-    d.rounded_rectangle((card_x, card_y, card_x + card_w, card_y + card_h), radius=18, fill=(255, 253, 245, 255), outline=(45, 50, 40, 255), width=3)
-    d.rectangle((card_x, card_y, card_x + 16, card_y + card_h), fill=(25, 130, 72, 255))
-
-    clauses = _split_korean_caption_clauses(sec.get("dialogue") or "", max_chars=28)
-    summary_lines = clauses[:3] if clauses else [sec["heading"]]
-    d.text((card_x + 36, card_y + 22), "핵심 확인 포인트", font=f_tag, fill=(25, 130, 72, 255))
-    for i, sl in enumerate(summary_lines[:3]):
-        d.text((card_x + 36, card_y + 66 + i * 48), f"✓ {sl[:27]}", font=f_body, fill=(28, 30, 28, 255))
+    # 최하단 진행률 트랙
+    pct_w = int(W * ((sidx + 1) / max(1, int(total_secs))))
+    d = ImageDraw.Draw(cv)
+    d.rectangle((0, H - 6, W, H), fill=(128, 128, 128, 60))
+    d.rectangle((0, H - 6, pct_w, H), fill=accent)
 
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -1196,47 +1438,27 @@ def _run_stage_impl(ep, num, log):
         scenes_dir.mkdir(parents=True, exist_ok=True)
         cards_created = 0
         hf_rendered = 0
+        pool_all = list(stills) + list(unsplash_imgs)
         for sec in sections:
             sidx = sec["idx"]
             sc_sub = scenes_dir / f"sec_{sidx+1:02d}"
             sc_sub.mkdir(parents=True, exist_ok=True)
             card_png = sc_sub / "card.png"
-            _render_reference_scene_card(ep, sec, stills, unsplash_imgs, card_png)
-            # HyperFrames 0.9.15 공식 컴포지션 규격(data-composition-id="root", window.__timelines["root"]) HTML 생성
-            html_txt = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
-            *{{box-sizing:border-box;margin:0;padding:0}}
-            body{{margin:0;width:1920px;height:1080px;overflow:hidden;background:#F4F0E6}}
-            #root{{position:relative;width:1920px;height:1080px;overflow:hidden}}
-            img.bg{{width:1920px;height:1080px;object-fit:cover;transform-origin:72% 45%;will-change:transform}}
-            </style></head><body>
-            <div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-start="0" data-duration="4.0">
-              <img id="bgimg" class="bg" src="card.png" alt="">
-            </div>
-            <script>
-            (function(){{
-              var dur = 4.0, cur = 0;
-              var tl = {{
-                duration: function(){{ return dur; }},
-                time: function(t){{
-                  if (typeof t === 'number') {{
-                    cur = t;
-                    var el = document.getElementById('bgimg');
-                    if (el) {{
-                      var p = Math.sin(Math.min(1, Math.max(0, t / dur)) * Math.PI);
-                      var s = 1.0 + 0.018 * p;
-                      var tx = (p * -6).toFixed(2);
-                      el.style.transform = 'scale(' + s.toFixed(4) + ') translateX(' + tx + 'px)';
-                    }}
-                  }}
-                  return cur;
-                }},
-                seek: function(t){{ return this.time(t); }},
-                pause: function(){{ return this; }}
-              }};
-              window.__timelines = window.__timelines || {{}};
-              window.__timelines["root"] = tl;
-            }})();
-            </script></body></html>"""
+            _render_reference_scene_card(ep, sec, stills, unsplash_imgs, card_png, total_secs=len(sections))
+
+            # 우측 하단 인셋 이미지 로컬 복사 (HyperFrames HTML에서 상대경로로 안전 로드)
+            still_rel = ""
+            if pool_all:
+                src_st = pool_all[sidx % len(pool_all)]
+                dst_st = sc_sub / "inset.jpg"
+                try:
+                    shutil.copy2(str(src_st), str(dst_st))
+                    still_rel = "inset.jpg"
+                except Exception:
+                    still_rel = ""
+
+            # @dalbeehq 스타일 HyperFrames 0.9.15 공식 컴포지션 HTML 생성
+            html_txt = _build_dalbee_hyperframes_html(ep, sec, len(sections), still_filename=still_rel)
             C.atomic_write_text(sc_sub / "index.html", html_txt)
             cards_created += 1
 
@@ -1253,24 +1475,25 @@ def _run_stage_impl(ep, num, log):
                     )
                     if r_hf.returncode == 0 and motion_mp4.exists() and motion_mp4.stat().st_size > 10_000:
                         hf_rendered += 1
-                        rendered_by = "HyperFrames 0.9.15"
+                        rendered_by = "HyperFrames 0.9.15 (@dalbeehq 모션)"
                 except Exception as hfe:
                     log(f"[섹션 {sidx+1}] HyperFrames 렌더 참고({hfe}) → ffmpeg 모션 폴백")
 
             if not rendered_by:
-                # 4초 루프 친화적 부드러운 미세 호흡 모션 MP4 생성
+                # 4초 루프 친화적 부드러운 미세 부유 모션 MP4 생성
                 subprocess.run(
                     [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
                      "-loop", "1", "-t", "4", "-i", str(card_png),
-                     "-vf", "scale=1956:1100,crop=1920:1080:'18+10*sin(2*PI*t/4)':'10+6*cos(2*PI*t/4)',fps=30,format=yuv420p",
+                     "-vf", "scale=1944:1094,crop=1920:1080:'12+6*sin(2*PI*t/4)':'7+4*cos(2*PI*t/4)',fps=30,format=yuv420p",
                      "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-an", str(motion_mp4)],
                     check=True, env=C.env(), creationflags=flags
                 )
                 rendered_by = "ffmpeg 모션 엔진"
 
-            log(f"[섹션 {sidx+1}/{len(sections)}] [{rendered_by}] 레퍼런스 스타일(종이 배경·사진 스티커·손글씨) 1920×1080 모션 카드(motion_card.mp4) 생성 완료")
+            theme_lbl = "다크 포커스" if (sidx % 2 == 1) else "라이트 스튜디오"
+            log(f"[섹션 {sidx+1}/{len(sections)}] [{rendered_by} · {theme_lbl}] @dalbeehq 스타일 1920×1080 모션 카드(motion_card.mp4) 생성 완료")
 
-        return f"모션 장면 {cards_created}개 렌더 완료 (HyperFrames {hf_rendered}개 · work/scenes/)"
+        return f"@dalbeehq 스타일 모션 장면 {cards_created}개 렌더 완료 (HyperFrames {hf_rendered}개 · work/scenes/)"
 
     # ---------------- 7단계: Mixkit 음악·효과음 준비 · 출처 기록 ----------------
     if num == 7:
@@ -1335,12 +1558,12 @@ def _run_stage_impl(ep, num, log):
             bg_lbl = "HyperFrames 모션 카드" if use_motion else "종이 배경 카드"
             log(f"[타임라인 {idx+1}/{len(section_timings)}] 섹션 {sidx+1} ({seg_dur:.1f}초): {bg_lbl} + {clip_p.name} 실사 스티커 합성 중...")
 
-            # 1920x1080 모션/종이 배경(입력 0) 왼쪽 영역(x=96, y=172)에 세로/가로 실사 영상(입력 1)을 흰 테두리(14px) 스티커로 배치하여 seg_dur 길이만큼 루프
+            # 1920x1080 @dalbeehq 클린 스튜디오 모션 배경(입력 0) 좌측 카드 슬롯(x=102, y=144, 792x674)에 실사 SDR 클립을 좌우 빈 띠 없이 꽉 차게 중앙 크롭 합성
             vf_complex = (
-                "[1:v]scale=780:720:force_original_aspect_ratio=decrease,"
-                "pad=808:748:(ow-iw)/2:(oh-ih)/2:color=white,fps=30,format=yuv420p[vid];"
+                "[1:v]scale=792:674:force_original_aspect_ratio=increase,"
+                "crop=792:674:(iw-ow)/2:(ih-oh)*0.55,fps=30,format=yuv420p[vid];"
                 "[0:v]scale=1920:1080,fps=30,format=yuv420p[bg];"
-                "[bg][vid]overlay=96:172:shortest=0,fps=30,format=yuv420p[outv]"
+                "[bg][vid]overlay=102:144:shortest=0,fps=30,format=yuv420p[outv]"
             )
             bg_in_args = (
                 ["-stream_loop", "-1", "-t", f"{seg_dur:.3f}", "-i", str(motion_mp4)]
@@ -1419,13 +1642,14 @@ def _run_stage_impl(ep, num, log):
             srt_text, _ = _build_script_aligned_srt(section_timings)
             C.atomic_write_text(srt_p, srt_text)
 
+        # @dalbeehq 레퍼런스 시그니처 자막: 완전 불투명 검정 박스(BorderStyle=3) + 순백색 굵은 고딕 단문 자막 (카드 아래 여백에 깔끔 배치)
         sub_style = (
-            "Fontname=Malgun Gothic,Fontsize=21,Bold=1,"
-            "PrimaryColour=&H00FFFFFF,OutlineColour=&H00101010,BackColour=&H78000000,"
-            "BorderStyle=1,Outline=2.2,Shadow=1.0,Alignment=2,MarginV=38"
+            "Fontname=Malgun Gothic,Fontsize=18,Bold=1,"
+            "PrimaryColour=&H00FFFFFF,OutlineColour=&H000A0A0A,BackColour=&H000A0A0A,"
+            "BorderStyle=3,Outline=6,Shadow=0,Alignment=2,MarginV=24"
         )
         vf_final = f"subtitles='narration.srt':force_style='{sub_style}',fps=30,format=yuv420p"
-        log("최종 final.mp4 (하단 중앙 한글 자막 + loudnorm 오디오 + 1920×1080 30fps) 인코딩 중...")
+        log("최종 final.mp4 (@dalbeehq 검정 박스 단문 자막 + loudnorm 오디오 + 1920×1080 30fps) 인코딩 중...")
         subprocess.run(
             [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
              "-i", str(raw_visual_mp4), "-i", str(mixed_audio),
