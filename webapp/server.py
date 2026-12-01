@@ -1063,7 +1063,7 @@ def render_ep_detail(ep):
       <div>
         <div class="gh-step">{'✅ 컨펌 완료 · 바로 영상 편집 가능' if all_confirmed else f'진행 상태 · 제목({"✓" if c_title else "미확정"}) · 썸네일({"✓" if c_thumb else "미확정"}) · 대본({confirmed_sec_cnt}/{len(sec_blocks)})'}</div>
         <div class="gh-title">{'컨펌한 제목·썸네일·대본 그대로 1~8단계 영상 편집을 시작하세요' if all_confirmed else '제목 · 썸네일 · 대본을 컨펌한 뒤 바로 영상 편집을 시작할 수 있습니다'}</div>
-        <div class="gh-desc">이 PC에서 직접 1단계(장면 매칭) → 3단계(로직남 음성·자막) → 6단계(HyperFrames 그래픽) → 8단계(최종 완성본)까지 자동 렌더링합니다.</div>
+        <div class="gh-desc">이 PC에서 직접 1단계(장면 매칭) → 3단계(로직남 음성·자막) → 6단계(종이 콜라주 장면) → 8단계(최종 완성본)까지 자동 렌더링합니다.</div>
       </div>
       <div class="row" style="gap:10px">
         <button type="button" id="btn_produce_top" class="pri" style="min-height:54px;font-size:18px;padding:0 24px" {"disabled" if (any_stage_running or not c_script) else ""} onclick="this.disabled=true;this.textContent='⏳ 1~8단계 영상 편집 시작 중...';api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
@@ -1434,7 +1434,7 @@ def render_produce(ep):
       </div>
       <div class="steps" style="margin-top:12px">{bars}</div>
       <div style="margin-top:14px">
-        <b style="font-size:16px;color:#D4F25A">📋 1단계 → 8단계 순차 제작 실시간 현황 (로직남 음성 · @dalbeehq HyperFrames 직관 그래픽 · 실물 쇼케이스 교차 편집)</b>
+        <b style="font-size:16px;color:#D4F25A">📋 1단계 → 8단계 순차 제작 실시간 현황 (로직남 음성 · 종이 콜라주 장면 · 실물 쇼케이스 교차 편집)</b>
         <div style="margin-top:8px">{"".join(stage_rows_html)}</div>
       </div>
     </div>
@@ -1465,9 +1465,9 @@ def render_produce(ep):
                 <label class="muted" style="font-size:13px">그래픽 ↔ 실물 영상 비중 (선택)</label>
                 <select id="re_broll_ratio" style="margin-top:4px">
                   <option value="keep">현재 비중 유지</option>
-                  <option value="more_graphic">HyperFrames 그래픽 비중 더 길게</option>
+                  <option value="more_graphic">콜라주 장면 비중 더 길게</option>
                   <option value="more_video">실물 쇼케이스 영상 비중 더 길게</option>
-                  <option value="only_graphic">이 파트는 직관 그래픽만 표시</option>
+                  <option value="only_graphic">이 파트는 콜라주 장면만 표시</option>
                 </select>
               </div>
             </div>
@@ -1503,7 +1503,7 @@ def render_produce(ep):
       </div>
 
       <details style="margin-top:14px" open>
-        <summary style="font-size:15px">🖼 파트별 HyperFrames 직관 그래픽 & 실사 매칭 한눈에 보기 (총 {len(sec_cards)}개 파트)</summary>
+        <summary style="font-size:15px">🖼 파트별 콜라주 장면 & 실사 매칭 한눈에 보기 (총 {len(sec_cards)}개 파트)</summary>
         <div class="in" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
           {"".join(sec_preview_cards)}
         </div>

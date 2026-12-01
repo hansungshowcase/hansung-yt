@@ -5,7 +5,7 @@
 - 3단계: 섹션별 분할 HeyGen TTS 요청(글자 한도 안전 + 섹션별 시간 측정 work/section_timing.json) + 무료 기간(2026-11-30) 이후 유료 모델 대표님 승인 게이트 + 대본 원문 글자 기준 SRT 자막 생성
 - 4단계: 아이폰 HDR(HLG, BT.2020 10비트) → SDR BT.709 색보정 + 정육 분홍 조명 과포화 미세 조정
 - 5단계: 대본 **화면** 메모에서 소재에 없는 보충 장면 검색어(work/unsplash.txt) 자동 추출 및 Unsplash 다운로드·출처 기록
-- 6단계: 레퍼런스 스타일(종이 질감 배경 + 실사 사진 스티커(흰 테두리·색 외곽선·그림자) + 찢은 종이 + 손글씨 동그라미·화살표) 1920x1080 장면 카드 및 HyperFrames 장면 생성
+- 6단계: 종이 콜라주 스톱모션(collage_scene.py). 자막 3~4줄이 한 장면, 크림·올리브 배경 교차, 실사 누끼 스티커 누적, 손그림 동그라미, 붓 와이프, 섹션 끝 대형 핵심어 (옛 다크 스튜디오는 meta 의 visual_engine="dalbee")
 - 7단계: 잔잔한 배경음 및 스티커·종이 효과음 준비 및 credits.txt 출처 기록
 - 8단계: 섹션별 내레이션 시간에 맞춘 전체 타임라인 합성(절대 72초로 잘리지 않고 6~8분 전체 길이 보장) + 세로 영상 좌우 검은 띠 없이 종이/스티커 배경 배치 + 배경음 믹싱 & loudnorm 음량 맞춤 + 한글 글씨체 하단 중앙 자막
 """
@@ -27,6 +27,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import common as C
 from . import episodes as E
+from . import collage_scene as CS
 
 STAGE_DEFS = [
     {
@@ -68,8 +69,8 @@ STAGE_DEFS = [
         "num": 6,
         "key": "s6",
         "skill": "infographic-and-data-viz · quote-cards-and-text-graphics · canva · design-and-templates · ai-video",
-        "title": "6단계. HyperFrames 모션 장면 렌더 (@dalbeehq 클린 스튜디오 스타일)",
-        "desc": "[@dalbeehq 레퍼런스 스타일] 라이트/다크 교차 미니멀 스튜디오 배경, 우측 상단 챕터 진행 배지, 3D 원근 인포그래픽 카드, 핵심 수치 컬러 하이라이트 박스 스태거드 모션을 HyperFrames(0.9.15)로 렌더링합니다.",
+        "title": "6단계. 종이 콜라주 스톱모션 장면 렌더",
+        "desc": "[종이 콜라주 레퍼런스] 크림·올리브 종이 배경 위에 실사 누끼 스티커가 자막 한 줄마다 하나씩 쌓이고, 손그림 동그라미·붓 와이프·섹션 끝 대형 핵심어를 12fps 스톱모션으로 렌더링합니다.",
     },
     {
         "num": 7,
@@ -82,8 +83,8 @@ STAGE_DEFS = [
         "num": 8,
         "key": "s8",
         "skill": "captions-and-clipping (CLIP) · capcut (EDITS) · youtube-publishing-and-metadata (INDEX)",
-        "title": "8단계 (8~9). ffmpeg 최종 합성 (@dalbeehq 검정 박스 단문 자막 · 1080p)",
-        "desc": "[@dalbeehq 레퍼런스 스타일] HyperFrames 모션 카드 위에 실사 쇼케이스 클립을 깔끔하게 배치하고, 하단 중앙 고대비 검정 박스 흰 글씨 단문 자막(18자 호흡)과 내레이션 loudnorm + Mixkit BGM/전환 효과음을 1920×1080 30fps final.mp4로 출력합니다.",
+        "title": "8단계 (8~9). ffmpeg 최종 합성 (검정 박스 단문 자막 · 1080p)",
+        "desc": "콜라주 바탕 영상의 사진 스티커 창에 실물 쇼케이스 영상을 얹고, 하단 중앙 검정 박스 흰 글씨 단문 자막과 내레이션 loudnorm + Mixkit BGM·장면 전환 효과음을 1920×1080 30fps final.mp4로 출력합니다.",
     },
 ]
 
@@ -2008,6 +2009,18 @@ def _run_stage_impl(ep, num, log):
         return f"화면 메모 기반 Pexels/Unsplash 이미지 {got}장 보충 및 credits.txt 기록 완료"
 
     # ---------------- 6단계: HyperFrames 모션 장면 렌더 ----------------
+    if num == 6 and _visual_engine(ep) == "collage":
+        assets = CS.ensure_cutouts(ep, sections, log)
+        timings = _load_or_estimate_section_timings(ep, sections)
+        scene_cnt = 0
+        for i, st_item in enumerate(timings):
+            sidx = int(st_item.get("section_idx", i))
+            sec = sections[min(sidx, len(sections) - 1)]
+            _update_stage(ep, 6, msg=f"종이 콜라주 장면 렌더링 중 ({i+1}/{len(timings)} 파트 · {sec['heading'][:18]})...")
+            plan = _render_collage_section(ep, i, timings, sections, assets, log)
+            scene_cnt += len(plan["scenes"])
+        return f"종이 콜라주 스톱모션 장면 {scene_cnt}개 렌더 완료 (파트 {len(timings)}개 · 실물 누끼 {len(assets['show'])}종 · 사물 {len(assets['lex'])}종)"
+
     if num == 6:
         stills, unsplash_imgs, hf_cli = _prepare_scene_render_context(ep)
         cards_created = 0
@@ -2055,10 +2068,96 @@ def _run_stage_impl(ep, num, log):
             beat_trans_ms.extend(sec_trans)
             running_t += sec_dur_done
 
-        _update_stage(ep, 8, msg="최종 오디오 믹싱(로직남 음성 + BGM) 및 @dalbeehq 검정 박스 자막 인코딩 중...")
+        _update_stage(ep, 8, msg="최종 오디오 믹싱(로직남 음성 + BGM + 장면 전환 효과음) 및 검정 박스 자막 인코딩 중...")
         return _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebuild_audio=True)
 
     raise RuntimeError("지원하지 않는 단계 번호")
+
+
+def _visual_engine(ep):
+    """화면 엔진: 기본 collage(종이 콜라주). meta.produce_style_overrides.visual_engine == "dalbee" 면 옛 다크 스튜디오."""
+    meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
+    v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "collage").strip().lower()
+    return "dalbee" if v == "dalbee" else "collage"
+
+
+def _section_seg_dur(idx, section_timings):
+    st_item = section_timings[idx]
+    nxt = float(section_timings[idx + 1]["start_sec"]) if idx + 1 < len(section_timings) else float(st_item["end_sec"])
+    return max(4.0, round(nxt - float(st_item["start_sec"]), 3))
+
+
+def _collage_photos(ep):
+    w = C.work_dir(ep)
+    stills = sorted((w / "stills_sdr").glob("*.jpg")) or sorted((C.SOURCE / "stills_sdr").glob("*.jpg"))
+    return [str(p) for p in stills + sorted((w / "unsplash").glob("*.jpg"))]
+
+
+def _collage_boom_paths(ep, plan):
+    tdir = C.work_dir(ep) / "timeline"
+    tdir.mkdir(parents=True, exist_ok=True)
+    return {s["video"]["clip"]: str(CS.ensure_boom(s["video"]["clip"], tdir))
+            for s in plan["scenes"] if s.get("video")}
+
+
+def _render_collage_section(ep, idx, section_timings, sections, assets, log):
+    """콜라주 엔진: 한 섹션의 scene_plan.json · collage_base.mp4 · preview.jpg · motion_card.mp4 를 만든다."""
+    w = C.work_dir(ep)
+    st_item = section_timings[idx]
+    sidx = int(st_item.get("section_idx", idx))
+    sec = sections[min(sidx, len(sections) - 1)]
+    sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
+    sc_sub.mkdir(parents=True, exist_ok=True)
+    srt_p = w / "narration.srt"
+    if not srt_p.exists():
+        raise RuntimeError("work/narration.srt 가 없습니다. 3단계를 먼저 실행해 주세요.")
+    captions = CS.parse_srt(srt_p)
+
+    def caps_of(j):
+        dur = _section_seg_dur(j, section_timings)
+        return CS.section_captions(captions, float(section_timings[j]["start_sec"]), dur), dur
+
+    caps, seg_dur = caps_of(idx)
+    offset, carry = 0, None
+    for j in range(idx):
+        pj = w / "scenes" / f"sec_{int(section_timings[j].get('section_idx', j))+1:02d}" / "scene_plan.json"
+        prev = C.read_json(pj, {}) if pj.exists() else {}
+        offset += len(prev.get("scenes") or []) or len(CS.group_scenes(*caps_of(j)))
+        carry = prev.get("carry_key")
+
+    custom = dict(_get_section_custom_spec(ep, sidx))
+    custom["_carry_key"] = carry
+    override = str(custom.get("override_video") or "").strip()
+    clips = []
+    if override:
+        cand = w / "sdr" / f"sec{sidx+1:02d}_override_{Path(override).stem}_sdr.mp4"
+        cand = cand if cand.exists() else _ensure_sdr_clip_for_source(ep, sidx, override, log)
+        if cand:
+            clips = [cand]
+    if not clips:
+        all_sdr = sorted(p for p in (w / "sdr").glob("*.mp4") if "_override_" not in p.name)
+        if not all_sdr:
+            raise RuntimeError("work/sdr/ 에 색보정된 영상 클립이 없습니다. 4단계를 먼저 완료해 주세요.")
+        clips = [p for p in all_sdr if p.name.startswith(f"sec{sidx+1:02d}_")] or [all_sdr[idx % len(all_sdr)]]
+    assets = dict(assets, clips=[{"path": str(p), "portrait": _is_portrait_video(p)} for p in clips])
+
+    plan = CS.build_scene_plan(ep, sec, st_item, caps, assets, seg_dur=seg_dur, scene_offset=offset,
+                               is_last_section=idx == len(section_timings) - 1, custom=custom,
+                               broll_ratio=str(custom.get("broll_ratio") or "normal"))
+    C.write_json(sc_sub / "scene_plan.json", plan)
+    photos = _collage_photos(ep)
+    boom = _collage_boom_paths(ep, plan)
+    base = sc_sub / "collage_base.mp4"
+    bgs = {}
+    CS.render_section(plan, assets, base, photos=photos, boom_paths=boom, bgs=bgs)
+    CS.make_preview(plan, assets, sc_sub / "preview.jpg", photos=photos, boom_paths=boom, bgs=bgs)
+    subprocess.run(
+        [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(base), "-t", "6", "-c", "copy",
+         str(sc_sub / "motion_card.mp4")],
+        check=True, env=C.env(), creationflags=0x08000000 if os.name == "nt" else 0
+    )
+    log(f"[섹션 {sidx+1}/{len(sections)}] 종이 콜라주 장면 {len(plan['scenes'])}개 렌더 완료 ({seg_dur:.1f}초)")
+    return plan
 
 
 def _prepare_scene_render_context(ep):
@@ -2080,6 +2179,12 @@ def _render_single_section_assets(ep, sec, total_secs, stills, unsplash_imgs, hf
     w = C.work_dir(ep)
     flags = 0x08000000 if os.name == "nt" else 0
     sidx = int(sec["idx"])
+    if _visual_engine(ep) == "collage":
+        sections = _parse_script_sections_full(E.read_script(ep))
+        timings = _load_or_estimate_section_timings(ep, sections)
+        idx = next((i for i, t in enumerate(timings) if int(t.get("section_idx", i)) == sidx), min(sidx, len(timings) - 1))
+        _render_collage_section(ep, idx, timings, sections, CS.ensure_cutouts(ep, sections, log), log)
+        return 0
     sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
     sc_sub.mkdir(parents=True, exist_ok=True)
     card_png = sc_sub / "card.png"
@@ -2221,6 +2326,19 @@ def _render_single_section_timeline_beats(ep, idx, st_item, section_timings, sec
     # 기존 이 섹션의 seg 파일 삭제
     for old_f in timeline_dir.glob(f"seg_{idx+1:02d}_b*.mp4"):
         old_f.unlink(missing_ok=True)
+
+    if _visual_engine(ep) == "collage":
+        sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
+        base, plan_f = sc_sub / "collage_base.mp4", sc_sub / "scene_plan.json"
+        plan = C.read_json(plan_f, {}) if plan_f.exists() else {}
+        want = _section_seg_dur(idx, section_timings)
+        if not base.exists() or not plan or abs(float(plan.get("seg_dur") or 0) - want) > 0.01:
+            plan = _render_collage_section(ep, idx, section_timings, sections, CS.ensure_cutouts(ep, sections, log), log)
+        seg_out = timeline_dir / f"seg_{idx+1:02d}_b1_collage.mp4"
+        log(f"[타임라인 {idx+1}/{len(section_timings)}] 섹션 {sidx+1} ({want:.1f}초): 콜라주 바탕에 실물 쇼케이스 영상 스티커 합성 중...")
+        CS.overlay_video(plan, base, seg_out, boom_paths=_collage_boom_paths(ep, plan))
+        trans = [int(round((running_t + t) * 1000)) for t in plan.get("wipes") or [] if running_t + t > 0.5]
+        return [seg_out], trans, want
 
     sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
     hero_mp4 = sc_sub / "hero.mp4"
@@ -2414,8 +2532,9 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     flags = 0x08000000 if os.name == "nt" else 0
     meta = C.read_json(ed / "meta.json", {}) or {}
     style_ov = meta.get("produce_style_overrides") or {}
-    sub_fontsize = int(style_ov.get("sub_fontsize") or 19)
-    sub_margin_v = int(style_ov.get("sub_margin_v") or 24)
+    collage = _visual_engine(ep) == "collage"
+    sub_fontsize = int(style_ov.get("sub_fontsize") or (21 if collage else 19))
+    sub_margin_v = int(style_ov.get("sub_margin_v") or (44 if collage else 24))
     bgm_vol = float(style_ov.get("bgm_volume") if style_ov.get("bgm_volume") is not None else 0.07)
 
     concat_f = w / "final_concat.txt"
@@ -2435,7 +2554,7 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     mixed_audio = w / "final_audio.m4a"
     if rebuild_audio or not mixed_audio.exists():
         bgm_p, sfx_p = _ensure_bgm_and_sfx(ep, vis_dur, log)
-        trans_ms = sorted(set(beat_trans_ms))[:24]
+        trans_ms = sorted(set(beat_trans_ms))[:90 if collage else 24]
         if nw.exists():
             nar_dur = _probe_duration(nw)
             target_dur = max(vis_dur, nar_dur)
@@ -2486,7 +2605,7 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     ass_p = w / "narration.ass"
     _write_dalbee_ass_from_srt(srt_p, ass_p, fontsize_pt=sub_fontsize, margin_v=sub_margin_v)
     vf_final = "ass='narration.ass':fontsdir='fonts',fps=30,format=yuv420p"
-    log(f"최종 final.mp4 (@dalbeehq 순흑색 박스 Pretendard Bold 자막 + 로직남 음성 + 1920×1080 30fps) 인코딩 중...")
+    log(f"최종 final.mp4 (순흑색 박스 Pretendard Bold 자막 + 로직남 음성 + 1920×1080 30fps) 인코딩 중...")
     subprocess.run(
         [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
          "-i", str(raw_visual_mp4), "-i", str(mixed_audio),
@@ -2719,11 +2838,11 @@ def _cli_reedit(ep, job_path):
 
         try:
             sec_obj = sections[min(max(0, sec_idx), len(sections) - 1)]
-            _update_stage(ep, 6, state="running", pid=os.getpid(), msg=f"[{sec_idx+1}번 파트 부분 수정] 피드백 반영 및 HyperFrames 그래픽 재렌더링 중...")
+            _update_stage(ep, 6, state="running", pid=os.getpid(), msg=f"[{sec_idx+1}번 파트 부분 수정] 피드백 반영 및 화면 장면 재렌더링 중...")
             _apply_feedback_to_section_spec(ep, sec_idx, sec_obj, len(sections), fb_txt, override_video=ov_vid, broll_ratio=b_ratio)
             stills, unsplash_imgs, hf_cli = _prepare_scene_render_context(ep)
             _render_single_section_assets(ep, sec_obj, len(sections), stills, unsplash_imgs, hf_cli, _log6)
-            _update_stage(ep, 6, state="done", ended_at=C.now_iso(), msg=f"{sec_idx+1}번 파트 HyperFrames 그래픽 부분 수정 완료", pid=None)
+            _update_stage(ep, 6, state="done", ended_at=C.now_iso(), msg=f"{sec_idx+1}번 파트 화면 장면 부분 수정 완료", pid=None)
 
             # 8단계: 오직 수정된 섹션의 seg 파일만 다시 만들고 나머지는 그대로 재결합!
             lf8 = log_file(ep, 8)

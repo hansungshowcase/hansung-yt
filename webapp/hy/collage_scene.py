@@ -1,0 +1,1003 @@
+# -*- coding: utf-8 -*-
+"""종이 콜라주 스톱모션 화면 엔진 (레퍼런스 https://www.threads.com/@thedalbee/post/DbfwnUGiBxx).
+
+장면 = 자막 3~4줄 = 배경색 1개(크림 <-> 올리브 교차) = 컷아웃 1~3개 누적.
+자막 한 줄이 시작할 때마다 새 요소 1개, 장면 끝은 마른붓 와이프, 섹션 끝은 대형 핵심어 정리 장면.
+PIL 프레임(12fps 상태, 초당 6회 boil)을 ffmpeg 에 바로 흘려 넣고, 실물 영상은 사진 스티커 창에 얹는다.
+화면 글자는 자막(8단계)과 대형 핵심어뿐이며 숫자·상호·전화번호는 그리지 않는다.
+"""
+import io
+import json
+import math
+import random
+import re
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+from . import common as C
+
+_TOOLS = str(C.ROOT / "tools")
+if _TOOLS not in sys.path:
+    sys.path.append(_TOOLS)
+import collage as K  # noqa: E402  (tools/collage.py: 종이결·찢은 종이·스티커)
+
+W, H = 1920, 1080
+STATE_FPS = 12          # 느리면 6 으로 내린다
+BOIL_FPS = 6
+NOWIN = 0x08000000 if sys.platform == "win32" else 0
+
+CREAM = (240, 234, 214)
+OLIVE = (63, 80, 37)
+OLIVE_DOT = (44, 58, 26)
+CORAL = (232, 80, 58)
+TEAL = (108, 135, 124)
+BLUE = (91, 134, 160)
+YELLOW = (242, 210, 31)
+INK = (21, 21, 21)
+NAVY = (31, 58, 74)
+PAPER_WHITE = (250, 247, 240)
+
+ENTER_ALPHA = (0.30, 0.60, 0.85, 1.0)
+ENTER_SCALE = (0.88, 0.94, 0.98, 1.0)
+CIRCLE_FRAC = (0.20, 0.45, 0.70, 0.90, 1.0)
+WIPE_FRAC = (0.12, 0.30, 0.50, 0.70, 0.88, 1.0)
+WIPE_SEC = 0.5
+
+# (키, 자막 낱말 정규식, 사진 검색어, 대형 핵심어). 장비군이 달라도 같은 사전을 쓰고 낱말은 뒤에 추가만 한다.
+LEXICON = [
+    ("money", r"만\s?원|가격|비용|돈|지출|전기세|요금", "stack of coins white background", "가격"),
+    ("ruler", r"사이즈|규격|밀리|센티|줄자|폭|길이|자짜리", "tape measure isolated white background", "규격"),
+    ("thermo", r"온도|냉기|성에|차갑|시원", "thermometer isolated white background", "온도"),
+    ("plug", r"전기|콘센트|소비전력|전원", "power plug white background", "전기"),
+    ("meat", r"고기|정육|한우|삼겹|소고기|돼지", "raw steak on white background", "정육"),
+    ("contract", r"계약|도장|견적|서류|보증", "clipboard white background", "계약"),
+    ("phone", r"전화|업체|업자|상담|문의", "vintage telephone white background", "업체"),
+    ("door", r"문 폭|반입|동선|출입", "wooden door isolated white background", "동선"),
+    ("calendar", r"년|기간|개월|오래|수명", "desk calendar white background", "수명"),
+    ("tools", r"수리|고장|교체|공사|설치|목공", "wrench white background", "설치"),
+    ("light", r"조명|엘이디|LED|불빛", "light bulb white background", "조명"),
+    ("glass", r"유리|결로|김 서", "glass pane isolated", "유리"),
+]
+LEX_BY_KEY = {k: (rx, q, ko) for k, rx, q, ko in LEXICON}
+
+HERO_SLOTS = [(960, 470, 760, 560), (1500, 720, 420, 300), (420, 740, 420, 300)]
+ROW_SLOTS = [(500, 480, 520, 400), (960, 520, 380, 460), (1440, 500, 300, 420)]
+VIDEO_PORT = {"win": (250, 150, 486, 648), "slots": [(1180, 400, 520, 420), (1500, 720, 320, 260)]}
+VIDEO_LAND = {"win": (150, 170, 1056, 594), "slots": [(1560, 560, 380, 420)]}
+SUM_SLOTS = [(270, 660, 360, 280), (960, 690, 300, 170), (1650, 660, 340, 280)]
+TYPO_BIG_BOX = (96, 118, 1824, 575)
+TYPO_SUB_SLOT = (960, 840, 1100, 120)
+
+
+def lex_match(text):
+    for k, rx, _q, _ko in LEXICON:
+        if re.search(rx, text or ""):
+            return k
+    return None
+
+
+def _snap(t):
+    return math.floor(t * STATE_FPS + 1e-6) / STATE_FPS
+
+
+def _run(cmd, **kw):
+    subprocess.run(cmd, check=True, env=C.env(), creationflags=NOWIN, **kw)
+
+
+def media_duration(p):
+    r = subprocess.run([C.ffmpeg(), "-hide_banner", "-i", str(p)], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", creationflags=NOWIN, env=C.env())
+    m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", r.stderr or "")
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
+
+
+def grab_frame(video, t, vf=None):
+    cmd = [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, t):.3f}", "-i", str(video),
+           "-frames:v", "1"]
+    if vf:
+        cmd += ["-vf", vf]
+    cmd += ["-f", "image2pipe", "-vcodec", "png", "-"]
+    r = subprocess.run(cmd, capture_output=True, env=C.env(), creationflags=NOWIN)
+    if r.returncode != 0 or not r.stdout:
+        return None
+    return Image.open(io.BytesIO(r.stdout)).convert("RGB")
+
+
+# ───────────────────────── 대본 → 장면 명세 ─────────────────────────
+
+def parse_srt(path):
+    out = []
+    raw = Path(path).read_text(encoding="utf-8", errors="replace")
+    for blk in re.split(r"\r?\n\r?\n+", raw.strip()):
+        lines = [x.strip() for x in blk.splitlines() if x.strip()]
+        i = next((n for n, x in enumerate(lines) if "-->" in x), -1)
+        if i < 0 or i + 1 >= len(lines):
+            continue
+        ts = []
+        for s in lines[i].split("-->"):
+            h, m, sec = s.strip().replace(",", ".").split(":")
+            ts.append(int(h) * 3600 + int(m) * 60 + float(sec))
+        out.append({"start": ts[0], "end": ts[1], "text": " ".join(lines[i + 1:])})
+    return out
+
+
+def section_captions(captions, start, seg_dur):
+    """섹션 구간의 자막을 섹션 시작 기준 초로 바꾼다."""
+    return [{"start": max(0.0, c["start"] - start), "end": c["end"] - start, "text": c["text"]}
+            for c in captions if start - 0.05 <= c["start"] < start + seg_dur - 0.05]
+
+
+def group_scenes(caps, seg_dur):
+    """자막 4줄 묶음(4~9초, 마지막 장면만 12초까지). 반환 [(첫 줄, 끝 줄+1, t0, t1)]."""
+    n = len(caps)
+    if n == 0:
+        return [(0, 0, 0.0, seg_dur)]
+
+    def at(i):
+        if i <= 0:
+            return 0.0
+        return _snap(caps[i]["start"]) if i < n else seg_dur
+
+    groups, i = [], 0
+    while i < n:
+        j = min(n, i + 4)
+        while j < n and at(j) - at(i) < 4.0:
+            j += 1
+        while j - i > 1 and at(j) - at(i) > 9.0:
+            j -= 1
+        groups.append([i, j])
+        i = j
+    # 짧은 장면은 이웃과 합치거나 줄을 나눠 갖는다
+    k = 0
+    while k < len(groups) and len(groups) > 1:
+        a, b = groups[k]
+        last = k == len(groups) - 1
+        if at(b) - at(a) >= 4.0 and not (last and b - a <= 2):
+            k += 1
+            continue
+        p = k - 1 if k > 0 else 0
+        s, e = groups[p][0], groups[p + 1][1]
+        limit = 12.0 if p + 1 == len(groups) - 1 else 9.0
+        if at(e) - at(s) <= limit:
+            groups[p:p + 2] = [[s, e]]
+            k = p
+            continue
+        cut = [c for c in range(s + 1, e) if 4.0 <= at(c) - at(s) <= 9.0 and 4.0 <= at(e) - at(c) <= limit]
+        if cut:
+            c = min(cut, key=lambda c: abs((at(c) - at(s)) - (at(e) - at(c))))
+            groups[p:p + 2] = [[s, c], [c, e]]
+        k += 1
+    return [(a, b, at(a), at(b)) for a, b in groups]
+
+
+def video_scene_indexes(n_scenes, broll_ratio):
+    if broll_ratio == "only_graphic":
+        return set()
+    step = {"more_video": 2, "more_graphic": 4}.get(broll_ratio, 3)
+    idx = {i for i in range(n_scenes - 1) if i % step == 1}
+    if not idx:
+        idx = {1} if n_scenes > 2 else {0}
+    return idx
+
+
+def _clean_heading(heading):
+    s = re.sub(r"^\s*\d+\.\s*", "", heading or "")
+    return re.sub(r"[①-⑳0-9]", "", s).strip()
+
+
+# 대본 흐름의 표지 제목(제작용 말)은 화면에 그대로 쓰지 않는다. 값이 있으면 대형 핵심어, None 이면 자막 낱말로 정한다.
+FLOW_LABELS = {"문제 공감": None, "이 영상을 보면 얻는 것": None, "구독 유도": "구독", "내용 정리": "정리", "마무리": "마무리"}
+
+
+def typo_sub_text(heading, limit=14):
+    if _clean_heading(heading) in FLOW_LABELS:
+        return ""
+    s = _clean_heading(heading)
+    m = re.search(r"(\S+)\s+vs\s+([^\s,·]+)", s)
+    if m and len(m.group(0)) <= limit + 2:
+        return m.group(0)
+    if len(s) <= limit:
+        return s
+    out = []
+    for w in reversed(s.split()):
+        if len(" ".join([w] + out)) > limit:
+            break
+        out.insert(0, w)
+    return " ".join(out) or s.split()[-1][:limit]
+
+
+def typo_big_text(heading, caps):
+    cnt = {}
+    for c in caps:
+        for k, rx, _q, _ko in LEXICON:
+            cnt[k] = cnt.get(k, 0) + len(re.findall(rx, c["text"]))
+    best = max(cnt, key=cnt.get) if cnt else None
+    head = _clean_heading(heading)
+    if FLOW_LABELS.get(head):
+        return FLOW_LABELS[head]
+    if best and cnt[best] > 0:
+        return LEX_BY_KEY[best][2]
+    return (head.split() or ["정리"])[0][:4]
+
+
+def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_offset=0, is_last_section=False,
+                     custom=None, broll_ratio="normal"):
+    """한 섹션의 장면 명세. captions 는 section_captions() 결과, assets = {"lex": {키: 경로목록},
+    "show": [{"id", "sec", "paths"}], "clips": [{"path", "portrait"}]}"""
+    custom = custom or {}
+    seg_dur = float(seg_dur if seg_dur is not None else st_item.get("duration_sec") or 10.0)
+    sidx = int(sec.get("idx", 0))
+    groups = group_scenes(captions, seg_dur)
+    vids = video_scene_indexes(len(groups), broll_ratio) if assets.get("clips") else set()
+
+    show = list(assets.get("show") or [])
+    show_ids = [s["id"] for s in show if s.get("sec") == sidx] + [s["id"] for s in show if s.get("sec") != sidx]
+    if not show_ids:
+        show_ids = ["show:a", "show:b", "show:c", "show:d"]
+    show_cur = [sidx]  # 섹션마다 다른 실물부터 돌려 쓴다
+    lex_ok = assets.get("lex") or {}
+    used_count = {}
+    last_key = [None]
+
+    def pick(text, used):
+        for k, rx, _q, _ko in LEXICON:
+            if k in lex_ok and "lex:" + k not in used and re.search(rx, text or ""):
+                return "lex:" + k
+        for n in range(len(show_ids)):
+            cand = show_ids[(show_cur[0] + n) % len(show_ids)]
+            if cand not in used:
+                show_cur[0] += n + 1
+                return cand
+        return None
+
+    scenes, clip_n, plain_n = [], 0, 0
+    # 직전 섹션 마지막 컷아웃 승계
+    last_key[0] = custom.get("_carry_key")
+    for si, (a, b, t0, t1) in enumerate(groups):
+        lines = captions[a:b]
+        summary = si == len(groups) - 1 and len(groups) > 1
+        if summary:
+            kind = "summary"
+        elif si in vids:
+            kind = "video"
+        else:
+            kind = "hero" if plain_n % 2 == 0 else "row3"
+            plain_n += 1
+        bg = "cream" if (scene_offset + si) % 2 == 0 else "olive"
+        events, used, video = [], set(), None
+
+        def ev_t(j):
+            return t0 if j == 0 else _snap(lines[j]["start"])
+
+        def add(j, kind_, slot=None, key=None, target=None, t=None):
+            e = {"t": ev_t(j) if t is None else t, "kind": kind_}
+            if slot:
+                e["slot"] = list(slot)
+            if key:
+                e["key"] = key
+                used.add(key)
+                used_count[key] = used_count.get(key, 0) + 1
+                last_key[0] = key
+            if target is not None:
+                e["target"] = target
+            events.append(e)
+            return len(events) - 1
+
+        def first_key(j):
+            k = last_key[0]
+            if k and (k.startswith("show:") and k in show_ids or k.startswith("lex:") and k[4:] in lex_ok):
+                return k
+            return pick(lines[j]["text"] if j < len(lines) else "", used)
+
+        n = max(1, len(lines))
+        if not lines:
+            lines = [{"start": t0, "text": ""}]
+        if kind == "hero":
+            main = add(0, "cutout", HERO_SLOTS[0], first_key(0))
+            small = None
+            if n > 1:
+                k = pick(lines[1]["text"], used)
+                if k:
+                    small = add(1, "cutout", HERO_SLOTS[1], k)
+            if n > 2:
+                k = pick(lines[2]["text"], used)
+                if k and main is not None:
+                    add(2, "swap", HERO_SLOTS[0], k, target=main)
+            if n > 3:
+                add(3, "circle", target=small if small is not None else main)
+        elif kind == "row3":
+            ids = []
+            for j in range(min(3, n)):
+                k = first_key(0) if j == 0 else pick(lines[j]["text"], used)
+                if k:
+                    ids.append(add(j, "cutout", ROW_SLOTS[j], k))
+            if n > 3:
+                add(3, "linedots")
+            if n > 4 and ids:
+                want = lex_match(lines[4]["text"])
+                tgt = next((i for i in ids if events[i].get("key") == "lex:" + str(want)), ids[0])
+                add(4, "circle", target=tgt)
+        elif kind == "video":
+            clips = assets["clips"]
+            clip = clips[clip_n % len(clips)]
+            clip_n += 1
+            lay = VIDEO_PORT if clip.get("portrait") else VIDEO_LAND
+            video = {"clip": str(clip["path"]), "win": list(lay["win"]), "t_on": _snap(t0 + 4 / STATE_FPS),
+                     "portrait": bool(clip.get("portrait"))}
+            first = None
+            for j, slot in enumerate(lay["slots"], start=1):
+                if j < n:
+                    k = first_key(j) if first is None else pick(lines[j]["text"], used)
+                    if k:
+                        i = add(j, "cutout", slot, k)
+                        first = i if first is None else first
+            if n > 3 and first is not None:
+                add(3, "circle", target=first)
+        else:
+            big = typo_sub = None
+            big = custom.get("typo_big") or typo_big_text(sec.get("heading"), captions)
+            typo_sub = (custom.get("typo_sub") or
+                        (typo_sub_text(custom["headline"]) if custom.get("headline") else "") or
+                        typo_sub_text(sec.get("heading")))
+            k0 = first_key(0) or (max(used_count, key=used_count.get) if used_count else None)
+            add(0, "typo_big", [0, 0, 0, 0], t=t0)
+            events[-1]["text"] = re.sub(r"\d", "", str(big))[:6]
+            if k0:
+                add(0, "cutout", SUM_SLOTS[0], k0)
+            if n > 1:
+                k = pick(lines[1]["text"], used)
+                if k:
+                    add(1, "cutout", SUM_SLOTS[1], k)
+                sub = re.sub(r"\d", "", str(typo_sub)).strip()
+                if sub and sub.replace(" ", "") != events[0]["text"]:
+                    add(1, "typo_sub", TYPO_SUB_SLOT)
+                    events[-1]["text"] = sub
+            if n > 2:
+                k = pick(lines[2]["text"], used)
+                if k:
+                    add(2, "cutout", SUM_SLOTS[2], k)
+            if n > 3:
+                add(3, "linedots")
+        wipe = None if (is_last_section and si == len(groups) - 1) else round(t1 - WIPE_SEC, 4)
+        scenes.append({"type": kind, "bg": bg, "t0": round(t0, 4), "t1": round(t1, 4), "wipe": wipe,
+                       "video": video, "events": events,
+                       "lines": [round(_snap(x["start"]), 4) for x in lines]})
+    return {"section_idx": sidx, "heading": sec.get("heading"), "seg_dur": round(seg_dur, 3),
+            "scene_offset": scene_offset, "scenes": scenes,
+            "carry_key": last_key[0], "wipes": [s["wipe"] for s in scenes if s["wipe"] is not None]}
+
+
+# ───────────────────────── 그림 재료 ─────────────────────────
+
+def _lowfreq_noise(w, h, cell, rng):
+    small = rng.integers(0, 256, (h // cell + 2, w // cell + 2), dtype=np.uint8)
+    return np.asarray(Image.fromarray(small).resize((w, h), Image.BILINEAR), np.float32) / 127.5 - 1.0
+
+
+def make_sticker_cutout(rgba, seed=1):
+    """누끼 -> 크림 여백 + 산호 거친 외곽선 스티커 3변형(boil). 그림자 없음."""
+    im = rgba.crop(rgba.split()[3].point(lambda v: 255 if v > 60 else 0).getbbox() or (0, 0) + rgba.size)
+    s = 860 / max(im.size)
+    im = im.resize((max(8, int(im.width * s)), max(8, int(im.height * s))), Image.LANCZOS)
+    pad = 34
+    base = Image.new("RGBA", (im.width + pad * 2, im.height + pad * 2), (0, 0, 0, 0))
+    base.paste(im, (pad, pad))
+    alpha = base.split()[3].point(lambda v: 255 if v > 110 else 0)
+    cream_m = alpha.filter(ImageFilter.MaxFilter(23))
+    coral_m = cream_m.filter(ImageFilter.MaxFilter(23))
+    out = []
+    for v in range(3):
+        rng = np.random.default_rng(seed * 10 + v)
+        masks = []
+        for m in (cream_m, coral_m):
+            a = np.asarray(m.filter(ImageFilter.GaussianBlur(3)), np.float32)
+            a = a + _lowfreq_noise(m.width, m.height, 9, rng) * 60
+            masks.append(Image.fromarray(((a > 128) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)))
+        card = Image.new("RGBA", base.size, CORAL + (0,))
+        card.putalpha(masks[1])
+        layer = Image.new("RGBA", base.size, PAPER_WHITE + (0,))
+        layer.putalpha(masks[0])
+        card.alpha_composite(layer)
+        card.alpha_composite(base)
+        out.append(card)
+    return out
+
+
+def make_bg(kind, shapes=True):
+    """배경 3변형. cream = 종이결(+색종이 3장), olive = 종이 + 점 격자."""
+    out = []
+    base = K.paper(W, H, base=CREAM if kind == "cream" else OLIVE, seed=11)
+    base = base.filter(ImageFilter.GaussianBlur(0.7))
+    for v in range(3):
+        rng = np.random.default_rng(100 + v)
+        n = _lowfreq_noise(W, H, 3, rng)[..., None] * (3.0 if kind == "cream" else 2.4)
+        im = Image.fromarray(np.clip(np.asarray(base, np.float32) + n, 0, 255).astype(np.uint8))
+        if kind == "olive":
+            d = ImageDraw.Draw(im)
+            for y in range(20, H, 48):
+                for x in range(20, W, 48):
+                    d.ellipse((x, y, x + 4, y + 4), fill=OLIVE_DOT)
+        elif shapes:
+            cv = im.convert("RGBA")
+            m = Image.new("L", (620, 520), 0)
+            md = ImageDraw.Draw(m)
+            rr = random.Random(40 + v)
+            pts = []
+            for i in range(90):
+                t = i / 90 * math.pi * 2
+                c, s_ = math.cos(t), math.sin(t)
+                k = 1 + rr.uniform(-0.008, 0.008)
+                pts.append((310 + 302 * k * math.copysign(abs(c) ** 0.75, c),
+                            260 + 252 * k * math.copysign(abs(s_) ** 0.75, s_)))
+            md.polygon(pts, fill=255)
+            oval = K.paper(620, 520, base=TEAL, seed=21 + v).convert("RGBA")
+            oval.putalpha(m)
+            cv.alpha_composite(oval, (410, 210))
+            cv.alpha_composite(K.torn_shape(630, 400, BLUE, seed=31 + v, rough=7), (1200, 90))
+            cv.alpha_composite(K.torn_shape(800, 130, CORAL, seed=51 + v, rough=7), (90, 790))
+            im = cv.convert("RGB")
+        out.append(im)
+    return out
+
+
+def circle_points(box, loops, seed=3):
+    rr = random.Random(seed)
+    x0, y0, x1, y1 = box
+    cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+    n, start = 120, rr.uniform(0, math.pi * 2)
+    pts = []
+    for i in range(int(n * loops)):
+        t = start + i / n * math.pi * 2
+        k = 1 + 0.05 * math.sin(t * 3 + rr.uniform(0, 0.15)) + i / n * 0.045
+        pts.append((cx + rx * k * math.cos(t), cy + ry * k * math.sin(t)))
+    return pts
+
+
+def draw_hand_circle(canvas, box, bg, frac=1.0, seed=3):
+    pts = circle_points(box, 1.25 if bg == "cream" else 2.1, seed)
+    cut = max(2, int(len(pts) * frac))
+    ImageDraw.Draw(canvas).line(pts[:cut], fill=CORAL if bg == "cream" else YELLOW, width=9, joint="curve")
+
+
+def make_line_dots(xs=(310, 960, 1600), bg="olive"):
+    """y=835 가로선 + 원 3개(산호·검정·산호) 레이어."""
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    line = (238, 228, 200) if bg == "olive" else (232, 208, 160)
+    d.rectangle((0, 820, W, 850), fill=line + (255,))
+    cols = {310: CORAL, 960: INK, 1600: CORAL}
+    rng = np.random.default_rng(7)
+    for x in xs:
+        r = 74
+        d.ellipse((x - r - 5, 835 - r - 5, x + r + 5, 835 + r + 5), fill=line + (255,))
+        d.ellipse((x - r, 835 - r, x + r, 835 + r), fill=cols.get(x, CORAL) + (255,))
+        for _ in range(420):
+            a, q = rng.uniform(0, 6.283), math.sqrt(rng.uniform(0, 1)) * r
+            px, py = x + q * math.cos(a), 835 + q * math.sin(a)
+            d.point((px, py), fill=line + (255,))
+    if bg == "cream":
+        lay.putalpha(lay.split()[3].point(lambda v: int(v * 0.55)))
+    return lay
+
+
+def make_brush(w=1500, h=260, seed=5):
+    """검은 마른붓 자국: 가운데는 진하고 위아래와 양 끝은 갈라진다."""
+    rng = random.Random(seed)
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for _ in range(620):
+        y = rng.gauss(h / 2, h / 6)
+        if not 3 < y < h - 4:
+            continue
+        edge = min(1.0, abs(y - h / 2) / (h / 2))
+        x = rng.uniform(0, w * (0.03 + 0.4 * edge))
+        end = w - rng.uniform(0, w * (0.02 + 0.45 * edge))
+        width = rng.choice((1, 2, 2, 3, 5 if edge < 0.3 else 2))
+        while x < end:
+            seg = rng.uniform(40, 420 - 300 * edge)
+            x2 = min(end, x + seg)
+            d.line([(x, y + rng.uniform(-3, 3)), ((x + x2) / 2, y + rng.uniform(-4, 4)), (x2, y + rng.uniform(-3, 3))],
+                   fill=INK + (rng.randint(140, 255),), width=width)
+            x = x2 + rng.uniform(4, 20 + 90 * edge)
+    return im
+
+
+def _font(size):
+    for p in (C.WEBAPP / "fonts" / "Pretendard-Black.otf", Path(K.F_BLACK)):
+        if p.exists():
+            return ImageFont.truetype(str(p), size)
+    raise RuntimeError("Pretendard-Black.otf 글꼴이 없습니다 (webapp/fonts).")
+
+
+def _duotone(img, dark, light):
+    g = np.asarray(img.convert("L"), np.float32) / 255.0
+    g = np.clip((g - 0.5) * 1.35 + 0.5, 0, 1)[..., None]
+    a = np.array(dark, np.float32) * (1 - g) + np.array(light, np.float32) * g
+    return Image.fromarray(a.astype(np.uint8))
+
+
+def make_collage_typo(text, box_w, box_h, photos, seed=4):
+    """콜라주 사진 조각으로 속을 채운 대형 핵심어(RGBA)."""
+    size = int(box_h * 1.25)
+    while size > 40:
+        f = _font(size)
+        bb = f.getbbox(text)
+        if bb[2] - bb[0] <= box_w and bb[3] - bb[1] <= box_h:
+            break
+        size -= 6
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    pad = 10
+    mask = Image.new("L", (tw + pad * 2, th + pad * 2), 0)
+    ImageDraw.Draw(mask).text((pad - bb[0], pad - bb[1]), text, font=f, fill=255)
+    stretch = min(1.5, box_w * 0.86 / mask.width)
+    if box_h > 200 and stretch > 1.0:
+        mask = mask.resize((int(mask.width * stretch), mask.height), Image.LANCZOS)
+    w, h = mask.size
+    rng = random.Random(seed)
+    fill = Image.new("RGB", (w, h), (200, 190, 170))
+    if photos:
+        step = max(90, min(240, h // 2))
+        y = 0
+        while y < h:
+            x = 0
+            while x < w:
+                tw_ = rng.randint(step * 3 // 4, step * 5 // 4)
+                ph = Image.open(photos[rng.randrange(len(photos))]).convert("RGB")
+                ph = K.cover_crop(ph, tw_ + 16, step + 16, rng.random(), rng.random())
+                if x + tw_ / 2 < w / 2:
+                    pal = rng.choice([(INK, CORAL), (INK, (244, 150, 135)), (CORAL, CREAM)])
+                else:
+                    pal = rng.choice([(NAVY, TEAL), (NAVY, (176, 212, 200)), ((30, 100, 110), CREAM)])
+                tile = _duotone(ph, *pal).convert("RGBA")
+                tm = Image.new("L", tile.size, 0)
+                ImageDraw.Draw(tm).polygon(
+                    [(rng.randint(0, 10), rng.randint(0, 10)), (tile.width - rng.randint(0, 10), rng.randint(0, 10)),
+                     (tile.width - rng.randint(0, 10), tile.height - rng.randint(0, 10)),
+                     (rng.randint(0, 10), tile.height - rng.randint(0, 10))], fill=255)
+                fill.paste(tile.convert("RGB"), (x - 8, y - 8), tm)
+                x += tw_
+            y += step
+    else:
+        d = ImageDraw.Draw(fill)
+        d.rectangle((0, 0, w // 2, h), fill=CORAL)
+        d.rectangle((w // 2, 0, w, h), fill=NAVY)
+    d = ImageDraw.Draw(fill)
+    for yy in range(0, h, 7):
+        for xx in range((yy // 7 % 2) * 3, w, 7):
+            d.point((xx, yy), fill=(30, 26, 22))
+    out = fill.convert("RGBA")
+    out.putalpha(mask)
+    # 올리브·크림 어느 배경에서도 읽히게 크림 테두리를 두른다
+    edge = mask.filter(ImageFilter.MaxFilter(13))
+    back = Image.new("RGBA", (w, h), PAPER_WHITE + (0,))
+    back.putalpha(edge)
+    back.alpha_composite(out)
+    return back
+
+
+# ───────────────────────── 재료 확보 ─────────────────────────
+
+def _score_mask(a, min_area=0.08):
+    """누끼 품질 점수(0 이하면 버림)."""
+    area = a.mean()
+    if area < min_area or area > 0.80:
+        return 0.0
+    ys, xs = np.nonzero(a)
+    solid = a.sum() / max(1, (ys.max() - ys.min() + 1) * (xs.max() - xs.min() + 1))
+    edge = np.concatenate([a[:3].ravel(), a[-3:].ravel(), a[:, :3].ravel(), a[:, -3:].ravel()]).mean()
+    return float(solid - 1.2 * edge + min(area, 0.35) * 0.5)
+
+
+def _cut(img, session, min_area=0.08):
+    from rembg import remove
+    from scipy import ndimage
+    if max(img.size) > 1400:
+        img = img.copy()
+        img.thumbnail((1400, 1400))
+    o = remove(img.convert("RGB"), session=session).convert("RGBA")
+    arr = np.array(o)
+    m = arr[:, :, 3] > 110
+    lab, n = ndimage.label(m)
+    if n > 1:  # 떨어져 나간 부스러기 제거
+        sizes = ndimage.sum(m, lab, range(1, n + 1))
+        keep = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s >= sizes.max() * 0.2])
+        arr[:, :, 3] = np.where(keep, arr[:, :, 3], 0)
+    return Image.fromarray(arr), _score_mask(arr[:, :, 3] > 110, min_area)
+
+
+def _save_variants(rgba, stem, seed):
+    paths = []
+    for v, im in enumerate(make_sticker_cutout(rgba, seed)):
+        p = stem.parent / f"{stem.name}_v{v}.png"
+        im.save(p)
+        paths.append(str(p))
+    return paths
+
+
+def ensure_cutouts(ep, sections, log):
+    """실물 쇼케이스 누끼(work/cutouts)와 사물 누끼(source/cutouts, 에피소드 공용)를 만들고 assets 를 돌려준다."""
+    w = C.work_dir(ep)
+    sdir, ldir = w / "cutouts", C.SOURCE / "cutouts"
+    sdir.mkdir(parents=True, exist_ok=True)
+    ldir.mkdir(parents=True, exist_ok=True)
+    sess = [None]
+
+    def session():
+        if sess[0] is None:
+            from rembg import new_session
+            sess[0] = new_session("u2net")
+        return sess[0]
+
+    # 1) 실물 쇼케이스
+    sman_f = sdir / "manifest.json"
+    sman = C.read_json(sman_f, {}) or {}
+    stills = sorted((w / "stills_sdr").glob("*.jpg")) or sorted((C.SOURCE / "stills_sdr").glob("*.jpg"))
+    for clip in sorted((w / "sdr").glob("sec*.mp4")) + stills:
+        if clip.stem in sman:
+            continue
+        best = (0.0, None)
+        try:
+            still = clip.suffix.lower() == ".jpg"
+            dur = 0.0 if still else media_duration(clip)
+            for frac in (0.12,) if still else (0.12, 0.45, 0.8):
+                fr = Image.open(clip).convert("RGB") if still else grab_frame(clip, dur * frac)
+                if fr is None:
+                    continue
+                o, sc = _cut(fr, session())
+                if sc > best[0]:
+                    best = (sc, o)
+        except Exception as e:
+            log(f"누끼 참고({clip.name}): {e}")
+            continue  # 도구 오류는 캐시에 남기지 않고 다음 실행에서 다시 시도한다
+        paths = _save_variants(best[1], sdir / f"clip_{clip.stem}", len(sman) + 3) if best[1] is not None and best[0] >= 0.42 else []
+        sman[clip.stem] = {"score": round(best[0], 3), "paths": paths}
+        C.write_json(sman_f, sman)
+        log(f"실물 누끼 {clip.name}: 점수 {best[0]:.2f} {'사용' if paths else '제외'}")
+
+    show, seen_src = [], {}
+    for stem, it in sorted(sman.items(), key=lambda kv: -kv[1]["score"]):
+        if not it.get("paths") or it.get("reject") or not all(Path(p).exists() for p in it["paths"]):
+            continue
+        m = re.match(r"sec(\d+)_.*?(IMG_\d+)", stem)
+        sm = re.match(r"s_(\d{4})_", stem)
+        src = m.group(2) if m else (f"IMG_{sm.group(1)}" if sm else stem)
+        if src in seen_src:
+            continue
+        seen_src[src] = 1
+        show.append({"id": "show:" + src, "sec": int(m.group(1)) - 1 if m else -1, "paths": it["paths"]})
+    # 누끼가 3개 미만이면 현장 스틸을 사각 사진 스티커로 보충
+    if len(show) < 3:
+        for st in stills[:4 - len(show)]:
+            ph = Image.open(st).convert("RGB")
+            ph.thumbnail((860, 860))
+            p = sdir / f"rect_{st.stem}.png"
+            K.sticker(ph, outline=CORAL).save(p)
+            show.append({"id": "show:" + st.stem, "sec": -1, "paths": [str(p)] * 3})
+    if not show:
+        raise RuntimeError("실물 쇼케이스 컷아웃을 만들 재료가 없습니다 (work/sdr, stills_sdr).")
+
+    # 2) 사물(대본에서 낱말이 맞은 키만)
+    text = " ".join(s.get("dialogue", "") for s in sections)
+    keys = [k for k, rx, _q, _ko in LEXICON if re.search(rx, text)]
+    lman_f = ldir / "manifest.json"
+    lman = C.read_json(lman_f, {}) or {}
+    ukey = None
+    ed = C.ep_dir(ep)
+    for k in keys:
+        if k in lman:
+            continue
+        if ukey is None:
+            ukey = C.cred_get("unsplash", "api") or ""
+        if not ukey:
+            log("Unsplash 키가 없어 사물 컷아웃 없이 실물 컷아웃으로 진행합니다.")
+            break
+        try:
+            u = "https://api.unsplash.com/search/photos?" + urllib.parse.urlencode({"query": LEX_BY_KEY[k][1], "per_page": 5})
+            req = urllib.request.Request(u, headers={"Authorization": f"Client-ID {ukey}", "Accept-Version": "v1"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                res = json.loads(r.read().decode("utf-8")).get("results") or []
+            best = (0.0, None, None)
+            for item in res[:5]:
+                with urllib.request.urlopen(item["urls"]["regular"], timeout=45) as ir:
+                    data = ir.read()
+                o, sc = _cut(Image.open(io.BytesIO(data)).convert("RGB"), session(), 0.035)
+                if sc > best[0]:
+                    best = (sc, o, item)
+            if best[1] is not None and best[0] >= 0.42:
+                paths = _save_variants(best[1], ldir / k, 70 + len(lman))
+                who = (best[2].get("user") or {}).get("name") or "Unsplash"
+                lman[k] = {"paths": [Path(p).name for p in paths], "score": round(best[0], 3),
+                           "credit": f"- Unsplash 사진({k}): Photo by {who} ({(best[2].get('links') or {}).get('html')})"}
+            else:
+                lman[k] = {"paths": [], "score": round(best[0], 3)}
+            C.write_json(lman_f, lman)
+            log(f"사물 누끼 {k}: 점수 {best[0]:.2f} {'사용' if lman[k]['paths'] else '제외'}")
+        except Exception as e:
+            log(f"사물 컷아웃 참고({k}): {e}")
+    lex, credits = {}, []
+    for k, it in lman.items():
+        paths = [str(ldir / n) for n in it.get("paths") or []]
+        if paths and not it.get("reject") and all(Path(p).exists() for p in paths):
+            lex[k] = paths
+            credits.append(it.get("credit"))
+    cred_f = ed / "credits.txt"
+    old = cred_f.read_text(encoding="utf-8", errors="replace") if cred_f.exists() else ""
+    new = [c for c in credits if c and c not in old]
+    if new:
+        C.atomic_write_text(cred_f, (old.rstrip() + "\n" + "\n".join(new) + "\n").lstrip())
+    return {"show": show, "lex": lex}
+
+
+# ───────────────────────── 렌더 ─────────────────────────
+
+def _fit(im, slot):
+    cx, cy, bw, bh = slot
+    if im.height / im.width > 1.6:
+        im = im.rotate(-6, resample=Image.BICUBIC, expand=True)
+    s = min(bw / im.width, bh / im.height)
+    return im.resize((max(2, int(im.width * s)), max(2, int(im.height * s))), Image.LANCZOS)
+
+
+def _faded(im, alpha, scale):
+    if scale != 1.0:
+        im = im.resize((max(2, int(im.width * scale)), max(2, int(im.height * scale))), Image.BILINEAR)
+    if alpha < 1.0:
+        im = im.copy()
+        im.putalpha(im.split()[3].point(lambda v: int(v * alpha)))
+    return im
+
+
+def _blit(cv, im, cx, cy):
+    cv.paste(im, (int(round(cx - im.width / 2)), int(round(cy - im.height / 2))), im)
+
+
+def _window_layers(win, still):
+    """실물 영상 창: 크림 여백 16px + 산호 외곽선 8px (3변형)."""
+    x, y, ww, wh = win
+    pad = 30
+    out = []
+    for v in range(3):
+        rr = random.Random(90 + v)
+        lay = Image.new("RGBA", (ww + pad * 2, wh + pad * 2), (0, 0, 0, 0))
+        d = ImageDraw.Draw(lay)
+        for off, col in ((24, CORAL), (16, PAPER_WHITE)):
+            x0, y0, x1, y1 = pad - off, pad - off, pad + ww + off, pad + wh + off
+            pts = []
+            for ax, ay, bx, by in ((x0, y0, x1, y0), (x1, y0, x1, y1), (x1, y1, x0, y1), (x0, y1, x0, y0)):
+                for i in range(14):
+                    pts.append((ax + (bx - ax) * i / 14 + rr.uniform(-3, 3), ay + (by - ay) * i / 14 + rr.uniform(-3, 3)))
+            d.polygon(pts, fill=col + (255,))
+        if still is not None:
+            lay.paste(still, (pad, pad))
+        out.append(lay)
+    return out
+
+
+def _has_shapes(scene):
+    return scene is None or scene["type"] not in ("summary", "row3")
+
+
+def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None, photos=None, bgs=None):
+    """상태 프레임을 그린다. only_states 가 있으면 그 상태 번호의 PIL 이미지 목록을, 아니면 out_mp4 를 만든다."""
+    bgs = bgs if bgs is not None else {}
+
+    def bg(kind, shapes):
+        key = (kind, shapes and kind == "cream")
+        if key not in bgs:
+            bgs[key] = make_bg(kind, shapes)
+        return bgs[key]
+
+    paths = {s["id"]: s["paths"] for s in assets.get("show") or []}
+    paths.update({"lex:" + k: v for k, v in (assets.get("lex") or {}).items()})
+    raw = {}
+
+    def stickers(key):
+        if key not in raw:
+            raw[key] = [Image.open(p).convert("RGBA") for p in paths[key]]
+        return raw[key]
+
+    brush = make_brush()
+    built = []
+    for sn, sc in enumerate(plan["scenes"]):
+        items = []
+        for ei, e in enumerate(sc["events"]):
+            it = dict(e)
+            if e["kind"] in ("cutout", "swap"):
+                if e.get("key") not in paths:
+                    continue
+                it["imgs"] = [_fit(im, e["slot"]) for im in stickers(e["key"])]
+                it["xy"] = (e["slot"][0], e["slot"][1])
+            elif e["kind"] == "typo_big":
+                x0, y0, x1, y1 = TYPO_BIG_BOX
+                im = make_collage_typo(e["text"], x1 - x0, y1 - y0, photos or [], seed=plan["section_idx"] + 4)
+                it["imgs"], it["xy"] = [im] * 3, ((x0 + x1) // 2, (y0 + y1) // 2)
+            elif e["kind"] == "typo_sub":
+                cx, cy, bw, bh = e["slot"]
+                im = make_collage_typo(e["text"], bw, bh - 20, photos or [], seed=plan["section_idx"] + 14)
+                if any(x["kind"] == "linedots" for x in sc["events"]):  # 가로선 위에서도 읽히게 종이 받침
+                    plate = K.torn_shape(im.width + 70, im.height + 24, CREAM, seed=61, rough=6)
+                    plate.alpha_composite(im, (35, 12))
+                    im = plate
+                it["imgs"], it["xy"] = [im] * 3, (cx, cy)
+            it["ei"] = ei
+            it["frames"] = {}
+            items.append(it)
+        win = None
+        v = sc.get("video")
+        if v:
+            _x, _y, ww, wh = v["win"]
+            src = (boom_paths or {}).get(v["clip"], v["clip"])
+            dur = media_duration(src) or 1.0
+            vf = f"scale={ww}:{wh}:force_original_aspect_ratio=increase,crop={ww}:{wh}"
+            t_off = sc["wipe"] if sc["wipe"] is not None else sc["t1"]
+            first = grab_frame(src, 0.0, vf)
+            last = grab_frame(src, max(0.0, (t_off - v["t_on"]) % dur), vf) or first
+            win = {"first": _window_layers(v["win"], first), "last": _window_layers(v["win"], last),
+                   "off": t_off, "on": v["t_on"], "xy": (v["win"][0] + ww // 2, v["win"][1] + wh // 2)}
+        ld = None
+        if any(i["kind"] == "linedots" for i in items):
+            ld = make_line_dots((310, 1600) if sc["type"] == "summary" else (310, 960, 1600), sc["bg"])
+        built.append((items, win, ld))
+
+    total = max(1, int(math.ceil(plan["seg_dur"] * STATE_FPS - 1e-6)))
+    order = {"linedots": 0, "typo_big": 1, "cutout": 3, "swap": 3, "typo_sub": 4, "circle": 5}
+
+    def state(n):
+        """(서명, 그리기 함수)"""
+        t = n / STATE_FPS
+        sn = 0
+        for i, sc in enumerate(plan["scenes"]):
+            if t >= sc["t0"] - 1e-6:
+                sn = i
+        sc = plan["scenes"][sn]
+        items, win, ld = built[sn]
+        boil = int(t * BOIL_FPS + 1e-6) % 3
+        wipe = None
+        if sc["wipe"] is not None and t >= sc["wipe"] - 1e-6:
+            wipe = min(5, int((t - sc["wipe"]) * STATE_FPS + 1e-6))
+        live = [i for i in items if t >= i["t"] - 1e-6]
+        gone = {i["target"] for i in live if i["kind"] == "swap"}
+        live = [i for i in live if i["ei"] not in gone]
+        if sc["wipe"] is not None and not win and t >= sc["wipe"] - 2 / STATE_FPS - 1e-6:
+            cuts = [i for i in live if i["kind"] in ("cutout", "swap")]
+            if len(cuts) > 1:
+                big = max(cuts, key=lambda i: i["imgs"][0].width * i["imgs"][0].height)
+                live = [i for i in live if i is not big]
+        draw = []
+        for i in live:
+            step = int(round((t - i["t"]) * STATE_FPS))
+            if i["t"] <= sc["t0"] + 1e-6 or i["kind"] == "swap":
+                step = 99  # 장면 첫 요소와 하드 스왑은 바로 놓인다
+            step = min(step, 4 if i["kind"] == "circle" else 3)
+            dy = int(round(1.5 * math.sin(2 * math.pi * (t + i["ei"] * 0.37)))) if "imgs" in i else 0
+            draw.append((i, step, dy))
+        draw.sort(key=lambda d: order[d[0]["kind"]])
+        vstate = None
+        if win:
+            vstep = min(3, int(round((t - sc["t0"]) * STATE_FPS))) if sc["t0"] > 0 else 3
+            vstate = (vstep, "first" if t < win["off"] - 1e-6 else "last")
+        sig = (sn, boil, wipe, vstate, tuple((d[0]["ei"], d[1], d[2]) for d in draw))
+
+        def paint():
+            cv = bg(sc["bg"], _has_shapes(sc))[boil].copy()
+            for i, step, _dy in draw:
+                if i["kind"] == "linedots":
+                    lay = ld if step >= 3 else _faded(ld, ENTER_ALPHA[step], 1.0)
+                    cv.paste(lay, (0, 0), lay)
+            if win:
+                lay = win[vstate[1]][boil]
+                if vstate[0] < 3:
+                    lay = _faded(lay, ENTER_ALPHA[vstate[0]], ENTER_SCALE[vstate[0]])
+                _blit(cv, lay, *win["xy"])
+            for i, step, dy in draw:
+                if "imgs" in i:
+                    key = (boil, step)
+                    if key not in i["frames"]:
+                        i["frames"][key] = _faded(i["imgs"][boil], ENTER_ALPHA[step], ENTER_SCALE[step])
+                    _blit(cv, i["frames"][key], i["xy"][0], i["xy"][1] + dy)
+                elif i["kind"] == "circle":
+                    tgt = next((d for d in draw if d[0]["ei"] == i["target"]), None) or \
+                        next((d for d in draw if d[0]["kind"] == "swap" and d[0]["target"] == i["target"]), None)
+                    if tgt:
+                        im, (cx, cy) = tgt[0]["imgs"][0], tgt[0]["xy"]
+                        box = (cx - im.width / 2 - 24, cy - im.height / 2 - 24,
+                               cx + im.width / 2 + 24, cy + im.height / 2 + 24)
+                        draw_hand_circle(cv, box, sc["bg"], CIRCLE_FRAC[step], seed=plan["section_idx"] * 7 + sn)
+            if wipe is not None:
+                nxt = "olive" if sc["bg"] == "cream" else "cream"
+                bx = int(W * WIPE_FRAC[wipe])
+                after = plan["scenes"][sn + 1] if sn + 1 < len(plan["scenes"]) else None
+                panel = bg(nxt, _has_shapes(after))[boil].crop((0, 0, bx, H))
+                panel.paste(brush, (min(bx - brush.width - 30, (W - brush.width) // 2), 540 - 130), brush)
+                cv.paste(panel, (0, 0))
+            return cv
+
+        return sig, paint
+
+    if only_states is not None:
+        return [state(min(total - 1, max(0, n)))[1]() for n in only_states]
+
+    out_mp4 = Path(out_mp4)
+    tmp = out_mp4.with_name(out_mp4.stem + "_part.mp4")
+    errf = out_mp4.with_suffix(".ffmpeg.log")
+    with open(errf, "wb") as ef:
+        proc = subprocess.Popen(
+            [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+             "-s", f"{W}x{H}", "-r", str(STATE_FPS), "-i", "-", "-vf", "fps=30,format=yuv420p",
+             "-t", f"{plan['seg_dur']:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", str(tmp)],
+            stdin=subprocess.PIPE, stderr=ef, env=C.env(), creationflags=NOWIN)
+        try:
+            prev_sig, buf = None, b""
+            for n in range(total):
+                sig, paint = state(n)
+                if sig != prev_sig:
+                    buf, prev_sig = paint().tobytes(), sig
+                proc.stdin.write(buf)
+            proc.stdin.close()
+            rc = proc.wait(timeout=600)
+        except BaseException:
+            proc.kill()
+            raise
+    if rc != 0:
+        raise RuntimeError("콜라주 바탕 영상 인코딩 실패: " + errf.read_text(errors="replace")[-300:])
+    errf.unlink(missing_ok=True)
+    tmp.replace(out_mp4)
+    return out_mp4
+
+
+def ensure_boom(clip, timeline_dir):
+    """짧은 실사 클립의 왕복(부메랑) 캐시."""
+    clip = Path(clip)
+    boom = Path(timeline_dir) / f"_boom_{clip.stem}.mp4"
+    if not boom.exists() or boom.stat().st_size < 10_000:
+        try:
+            _run([C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(clip), "-filter_complex",
+                  "[0:v]fps=30,scale='min(1920,iw)':-2,split[vf][vr];[vr]reverse[vrev];[vf][vrev]concat=n=2:v=1:a=0,format=yuv420p[vout]",
+                  "-map", "[vout]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "19", "-an", str(boom)],
+                 timeout=180)
+        except Exception:
+            boom.unlink(missing_ok=True)
+            return clip
+    return boom
+
+
+def overlay_video(plan, base_mp4, out_mp4, boom_paths=None):
+    """video 장면의 창에 실물 영상을 얹어 섹션 seg 1개를 만든다."""
+    cmd = [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(base_mp4)]
+    chains, cur, k = [], "0:v", 0
+    for sc in plan["scenes"]:
+        v = sc.get("video")
+        if not v:
+            continue
+        k += 1
+        x, y, ww, wh = v["win"]
+        t_on = v["t_on"]
+        t_off = sc["wipe"] if sc["wipe"] is not None else sc["t1"]
+        cmd += ["-stream_loop", "-1", "-t", f"{max(0.2, t_off - t_on) + 0.2:.3f}",
+                "-i", str((boom_paths or {}).get(v["clip"], v["clip"]))]
+        chains.append(f"[{k}:v]scale={ww}:{wh}:force_original_aspect_ratio=increase,crop={ww}:{wh},fps=30,"
+                      f"setpts=PTS-STARTPTS+{t_on:.4f}/TB[v{k}]")
+        chains.append(f"[{cur}][v{k}]overlay={x}:{y}:eof_action=pass:"
+                      f"enable='between(t,{t_on:.4f},{t_off - 0.01:.4f})'[o{k}]")
+        cur = f"o{k}"
+    if k:
+        cmd += ["-filter_complex", ";".join(chains) + f";[{cur}]format=yuv420p[outv]", "-map", "[outv]"]
+    cmd += ["-t", f"{plan['seg_dur']:.3f}", "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+            "-an", str(out_mp4)]
+    _run(cmd)
+    return out_mp4
+
+
+def make_preview(plan, assets, out_jpg, photos=None, boom_paths=None, bgs=None):
+    sc = plan["scenes"][-1]
+    end = sc["wipe"] if sc["wipe"] is not None else sc["t1"]
+    n = int((end - 3 / STATE_FPS) * STATE_FPS)
+    im = render_section(plan, assets, only_states=[n], photos=photos, boom_paths=boom_paths, bgs=bgs)[0]
+    im.resize((640, 360), Image.LANCZOS).save(out_jpg, quality=88)
+    return out_jpg

@@ -60,13 +60,16 @@
 4. **색보정 값**: 원본은 아이폰 HDR(HLG, BT.2020 10비트) → SDR BT.709 변환 필수.
    `zscale=tin=arib-std-b67:min=bt2020nc:pin=bt2020:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p` 뒤에 밝기·채도 미세 조정(분홍 조명이 과포화되지 않게).
 5. **Pexels/Unsplash 이미지**: 소재에 없는 장면(정육점 매장, 고기 진열 등)만 보충. Unsplash 키 있음(`cred unsplash api`), Pexels 키 없음. 출처를 `episodes/epNN/credits.txt` 에 적는다.
-6. **HyperFrames 모션 장면 렌더 (`@dalbeehq` 공식 레퍼런스 스타일 — 모든 한성 영상 영구 기준)**: `logicnam_insta/tools/hyperframes`(hyperframes 0.9.15). 레퍼런스 채널(`https://www.youtube.com/@dalbeehq/videos`)의 실제 화면 문법을 모든 한성쇼케이스 영상에 통일 적용한다:
-   - **배경·크롬**: 딥 다크 옵시디언 스튜디오(`#0D0F13` + 미세 기하학 라이트) / 좌측 상단 미니멀 브랜드 아이콘 / 우측 상단 **검정 직사각 챕터 라벨(`#000000` + 순백 Pretendard Bold)**
-   - **Beat A (풀 캔버스 플로팅 UI 모션 카드)**: 딥 다크 스튜디오 위에 떠 있는 순백/다크글래스 라운드 카드 + 깊은 드롭 섀도우 + `@dalbeehq` 시그니처 블루 포커스 링(`#2563EB`) + 1회 부드러운 입장 후 안정 유지(`tpad` 클론, 반복 깜빡임 없음)
-   - **Beat B / D (실물 쇼케이스 영상 컷인)**: 다크 스튜디오 중앙/좌측에 라운드 프레임+그림자로 띄운 실물 쇼케이스 SDR 영상 + 우측 순백 플로팅 핵심 체크 카드(세로 영상)
-   - **Beat C (풀 캔버스 `A vs B` 비교 / 3단·4단 체크카드)**: 직냉식 vs 간냉식, 대면형 vs 오픈형, 4대 치수 등을 블루 포커스 비교 UI 카드로 직관 정리
-7. **Mixkit 음악·효과음**: 잔잔한 배경음 + 깔끔한 섹션·실물 컷인 전환 클릭/팝 효과음(전환 지점 실제 믹싱). 출처 기록.
-8. **ffmpeg 한 번에 출력**: 멀티비트 교차 타임라인(풀 캔버스 그래픽 ↔ 실물 쇼케이스 영상 컷인) + `@dalbeehq` 시그니처 자막(**완전 불투명 순흑색 직사각 박스 `#000000` + 순백색 Pretendard Bold 1줄 16~18자 단문 호흡, `.ass` 1920×1080 네이티브 렌더링**) + 오디오(내레이션 `-16 LUFS` loudnorm + BGM + 전환 효과음) → 1920x1080 30fps H.264, `final.mp4`.
+6. **종이 콜라주 스톱모션 장면 (모든 한성 영상 공통 기준, `webapp/hy/collage_scene.py`)**: 레퍼런스 `https://www.threads.com/@thedalbee/post/DbfwnUGiBxx`.
+   - **장면**: 자막 3~4줄(4~9초)이 한 장면이고 배경색 하나를 쓴다. 크림 종이(색종이 3장)와 올리브 종이(점 격자)가 번갈아 나온다. 장면 끝은 검은 마른붓 와이프다.
+   - **요소**: 자막 한 줄이 시작할 때마다 실사 누끼 스티커(크림 여백 + 산호 거친 외곽선)가 하나씩 쌓인다. 손그림 동그라미, 선과 원 3개를 쓰고 초당 6회 종이결·외곽선이 바뀐다.
+   - **실물 영상**: 종이 위 사진 스티커 창에 섹션마다 1회 이상 넣는다.
+   - **정리 장면**: 섹션 끝은 콜라주로 속을 채운 대형 핵심어와 소제목 핵심어다. 문제 공감·구독 유도 같은 제작용 표지 말은 화면에 쓰지 않는다.
+   - **화면 글자**: 자막과 대형 핵심어만 쓴다. 숫자·가격·상호·전화번호·판매 문구는 그리지 않는다.
+   - **컷아웃 관리**: 실물은 `episodes/epNN/work/cutouts/`, 사물은 `source/cutouts/`(에피소드 공용)에 만든다. 내용이 맞지 않는 그림은 그 폴더 `manifest.json` 항목에 `"reject": true` 를 넣으면 다시 쓰지 않는다. **새 편은 6단계 뒤 컷아웃을 눈으로 확인한다.** 자막 낱말 사전은 `collage_scene.LEXICON` 뒤에 추가만 한다.
+   - 옛 다크 스튜디오 화면은 `meta.json > produce_style_overrides.visual_engine = "dalbee"` 로만 켠다.
+7. **Mixkit 음악·효과음**: 잔잔한 배경음 + 장면 와이프마다 전환 효과음. 출처 기록.
+8. **ffmpeg 한 번에 출력**: 섹션별 콜라주 바탕에 실물 영상 얹기(`timeline/seg_NN_b1_collage.mp4`) + 자막(**불투명 검정 박스 + 흰 Pretendard Bold 1줄, 54px, 아래 여백 72px, `.ass` 1920×1080**) + 오디오(내레이션 `-16 LUFS` loudnorm + BGM + 전환 효과음) → 1920x1080 30fps H.264, `final.mp4`.
 
 ## 목소리 (로직남)
 - HeyGen 음성만 생성 API `POST https://api.heygen.com/v3/models/audio/tts`

@@ -7,7 +7,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-FONTS = Path(r"C:\Users\123123\AgentWork\logicnam_insta\fonts")
+_FONT_DIRS = (Path(__file__).resolve().parent.parent / "webapp" / "fonts",
+              Path.home() / "AgentWork" / "logicnam_insta" / "fonts",
+              Path(r"C:\Users\123123\AgentWork\logicnam_insta\fonts"))
+FONTS = next((d for d in _FONT_DIRS if (d / "Pretendard-Black.otf").exists()), _FONT_DIRS[-1])
 F_BLACK = str(FONTS / "Pretendard-Black.otf")
 F_XB = str(FONTS / "Pretendard-ExtraBold.otf")
 F_BOLD = str(FONTS / "Pretendard-Bold.otf")
