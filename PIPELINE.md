@@ -60,12 +60,13 @@
 4. **색보정 값**: 원본은 아이폰 HDR(HLG, BT.2020 10비트) → SDR BT.709 변환 필수.
    `zscale=tin=arib-std-b67:min=bt2020nc:pin=bt2020:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p` 뒤에 밝기·채도 미세 조정(분홍 조명이 과포화되지 않게).
 5. **Pexels/Unsplash 이미지**: 소재에 없는 장면(정육점 매장, 고기 진열 등)만 보충. Unsplash 키 있음(`cred unsplash api`), Pexels 키 없음. 출처를 `episodes/epNN/credits.txt` 에 적는다.
-6. **HyperFrames 모션 장면 렌더 (`@dalbeehq` 풀 캔버스 모션 + 실물 쇼케이스 교차 컷인)**: `logicnam_insta/tools/hyperframes`(hyperframes 0.9.15). 레퍼런스 채널(`https://www.youtube.com/@dalbeehq/videos`) 스타일을 그대로 적용하되, 소비자의 이해를 돕기 위해 각 섹션을 **멀티비트 교차 편집**으로 구성한다:
-   - **Beat A (풀 캔버스 3D 히어로 모션 카드)**: 라이트 스튜디오(`#F5F3EE`) ↔ 다크 포커스(`#0F1115`) 배경 + 중앙 대형 3D 틸트 카드 + 우측 상단 챕터 배지 + 핵심 수치 컬러 하이라이트 박스
-   - **Beat B / D (실물 쇼케이스 영상 컷인)**: 중간중간 실제 공장·매장 쇼케이스 SDR 영상이 중앙 대형 스테이지(`1528×668`)로 꽉 차게 전환되어 실물을 직관적으로 확인
-   - **Beat C (풀 캔버스 `A vs B` 비교 / 3단 체크카드)**: 직냉식 vs 간냉식, 대면형 vs 오픈형, 깊이 900 vs 1100 등을 2단 비교 다이어그램으로 명쾌하게 정리
+6. **HyperFrames 모션 장면 렌더 (`@dalbeehq` 공식 레퍼런스 스타일 — 모든 한성 영상 영구 기준)**: `logicnam_insta/tools/hyperframes`(hyperframes 0.9.15). 레퍼런스 채널(`https://www.youtube.com/@dalbeehq/videos`)의 실제 화면 문법을 모든 한성쇼케이스 영상에 통일 적용한다:
+   - **배경·크롬**: 딥 다크 옵시디언 스튜디오(`#0D0F13` + 미세 기하학 라이트) / 좌측 상단 미니멀 브랜드 아이콘 / 우측 상단 **검정 직사각 챕터 라벨(`#000000` + 순백 Pretendard Bold)**
+   - **Beat A (풀 캔버스 플로팅 UI 모션 카드)**: 딥 다크 스튜디오 위에 떠 있는 순백/다크글래스 라운드 카드 + 깊은 드롭 섀도우 + `@dalbeehq` 시그니처 블루 포커스 링(`#2563EB`) + 1회 부드러운 입장 후 안정 유지(`tpad` 클론, 반복 깜빡임 없음)
+   - **Beat B / D (실물 쇼케이스 영상 컷인)**: 다크 스튜디오 중앙/좌측에 라운드 프레임+그림자로 띄운 실물 쇼케이스 SDR 영상 + 우측 순백 플로팅 핵심 체크 카드(세로 영상)
+   - **Beat C (풀 캔버스 `A vs B` 비교 / 3단·4단 체크카드)**: 직냉식 vs 간냉식, 대면형 vs 오픈형, 4대 치수 등을 블루 포커스 비교 UI 카드로 직관 정리
 7. **Mixkit 음악·효과음**: 잔잔한 배경음 + 깔끔한 섹션·실물 컷인 전환 클릭/팝 효과음(전환 지점 실제 믹싱). 출처 기록.
-8. **ffmpeg 한 번에 출력**: 멀티비트 교차 타임라인(풀 캔버스 그래픽 ↔ 실물 쇼케이스 영상 컷인) + `@dalbeehq` 시그니처 자막(**완전 불투명 검정 박스 `BorderStyle=3` + 순백색 굵은 고딕, 1줄 16~18자 단문 호흡**) + 오디오(내레이션 `-16 LUFS` loudnorm + BGM + 전환 효과음) → 1920x1080 30fps H.264, `final.mp4`.
+8. **ffmpeg 한 번에 출력**: 멀티비트 교차 타임라인(풀 캔버스 그래픽 ↔ 실물 쇼케이스 영상 컷인) + `@dalbeehq` 시그니처 자막(**완전 불투명 순흑색 직사각 박스 `#000000` + 순백색 Pretendard Bold 1줄 16~18자 단문 호흡, `.ass` 1920×1080 네이티브 렌더링**) + 오디오(내레이션 `-16 LUFS` loudnorm + BGM + 전환 효과음) → 1920x1080 30fps H.264, `final.mp4`.
 
 ## 목소리 (로직남)
 - HeyGen 음성만 생성 API `POST https://api.heygen.com/v3/models/audio/tts`

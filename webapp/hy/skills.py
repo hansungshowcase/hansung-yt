@@ -19,6 +19,7 @@ SKILLS_ROOT = C.ROOT / "skills" / "claude_marketing"
 EXTERNAL_SKILL_DIRS = [
     Path.home() / ".claude" / "skills",
     Path.home() / ".claude" / "plugins" / "synced",
+    Path.home() / ".agents" / "skills",
 ]
 
 HOOK_MECHANISMS: list[tuple[str, str, str]] = [
@@ -201,15 +202,19 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
             "canva",
             "design-and-templates",
             "ai-video",
+            "hyperframes",
+            "hyperframes-cli",
+            "hyperframes-registry",
+            "media-use",
             "ai-music-and-sound",
             "suno",
             "podcast-and-audiograms",
             "youtube-publishing-and-metadata",
         ],
         "action_rules": [
-            "[1~2단계 — WORDS & EDITS] 원본 오디오 전사 타임스탬프와 대본 화면 메모를 대조해 정밀 컷편집 구간을 확정한다.",
-            "[3~4단계 — TALK, CLIP & Color] 섹션별 로직남 내레이션 생성·SRT 정렬 및 아이폰 HDR 영상의 SDR BT.709 색보정을 수행한다.",
-            "[5~8단계 — SCENE, SCORE & INDEX] 종이 질감 비교 그래픽·실사 클로즈업·BGM을 1920×1080 30fps로 합성하고 INDEX 기반 챕터·태그 메타데이터를 생성한다.",
+            "[1~2단계 — WORDS & EDITS] ElevenLabs scribe_v2 원본 전사 타임스탬프와 대본 화면 메모를 대조해 ffmpeg 정밀 컷편집 구간을 확정한다.",
+            "[3~4단계 — TALK, CLIP & Color] 섹션별 로직남(HeyGen) 내레이션 생성·ElevenLabs 재전사 SRT 정렬 및 아이폰 HDR 영상의 SDR BT.709 색보정을 수행한다.",
+            "[5~8단계 — HyperFrames, SCORE & INDEX] Pexels/Unsplash 보충 + @dalbeehq 다크 스튜디오 HyperFrames 플로팅 UI 그래픽·실사 교차 컷인 + Mixkit BGM/SFX + 순흑색 박스 Pretendard 자막을 1920×1080 30fps로 합성한다.",
         ],
     },
 }

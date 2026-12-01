@@ -281,12 +281,16 @@ function _syncScriptConfirmDom(doneCnt, totalSecs, allSecsOk){
     allBtn.textContent=allSecsOk?'✓ 대본 전체 컨펌됨':'✓ 전체 파트 한 번에 컨펌';
   }
   window._cScript = !!allSecsOk;
-  var prodBtn=document.getElementById('btn_produce_start');
-  if(prodBtn && !window._anyStageRunning){
-    var ready = !!window._cScript;
-    prodBtn.disabled = !ready;
-    prodBtn.textContent = ready ? '🎬 영상 제작 시작 →' : '🔒 대본 컨펌 후 제작';
-  }
+  ['btn_produce_start', 'btn_produce_top', 'btn_produce_bottom'].forEach(function(bid){
+    var prodBtn=document.getElementById(bid);
+    if(prodBtn && !window._anyStageRunning){
+      var ready = !!window._cScript;
+      prodBtn.disabled = !ready;
+      prodBtn.textContent = ready
+        ? (bid==='btn_produce_start' ? '🎬 영상 제작 시작 →' : '🚀 컨펌한 내용대로 1~8단계 영상 편집 시작 →')
+        : '🔒 대본 컨펌 후 영상 편집 가능';
+    }
+  });
 }
 async function toggleSectionConfirm(btn, ep, idx, totalSecs){
   var curOk = btn.getAttribute('data-confirmed') === '1';
@@ -783,8 +787,8 @@ def render_home():
                 <a href="{PREFIX}/ep/{esc(ep)}" style="color:#fff">{esc(s['title'] or '(제목 생성 중)')}</a>
               </div>
               <div class="row">
-                <a class="btn pri sm" href="{PREFIX}/ep/{esc(ep)}">📋 제목 · 썸네일 문구 3개 · 대본 열기</a>
-                <a class="btn sm" href="{PREFIX}/ep/{esc(ep)}/produce">🎬 영상 제작</a>
+                <a class="btn {'pri' if s['status'] in ('컨펌 완료', '제작 중', '제작 완료') else ''} sm" href="{PREFIX}/ep/{esc(ep)}/produce">🚀 영상 편집 · 제작 화면</a>
+                <a class="btn {'sm' if s['status'] in ('컨펌 완료', '제작 중', '제작 완료') else 'pri sm'}" href="{PREFIX}/ep/{esc(ep)}">📋 제목 · 썸네일 문구 3개 · 대본 열기</a>
                 <a class="btn sm" href="{PREFIX}/history">📺 유튜브 올리기</a>
               </div>
             </div>
@@ -1053,6 +1057,22 @@ def render_ep_detail(ep):
         f"</div>"
         for f in sk_ui["features"]
     )
+    all_confirmed = bool(c_title and c_thumb and c_script)
+    prod_hero_top = f"""
+    <div class="guide-hero" style="margin-top:8px;margin-bottom:14px">
+      <div>
+        <div class="gh-step">{'✅ 컨펌 완료 · 바로 영상 편집 가능' if all_confirmed else f'진행 상태 · 제목({"✓" if c_title else "미확정"}) · 썸네일({"✓" if c_thumb else "미확정"}) · 대본({confirmed_sec_cnt}/{len(sec_blocks)})'}</div>
+        <div class="gh-title">{'컨펌한 제목·썸네일·대본 그대로 1~8단계 영상 편집을 시작하세요' if all_confirmed else '제목 · 썸네일 · 대본을 컨펌한 뒤 바로 영상 편집을 시작할 수 있습니다'}</div>
+        <div class="gh-desc">이 PC에서 직접 1단계(장면 매칭) → 3단계(로직남 음성·자막) → 6단계(HyperFrames 그래픽) → 8단계(최종 완성본)까지 자동 렌더링합니다.</div>
+      </div>
+      <div class="row" style="gap:10px">
+        <button type="button" id="btn_produce_top" class="pri" style="min-height:54px;font-size:18px;padding:0 24px" {"disabled" if (any_stage_running or not c_script) else ""} onclick="this.disabled=true;this.textContent='⏳ 1~8단계 영상 편집 시작 중...';api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
+          {"⏳ 영상 제작 진행 중... (현황 보기 →)" if any_stage_running else ("🚀 컨펌한 내용대로 1~8단계 영상 편집 시작 →" if c_script else "🔒 대본 컨펌 후 영상 편집 가능")}
+        </button>
+        <a class="btn" style="min-height:54px;font-size:16.5px" href="{PREFIX}/ep/{esc(ep)}/produce">🎬 단계별 편집 화면 열기 →</a>
+      </div>
+    </div>
+    """
     body = f"""
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
       {render_ep_switcher(ep, "")}
@@ -1061,6 +1081,7 @@ def render_ep_detail(ep):
         <button type="button" class="sm" style="font-size:14.5px;min-height:42px" onclick="toast('바탕화면에 최종본 파일을 저장하고 브라우저로 엽니다...');api(P+'/api/ep/export_desktop',{{ep:'{esc(ep)}'}})">📂 바탕화면에 최종본 저장 · 열기</button>
       </div>
     </div>
+    {prod_hero_top}
     {gen_banner}
 
     <!-- ① 유튜브 제목 -->
@@ -1232,6 +1253,19 @@ def render_ep_detail(ep):
           {sk_feature_rows}
         </div>
       </details>
+    </div>
+
+    <div class="guide-hero" style="margin-top:16px">
+      <div>
+        <div class="gh-step">다음 단계 · 영상 편집 및 렌더링</div>
+        <div class="gh-title">확인 끝났다면 버튼 한 번으로 1~8단계 영상 편집을 시작하세요</div>
+      </div>
+      <div class="row" style="gap:10px">
+        <button type="button" id="btn_produce_bottom" class="pri" style="min-height:54px;font-size:18px;padding:0 24px" {"disabled" if (any_stage_running or not c_script) else ""} onclick="this.disabled=true;this.textContent='⏳ 1~8단계 영상 편집 시작 중...';api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
+          {"⏳ 영상 제작 진행 중... (현황 보기 →)" if any_stage_running else ("🚀 컨펌한 내용대로 1~8단계 영상 편집 시작 →" if c_script else "🔒 대본 컨펌 후 영상 편집 가능")}
+        </button>
+        <a class="btn" style="min-height:54px;font-size:16.5px" href="{PREFIX}/ep/{esc(ep)}/produce">🎬 단계별 편집 화면 열기 →</a>
+      </div>
     </div>
     """
     return page_wrap(f"{ep.upper()} 제목 · 썸네일 · 대본", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if (gen_running or any_stage_running) else 0)

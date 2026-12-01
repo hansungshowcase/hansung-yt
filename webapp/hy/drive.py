@@ -72,13 +72,18 @@ def list_folder(folder_id):
 
 
 def check():
-    """새 파일 목록만 본다(내려받지 않음)."""
+    """새 파일 또는 로컬에 실제 파일이 없는 누락 파일 목록을 확인한다(내려받지 않음)."""
     known = known_ids()
     res = []
     for f in folders():
         try:
             items = list_folder(f["id"])
-            new = [(i, n) for i, n in items if i not in known]
+            dst_dir = C.SOURCE / ("drive_" + f["id"][:5])
+            new = []
+            for i, n in items:
+                local_p = dst_dir / _safe_name(n)
+                if (i not in known) or (not local_p.exists()) or local_p.stat().st_size == 0:
+                    new.append((i, n))
             res.append({"folder": f["id"], "note": f["note"], "total": len(items), "new": new, "error": ""})
         except Exception as e:  # noqa: BLE001
             res.append({"folder": f["id"], "note": f["note"], "total": 0, "new": [], "error": str(e)[:200]})
