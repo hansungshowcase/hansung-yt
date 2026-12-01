@@ -2081,6 +2081,11 @@ def _visual_engine(ep):
     return "dalbee" if v == "dalbee" else "collage"
 
 
+def default_sub_style(ep):
+    """자막 기본값 (크기, 아래 여백). 콜라주는 레퍼런스 실측(상자 중심 높이 89%)에 맞춘다."""
+    return (23, 53) if _visual_engine(ep) == "collage" else (19, 24)
+
+
 def _section_seg_dur(idx, section_timings):
     st_item = section_timings[idx]
     nxt = float(section_timings[idx + 1]["start_sec"]) if idx + 1 < len(section_timings) else float(st_item["end_sec"])
@@ -2533,8 +2538,9 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     meta = C.read_json(ed / "meta.json", {}) or {}
     style_ov = meta.get("produce_style_overrides") or {}
     collage = _visual_engine(ep) == "collage"
-    sub_fontsize = int(style_ov.get("sub_fontsize") or (21 if collage else 19))
-    sub_margin_v = int(style_ov.get("sub_margin_v") or (44 if collage else 24))
+    base_size, base_margin = default_sub_style(ep)
+    sub_fontsize = int(style_ov.get("sub_fontsize") or base_size)
+    sub_margin_v = int(style_ov.get("sub_margin_v") or base_margin)
     bgm_vol = float(style_ov.get("bgm_volume") if style_ov.get("bgm_volume") is not None else 0.07)
 
     concat_f = w / "final_concat.txt"
@@ -2786,9 +2792,9 @@ def start_partial_reedit(ep, payload):
         if payload.get("sub_fontsize"):
             st_ov["sub_fontsize"] = max(13, min(30, int(payload["sub_fontsize"])))
         elif "크게" in fb_txt:
-            st_ov["sub_fontsize"] = min(28, int(st_ov.get("sub_fontsize") or 19) + 3)
+            st_ov["sub_fontsize"] = min(28, int(st_ov.get("sub_fontsize") or default_sub_style(ep)[0]) + 3)
         elif "작게" in fb_txt:
-            st_ov["sub_fontsize"] = max(14, int(st_ov.get("sub_fontsize") or 19) - 2)
+            st_ov["sub_fontsize"] = max(14, int(st_ov.get("sub_fontsize") or default_sub_style(ep)[0]) - 2)
         if payload.get("bgm_volume") is not None and str(payload.get("bgm_volume")) != "":
             st_ov["bgm_volume"] = max(0.0, min(0.25, float(payload["bgm_volume"])))
         elif "배경음" in fb_txt and ("작게" in fb_txt or "줄여" in fb_txt):

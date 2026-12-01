@@ -1296,7 +1296,8 @@ def render_produce(ep):
     all_mov_names = sorted({p.name for p in (list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")))})
     meta = G.get_meta(ep)
     style_ov = meta.get("produce_style_overrides") or {}
-    cur_sub_sz = int(style_ov.get("sub_fontsize") or 19)
+    base_sub_sz = S.default_sub_style(ep)[0]
+    cur_sub_sz = int(style_ov.get("sub_fontsize") or base_sub_sz)
     cur_bgm_vol = float(style_ov.get("bgm_volume") if style_ov.get("bgm_volume") is not None else 0.07)
 
     # 1) 순서대로 진행되는 8단계 실시간 보드 (접지 않고 1~8단계 순서대로 한눈에 표시!)
@@ -1485,7 +1486,7 @@ def render_produce(ep):
             <div class="muted" style="font-size:13px;margin-top:4px">1~7단계(음성·그래픽·실사)는 그대로 두고 최종 자막·배경음만 다시 입힙니다.</div>
             <div class="r2" style="gap:8px;margin-top:10px">
               <div>
-                <label class="muted" style="font-size:13px">하단 자막 크기 (기본 19)</label>
+                <label class="muted" style="font-size:13px">하단 자막 크기 (기본 {base_sub_sz})</label>
                 <input type="number" id="re_sub_sz" value="{cur_sub_sz}" min="14" max="28" style="margin-top:4px">
               </div>
               <div>
@@ -1561,7 +1562,7 @@ def render_produce(ep):
           return;
         }}
       }} else {{
-        payload.sub_fontsize = parseInt(document.getElementById('re_sub_sz').value || '19', 10);
+        payload.sub_fontsize = parseInt(document.getElementById('re_sub_sz').value || document.getElementById('re_sub_sz').defaultValue, 10);
         payload.bgm_volume = parseFloat(document.getElementById('re_bgm_vol').value || '0.07');
         payload.feedback = document.getElementById('re_global_fb').value.trim() || ('자막 '+payload.sub_fontsize+'pt · BGM '+payload.bgm_volume);
       }}

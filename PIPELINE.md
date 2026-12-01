@@ -69,7 +69,7 @@
    - **컷아웃 관리**: 실물은 `episodes/epNN/work/cutouts/`, 사물은 `source/cutouts/`(에피소드 공용)에 만든다. 내용이 맞지 않는 그림은 그 폴더 `manifest.json` 항목에 `"reject": true` 를 넣으면 다시 쓰지 않는다. **새 편은 6단계 뒤 컷아웃을 눈으로 확인한다.** 자막 낱말 사전은 `collage_scene.LEXICON` 뒤에 추가만 한다.
    - 옛 다크 스튜디오 화면은 `meta.json > produce_style_overrides.visual_engine = "dalbee"` 로만 켠다.
 7. **Mixkit 음악·효과음**: 잔잔한 배경음 + 장면 와이프마다 전환 효과음. 출처 기록.
-8. **ffmpeg 한 번에 출력**: 섹션별 콜라주 바탕에 실물 영상 얹기(`timeline/seg_NN_b1_collage.mp4`) + 자막(**불투명 검정 박스 + 흰 Pretendard Bold 1줄, 54px, 아래 여백 72px, `.ass` 1920×1080**) + 오디오(내레이션 `-16 LUFS` loudnorm + BGM + 전환 효과음) → 1920x1080 30fps H.264, `final.mp4`.
+8. **ffmpeg 한 번에 출력**: 섹션별 콜라주 바탕에 실물 영상 얹기(`timeline/seg_NN_b1_collage.mp4`) + 자막(**불투명 검정 박스 + 흰 Pretendard Bold 1줄, 59px, 아래 여백 87px, `.ass` 1920×1080**) + 오디오(내레이션 `-16 LUFS` loudnorm + BGM + 전환 효과음) → 1920x1080 30fps H.264, `final.mp4`.
 
 ## 목소리 (로직남)
 - HeyGen 음성만 생성 API `POST https://api.heygen.com/v3/models/audio/tts`
