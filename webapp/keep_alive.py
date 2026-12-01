@@ -14,14 +14,14 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PORT = 47870
-GUARD_PORT = 47879
-DETACHED_FLAGS = 0x08000000 | 0x00000008  # CREATE_NO_WINDOW | DETACHED_PROCESS
+PORT = int(os.environ.get("HANSUNG_PORT", "47870"))
+GUARD_PORT = int(os.environ.get("HANSUNG_GUARD_PORT", "47879"))
+DETACHED_FLAGS = (0x08000000 | 0x00000008) if os.name == "nt" else 0
 
 
 def _pythonw_exe() -> str:
     exe = sys.executable
-    if exe.lower().endswith("python.exe"):
+    if os.name == "nt" and exe.lower().endswith("python.exe"):
         cand = exe[:-10] + "pythonw.exe"
         if os.path.exists(cand):
             return cand
@@ -53,14 +53,20 @@ def _ping_ok() -> bool:
 
 def _kill_hung_server():
     try:
-        out = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
-             f"(Get-NetTCPConnection -LocalPort {PORT} -State Listen -ErrorAction SilentlyContinue).OwningProcess"],
-            capture_output=True, text=True, creationflags=0x08000000
-        ).stdout.split()
-        for pid in set(out):
-            if pid.isdigit() and int(pid) > 0:
-                subprocess.run(["taskkill", "/PID", pid, "/F"], capture_output=True, creationflags=0x08000000)
+        if os.name == "nt":
+            out = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 f"(Get-NetTCPConnection -LocalPort {PORT} -State Listen -ErrorAction SilentlyContinue).OwningProcess"],
+                capture_output=True, text=True, creationflags=0x08000000
+            ).stdout.split()
+            for pid in set(out):
+                if pid.isdigit() and int(pid) > 0:
+                    subprocess.run(["taskkill", "/PID", pid, "/F"], capture_output=True, creationflags=0x08000000)
+        else:
+            out = subprocess.run(["lsof", "-ti", f"tcp:{PORT}"], capture_output=True, text=True).stdout.split()
+            for pid in set(out):
+                if pid.isdigit() and int(pid) > 0:
+                    subprocess.run(["kill", "-9", pid], capture_output=True)
     except Exception:
         pass
 
@@ -70,6 +76,7 @@ def _spawn_server():
     log_f = open(HERE / "logs" / "server.out.log", "ab")
     err_f = open(HERE / "logs" / "server.err.log", "ab")
     env = dict(os.environ, PYTHONUTF8="1")
+    popen_kw = {"creationflags": DETACHED_FLAGS} if os.name == "nt" else {"start_new_session": True}
     subprocess.Popen(
         [_pythonw_exe(), "-X", "utf8", str(HERE / "server.py")],
         cwd=str(HERE),
@@ -77,7 +84,7 @@ def _spawn_server():
         stdin=subprocess.DEVNULL,
         stdout=log_f,
         stderr=err_f,
-        creationflags=DETACHED_FLAGS,
+        **popen_kw,
     )
 
 

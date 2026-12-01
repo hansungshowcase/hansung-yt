@@ -3,6 +3,8 @@
 import datetime as dt
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -13,8 +15,37 @@ WEBAPP = Path(__file__).resolve().parent.parent          # hansung_yt/webapp
 ROOT = WEBAPP.parent                                     # hansung_yt
 SOURCE = ROOT / "source"
 TOOLS = ROOT / "tools"
+ASSETS = WEBAPP / "assets"
+
+
+def _load_dotenv():
+    """프로젝트 루트(.env) 및 webapp/.env 를 외부 패키지 없이 자동 로드한다."""
+    for env_file in (ROOT / ".env", WEBAPP / ".env"):
+        if not env_file.is_file():
+            continue
+        try:
+            for raw in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                ln = raw.strip()
+                if not ln or ln.startswith("#"):
+                    continue
+                if ln.startswith("export "):
+                    ln = ln[7:].strip()
+                if "=" not in ln:
+                    continue
+                k, v = ln.split("=", 1)
+                k = k.strip()
+                v = v.strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+                    v = v[1:-1]
+                if k and k not in os.environ:
+                    os.environ[k] = v
+        except Exception:
+            pass
+
+
+_load_dotenv()
+
 if os.environ.get("VERCEL"):
-    import shutil
     _TMP_BASE = Path("/tmp/hansung_yt")
     EPISODES = _TMP_BASE / "episodes"
     STATE = _TMP_BASE / "state"
@@ -34,16 +65,68 @@ else:
     LOGS = WEBAPP / "logs"
     UPLOADS = SOURCE / "drive_uploads"
 
-_WIN_PY = Path(r"C:\Users\123123\AppData\Local\Programs\Python\Python313\python.exe")
-PYTHON = str(_WIN_PY) if _WIN_PY.exists() else sys.executable
-FFMPEG_DIR = r"C:\Users\123123\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0.2-full_build\bin"
-CRED_PS1 = Path.home() / ".claude" / "tools" / "cred.ps1"
-HYPERFRAMES = Path(r"C:\Users\123123\AgentWork\logicnam_insta\tools\hyperframes")
-_LOCAL_FONTS = Path(r"C:\Users\123123\AgentWork\logicnam_insta\fonts")
-FONT_DIR = _LOCAL_FONTS if _LOCAL_FONTS.exists() else (WEBAPP / "fonts")
+
+def _resolve_python() -> str:
+    """현재 실행 중인 Python 인터프리터를 기준으로 콘솔용 python 경로를 결정한다(어떤 PC에서도 동작)."""
+    exe = sys.executable or shutil.which("python3") or shutil.which("python") or "python"
+    if os.name == "nt" and exe.lower().endswith("pythonw.exe"):
+        cand = exe[:-11] + "python.exe"
+        if os.path.exists(cand):
+            return cand
+    return exe
+
+
+def _resolve_ffmpeg_dir() -> str:
+    """환경변수 → PATH(shutil.which) → OS별 표준 설치 경로(WinGet/Homebrew 등) 순서로 ffmpeg 폴더를 찾는다."""
+    env_dir = (os.environ.get("FFMPEG_DIR") or "").strip()
+    if env_dir and Path(env_dir).is_dir():
+        return env_dir
+    found = shutil.which("ffmpeg")
+    if found:
+        return str(Path(found).resolve().parent)
+    if os.name == "nt":
+        winget_root = Path.home() / "AppData" / "Local" / "Microsoft" / "WinGet" / "Packages"
+        if winget_root.is_dir():
+            for exe in sorted(winget_root.glob("Gyan.FFmpeg*/*/bin/ffmpeg.exe"), reverse=True):
+                return str(exe.parent)
+            for exe in sorted(winget_root.glob("Gyan.FFmpeg*/**/ffmpeg.exe"), reverse=True):
+                return str(exe.parent)
+        for cand in (Path(r"C:\ffmpeg\bin"), Path(r"C:\Program Files\ffmpeg\bin")):
+            if (cand / "ffmpeg.exe").is_file():
+                return str(cand)
+    else:
+        for cand in (Path("/opt/homebrew/bin"), Path("/usr/local/bin"), Path("/usr/bin")):
+            if (cand / "ffmpeg").is_file():
+                return str(cand)
+    return ""
+
+
+def _resolve_dir_candidates(env_key: str, *candidates: Path) -> Path:
+    env_v = (os.environ.get(env_key) or "").strip()
+    if env_v:
+        return Path(env_v)
+    for c in candidates:
+        if c.exists():
+            return c
+    return candidates[0]
+
+
+PYTHON = _resolve_python()
+FFMPEG_DIR = _resolve_ffmpeg_dir()
+CRED_PS1 = Path(os.environ.get("CRED_PS1_PATH") or (Path.home() / ".claude" / "tools" / "cred.ps1"))
+HYPERFRAMES = _resolve_dir_candidates(
+    "HYPERFRAMES_DIR",
+    ROOT / "tools" / "hyperframes",
+    ROOT.parent / "logicnam_insta" / "tools" / "hyperframes",
+)
+FONT_DIR = _resolve_dir_candidates(
+    "HANSUNG_FONT_DIR",
+    WEBAPP / "fonts",
+    ROOT.parent / "logicnam_insta" / "fonts",
+)
 
 # 로직남 목소리 (PIPELINE.md '목소리' 절)
-VOICE_ID = "10fade2c248642a5a0ad06c81408bb89"
+VOICE_ID = os.environ.get("HANSUNG_VOICE_ID") or "10fade2c248642a5a0ad06c81408bb89"
 TTS_FREE_MODEL = "heygen-voice-1-turbo-free"
 TTS_FREE_UNTIL = dt.date(2026, 11, 30)
 
@@ -51,20 +134,29 @@ TTS_FREE_UNTIL = dt.date(2026, 11, 30)
 def env():
     """하위 프로세스용 환경: ffmpeg 를 PATH 앞에, 출력은 UTF-8."""
     e = dict(os.environ)
-    e["PATH"] = FFMPEG_DIR + os.pathsep + e.get("PATH", "")
+    if FFMPEG_DIR:
+        e["PATH"] = FFMPEG_DIR + os.pathsep + e.get("PATH", "")
     e["PYTHONIOENCODING"] = "utf-8"
     e["PYTHONUTF8"] = "1"
     return e
 
 
 def ffmpeg():
-    p = Path(FFMPEG_DIR) / "ffmpeg.exe"
-    return str(p) if p.exists() else "ffmpeg"
+    exe = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+    if FFMPEG_DIR:
+        p = Path(FFMPEG_DIR) / exe
+        if p.exists():
+            return str(p)
+    return shutil.which("ffmpeg") or "ffmpeg"
 
 
 def ffprobe():
-    p = Path(FFMPEG_DIR) / "ffprobe.exe"
-    return str(p) if p.exists() else "ffprobe"
+    exe = "ffprobe.exe" if os.name == "nt" else "ffprobe"
+    if FFMPEG_DIR:
+        p = Path(FFMPEG_DIR) / exe
+        if p.exists():
+            return str(p)
+    return shutil.which("ffprobe") or "ffprobe"
 
 
 def now_iso():
@@ -75,16 +167,48 @@ def now_ko():
     return dt.datetime.now().strftime("%Y-%m-%d %H:%M")
 
 
+_CRED_ENV_ALIASES = {
+    ("gemini", "api"): ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    ("heygen", "api"): ("HEYGEN_API_KEY",),
+    ("elevenlabs", "api"): ("ELEVENLABS_API_KEY",),
+    ("unsplash", "api"): ("UNSPLASH_ACCESS_KEY", "UNSPLASH_API_KEY"),
+    ("pexels", "api"): ("PEXELS_API_KEY",),
+    ("posty", "api"): ("POSTY_API_KEY",),
+    ("posty", "health-read"): ("POSTY_HEALTH_READ", "POSTY_READ_KEY", "POSTY_API_KEY"),
+    ("hansung-youtube", "client_id"): ("HANSUNG_YT_CLIENT_ID", "YOUTUBE_CLIENT_ID"),
+    ("hansung-youtube", "client_secret"): ("HANSUNG_YT_CLIENT_SECRET", "YOUTUBE_CLIENT_SECRET"),
+    ("hansung-youtube", "refresh_token"): ("HANSUNG_YT_REFRESH_TOKEN", "YOUTUBE_REFRESH_TOKEN"),
+    ("google-oauth-app", "client_id"): ("GOOGLE_OAUTH_CLIENT_ID", "YOUTUBE_CLIENT_ID"),
+    ("google-oauth-app", "client_secret"): ("GOOGLE_OAUTH_CLIENT_SECRET", "YOUTUBE_CLIENT_SECRET"),
+}
+
+
 def cred_get(service, user):
-    """cred.ps1 get 래퍼. 값은 메모리에서만 쓰고 출력·로그에 남기지 않는다. 없으면 None."""
-    try:
-        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(CRED_PS1), "get", service, user],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
-        v = (r.stdout or "").strip()
-        if r.returncode == 0 and v and "not found" not in v.lower() and "없" not in v:
+    """환경변수(.env 포함) 우선 조회 → 없으면 Windows cred.ps1 fallback.
+    어떤 OS/PC에서도 .env 만 있으면 동작하며, 값은 메모리에서만 쓰고 로그에 남기지 않는다."""
+    s_key = str(service or "").strip().lower()
+    u_key = str(user or "").strip().lower()
+    env_cands = list(_CRED_ENV_ALIASES.get((s_key, u_key), ()))
+    norm_s = re.sub(r"[^A-Z0-9]+", "_", s_key.upper()).strip("_")
+    norm_u = re.sub(r"[^A-Z0-9]+", "_", u_key.upper()).strip("_")
+    if norm_s and norm_u:
+        env_cands.extend([f"{norm_s}_{norm_u}", f"HANSUNG_{norm_s}_{norm_u}"])
+    for ek in env_cands:
+        v = (os.environ.get(ek) or "").strip()
+        if v:
             return v
-    except Exception:  # noqa: BLE001
-        pass
+
+    if os.name == "nt" and CRED_PS1.is_file():
+        try:
+            r = subprocess.run(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(CRED_PS1), "get", service, user],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
+            )
+            v = (r.stdout or "").strip()
+            if r.returncode == 0 and v and "not found" not in v.lower() and "없" not in v:
+                return v
+        except Exception:  # noqa: BLE001
+            pass
     return None
 
 

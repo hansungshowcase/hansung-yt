@@ -8,9 +8,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PORT = 47870
-GUARD_PORT = 47879
-DETACHED_FLAGS = 0x08000000 | 0x00000008
+PORT = int(os.environ.get("HANSUNG_PORT", "47870"))
+GUARD_PORT = int(os.environ.get("HANSUNG_GUARD_PORT", "47879"))
+DETACHED_FLAGS = (0x08000000 | 0x00000008) if os.name == "nt" else 0
 
 
 def _is_listening(p: int) -> bool:
@@ -27,7 +27,7 @@ def _is_listening(p: int) -> bool:
 
 def _pythonw() -> str:
     exe = sys.executable
-    if exe.lower().endswith("python.exe"):
+    if os.name == "nt" and exe.lower().endswith("python.exe"):
         cand = exe[:-10] + "pythonw.exe"
         if os.path.exists(cand):
             return cand
@@ -38,6 +38,7 @@ def ensure_all():
     env = dict(os.environ, PYTHONUTF8="1")
     pyw = _pythonw()
     (HERE / "logs").mkdir(parents=True, exist_ok=True)
+    popen_kw = {"creationflags": DETACHED_FLAGS} if os.name == "nt" else {"start_new_session": True}
 
     if not _is_listening(PORT):
         log_f = open(HERE / "logs" / "server.out.log", "ab")
@@ -46,7 +47,7 @@ def ensure_all():
             [pyw, "-X", "utf8", str(HERE / "server.py")],
             cwd=str(HERE), env=env,
             stdin=subprocess.DEVNULL, stdout=log_f, stderr=err_f,
-            creationflags=DETACHED_FLAGS,
+            **popen_kw,
         )
 
     if not _is_listening(GUARD_PORT):
@@ -54,7 +55,7 @@ def ensure_all():
             [pyw, "-X", "utf8", str(HERE / "keep_alive.py")],
             cwd=str(HERE), env=env,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            creationflags=DETACHED_FLAGS,
+            **popen_kw,
         )
 
 

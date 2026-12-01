@@ -1,0 +1,3 @@
+Mixkit Music Free License (상업적 이용 가능) https://mixkit.co/license/#musicFree
+calm https://assets.mixkit.co/music/443/443.mp3
+upbeat https://assets.mixkit.co/music/644/644.mp3

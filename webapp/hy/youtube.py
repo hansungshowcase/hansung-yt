@@ -58,8 +58,8 @@ def _save_oauth_persist(cid, sec, rt):
 
 
 def cred_set(service, user, secret_val):
-    """cred.ps1 set 래퍼 (표준입력으로 비밀값 전달)."""
-    if not secret_val:
+    """cred.ps1 set 래퍼 (Windows 전용, cred.ps1 없는 다른 PC에서는 조용히 건너뛰고 youtube_oauth_persist.json 사용)."""
+    if not secret_val or os.name != "nt" or not C.CRED_PS1.is_file():
         return False
     try:
         r = subprocess.run(
@@ -407,11 +407,19 @@ def disconnect_account():
     saved = C.read_json(ACCOUNT_STATE_FILE, {}) or {}
     saved["selected_posty_channel_id"] = ""
     C.write_json(ACCOUNT_STATE_FILE, saved)
+    if os.name == "nt" and C.CRED_PS1.is_file():
+        try:
+            subprocess.run(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(C.CRED_PS1), "del", CRED_SERVICE, "refresh_token"],
+                capture_output=True, text=True, timeout=15
+            )
+        except Exception:
+            pass
     try:
-        subprocess.run(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(C.CRED_PS1), "del", CRED_SERVICE, "refresh_token"],
-            capture_output=True, text=True, timeout=15
-        )
+        if OAUTH_BACKUP_FILE.exists():
+            persisted = C.read_json(OAUTH_BACKUP_FILE, {}) or {}
+            persisted["refresh_token"] = ""
+            C.write_json(OAUTH_BACKUP_FILE, persisted)
     except Exception:
         pass
     _YT_MEM_CACHE["at"] = 0.0

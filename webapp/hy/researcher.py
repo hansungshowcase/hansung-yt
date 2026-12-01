@@ -9,7 +9,9 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
+import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -17,8 +19,34 @@ from pathlib import Path
 from . import common as C
 from . import router as RT
 
-VOLUME_CACHE_PATH = Path(r"C:\Users\123123\AgentWork\hansung-cafe-keywords\pool\volume_cache.json")
-YTDLP_EXE = Path(r"C:\Users\123123\AppData\Local\Programs\Python\Python313\Scripts\yt-dlp.exe")
+
+def _resolve_volume_cache() -> Path:
+    env_p = (os.environ.get("VOLUME_CACHE_PATH") or "").strip()
+    if env_p:
+        return Path(env_p)
+    for cand in (
+        C.ROOT / "research" / "volume_cache.json",
+        C.ROOT.parent / "hansung-cafe-keywords" / "pool" / "volume_cache.json",
+    ):
+        if cand.is_file():
+            return cand
+    return C.ROOT / "research" / "volume_cache.json"
+
+
+def _resolve_ytdlp() -> Path:
+    env_p = (os.environ.get("YTDLP_EXE") or "").strip()
+    if env_p:
+        return Path(env_p)
+    found = shutil.which("yt-dlp")
+    if found:
+        return Path(found)
+    py_dir = Path(C.PYTHON).resolve().parent
+    cand = py_dir / ("Scripts/yt-dlp.exe" if os.name == "nt" else "yt-dlp")
+    return cand
+
+
+VOLUME_CACHE_PATH = _resolve_volume_cache()
+YTDLP_EXE = _resolve_ytdlp()
 RESEARCH_DIR = C.ROOT / "research"
 FACTS_BANK_PATH = RESEARCH_DIR / "facts_bank.json"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"}
