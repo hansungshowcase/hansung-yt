@@ -722,23 +722,38 @@ def render_ep_detail(ep):
     gen_running = (gen_state == "running")
 
     # --- ① 유튜브 제목 ---
-    cands = meta.get("title_candidates") or ([s["title"]] if s["title"] else [])
-    if s["title"] and s["title"] not in cands:
-        cands = [s["title"]] + cands
-    cand_rows = "".join(
-        f"""<div class="cand-item {'on' if c == s['title'] else ''}" onclick="document.getElementById('title_inp').value={json.dumps(c, ensure_ascii=False)};api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:{json.dumps(c, ensure_ascii=False)}}},'reload')">
-          <span class="bd {'ok' if c == s['title'] else 'unk'}">{idx+1}</span>
-          <span style="font-weight:800;flex:1">{esc(c)}</span>
-          {"<span class='bd ok'>선택됨</span>" if c == s["title"] else ""}
-        </div>"""
-        for idx, c in enumerate(cands)
-    )
+    cands = [SK.strip_title_clutter(x) for x in (meta.get("title_candidates") or ([s["title"]] if s["title"] else [])) if str(x).strip()]
+    cur_clean_title = SK.strip_title_clutter(s["title"])
+    if cur_clean_title and cur_clean_title not in cands:
+        cands = [cur_clean_title] + cands
+    detail_map = {
+        SK.strip_title_clutter(d.get("title", "")): d
+        for d in (meta.get("title_details") or [])
+        if isinstance(d, dict) and d.get("title")
+    }
+    cand_rows_list = []
+    for idx, c in enumerate(cands):
+        is_sel = (c == cur_clean_title or c == s["title"])
+        d_info = detail_map.get(c) or {}
+        mech_lbl = d_info.get("mechanism") or SK.classify_title_hook_mechanism(c, fallback_idx=idx)
+        js_c = json.dumps(c, ensure_ascii=False)
+        cand_rows_list.append(
+            f"""<div class="cand-item {'on' if is_sel else ''}" style="cursor:pointer" onclick="document.getElementById('title_inp').value={esc(js_c, True)};api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:{esc(js_c, True)}}},'reload')">
+              <span class="bd {'ok' if is_sel else 'unk'}">{idx+1}</span>
+              <span class="sk-chip" style="margin:0;font-size:12px;padding:2px 8px">{esc(mech_lbl)}</span>
+              <span style="font-weight:800;flex:1;font-size:16.5px">{esc(c)}</span>
+              <button type="button" class="sm {'ok' if is_sel else 'pri'}" style="min-height:32px;font-size:13px;padding:0 12px" onclick="event.stopPropagation();document.getElementById('title_inp').value={esc(js_c, True)};api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:{esc(js_c, True)}}},'reload')">
+                {"✓ 선택됨" if is_sel else "이 제목 선택"}
+              </button>
+            </div>"""
+        )
+    cand_rows = "".join(cand_rows_list)
 
     # --- ② 썸네일 문구 3개 (A / B / C) ---
     t_vars = meta.get("thumb_variants") or []
     chosen_tid = str(meta.get("chosen_thumb") or "A").upper()
     cur_tv = next((v for v in t_vars if str(v.get("id")).upper() == chosen_tid), t_vars[0] if t_vars else {
-        "id": "A", "label": "제조사", "quote_white": "가격만 보면 ", "quote_green": "후회합니다",
+        "id": "A", "label": "박사", "quote_white": "가격만 보면 ", "quote_green": "후회합니다",
         "line1": "정육 쇼케이스 사기 전", "line2": "꼭 봐야 할 '7가지'", "line2_color": "MINT"
     })
     ts_now = int(time.time())
@@ -748,6 +763,7 @@ def render_ep_detail(ep):
         except Exception:
             pass
 
+    click_angles_default = ("손실회피·경고형", "스펙비교·체크형", "현장기준·직설형")
     var_cards = []
     for idx, v in enumerate(t_vars[:3]):
         vid = str(v.get("id") or ("A", "B", "C")[idx]).upper()
@@ -757,10 +773,14 @@ def render_ep_detail(ep):
         q_txt = f"{v.get('quote_white','')}{v.get('quote_green','')}".strip()
         l1_txt = str(v.get("line1") or "").strip()
         l2_txt = str(v.get("line2") or "").strip()
+        ang_lbl = str(v.get("click_angle") or click_angles_default[idx % 3])
         var_cards.append(f"""
         <div class="{'v-on' if is_on else ''}" style="background:#12141a;padding:14px;border-radius:14px;border:2px solid {'#D4F25A' if is_on else '#282c36'}">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px">
-            <b style="font-size:18px;color:#D4F25A">썸네일 문구 {idx+1} ({esc(vid)}안)</b>
+          <div class="row" style="justify-content:space-between;margin-bottom:6px">
+            <div>
+              <b style="font-size:18px;color:#D4F25A">썸네일 문구 {idx+1} ({esc(vid)}안)</b>
+              <div style="font-size:12px;color:#9aa3b5;margin-top:2px">⚡ {esc(ang_lbl)}</div>
+            </div>
             <button type="button" class="sm {'pri' if is_on else ''}" onclick="api(P+'/api/ep/select_thumb',{{ep:'{esc(ep)}',variant_id:'{esc(vid)}'}},'reload')">
               {"✓ 선택됨" if is_on else "이 문구 선택"}
             </button>
@@ -890,21 +910,25 @@ def render_ep_detail(ep):
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:4px">
         <div>
-          <b style="font-size:20px;color:#D4F25A">① 유튜브 제목</b>
+          <b style="font-size:20px;color:#D4F25A">① 유튜브 제목 (언제든 다른 후보 선택 · 새로 뽑기 가능)</b>
           <div class="sk-bar">
+            <span class="sk-chip">⚡ hook-writer (5대 훅 메커니즘 코드 적용)</span>
             <span class="sk-chip">⚡ youtube-long-form (CHAIN)</span>
-            <span class="sk-chip">⚡ hook-writer (5대 훅 메커니즘)</span>
-            <span class="sk-chip">⚡ youtube-publishing-and-metadata (INDEX)</span>
+            <span class="sk-chip">⚡ youtube-publishing-and-metadata (INDEX 전진배치)</span>
             <span class="sk-chip">⚡ social-seo</span>
           </div>
         </div>
         <button type="button" class="{'ok' if c_title else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:{'false' if c_title else 'true'},auto_edit:{auto_edit_js}}},'reload')">
-          {"✓ 제목 확정됨" if c_title else "✓ 이 제목으로 확정"}
+          {"✓ 제목 확정됨 (클릭 시 해제)" if c_title else "✓ 이 제목으로 확정"}
         </button>
       </div>
       <div class="row" style="margin-bottom:8px">
-        <input type="text" id="title_inp" value="{esc(s['title'], True)}" style="flex:1;font-weight:800;font-size:17.5px;min-height:46px">
-        <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">제목 수정 저장</button>
+        <input type="text" id="title_inp" value="{esc(cur_clean_title or s['title'], True)}" style="flex:1;font-weight:800;font-size:17.5px;min-height:46px">
+        <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">직접 수정 저장</button>
+      </div>
+      <div class="row" style="margin-bottom:10px;padding:10px 12px;background:#161b12;border:1px solid #394a24;border-radius:10px;gap:8px">
+        <input type="text" id="title_regen_hint" placeholder="원하는 방향 입력 (선택사항 — 예: 가격 차이 강조 / 숫자 기준 강조 / 담백한 직설형)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
+        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="var btn=this;var h=document.getElementById('title_regen_hint').value.trim();btn.disabled=true;btn.textContent='⏳ 스킬로 5개 생성 중...';toast('hook-writer · CHAIN · INDEX 마케팅 스킬로 제목 5개를 새로 뽑는 중입니다...');api(P+'/api/ep/regenerate_titles',{{ep:'{esc(ep)}',hint:h}},'reload').catch(function(){{btn.disabled=false;btn.textContent='⚡ 마케팅 스킬로 제목 5개 다시 뽑기';}})">⚡ 마케팅 스킬로 제목 5개 다시 뽑기</button>
       </div>
       <div class="cand-list">{cand_rows}</div>
     </div>
@@ -921,8 +945,12 @@ def render_ep_detail(ep):
           </div>
         </div>
         <button type="button" class="{'ok' if c_thumb else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:{auto_edit_js}}},'reload')">
-          {"🔒 썸네일 확정됨 (잠금)" if thumb_locked else ("✓ 썸네일 확정됨" if c_thumb else "✓ 선택한 썸네일 확정")}
+          {"🔒 썸네일 확정됨 (클릭 시 잠금 해제)" if thumb_locked else ("✓ 썸네일 확정됨" if c_thumb else "✓ 선택한 썸네일 확정")}
         </button>
+      </div>
+      <div class="row" style="margin-bottom:10px;padding:10px 12px;background:#161b12;border:1px solid #394a24;border-radius:10px;gap:8px">
+        <input type="text" id="thumb_regen_hint" placeholder="원하는 썸네일 문구 톤 (선택사항 — 예: 더 짧고 강렬하게 / 스펙 숫자 강조)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
+        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="var btn=this;var h=document.getElementById('thumb_regen_hint').value.trim();btn.disabled=true;btn.textContent='⏳ CLICK 3안 렌더링 중...';toast('thumbnail-design(CLICK) 스킬로 썸네일 3종을 새로 설계·렌더링 중입니다...');api(P+'/api/ep/regenerate_thumbs',{{ep:'{esc(ep)}',hint:h}},'reload').catch(function(){{btn.disabled=false;btn.textContent='⚡ 마케팅 스킬로 썸네일 3안 다시 뽑기';}})">⚡ 마케팅 스킬로 썸네일 3안 다시 뽑기</button>
       </div>
       <div class="alt-grid">{"".join(var_cards)}</div>
 
@@ -1697,8 +1725,6 @@ class Handler(BaseHTTPRequestHandler):
                 ep = data.get("ep") or ""
                 if not C.valid_ep(ep):
                     return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
-                if str(ep).lower() == "ep01":
-                    return self._send_json({"ok": False, "error": "EP01은 확정 회차이므로 덮어쓰지 않습니다."})
                 meta = G.get_meta(ep)
                 kw = str(data.get("keyword") or meta.get("keyword") or "정육 쇼케이스").strip()
                 notes = str(data.get("notes") or meta.get("notes") or "").strip()
@@ -1713,6 +1739,30 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({
                     "ok": True,
                     "message": f"{ep.upper()} 회차를 클로드코드 마케팅 스킬 파이프라인으로 다시 생성하기 시작했습니다."
+                })
+
+            if path == PREFIX + "/api/ep/regenerate_titles":
+                ep = data.get("ep") or ""
+                hint = str(data.get("hint") or "").strip()
+                if not C.valid_ep(ep):
+                    return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
+                scored = G.regenerate_titles_with_skills(ep, angle_hint=hint)
+                return self._send_json({
+                    "ok": True,
+                    "titles": scored,
+                    "message": f"마케팅 스킬(hook-writer·CHAIN·INDEX)로 새 핵심 제목 {len(scored)}개를 생성했습니다. 원하는 제목을 골라 확정해 주세요!"
+                })
+
+            if path == PREFIX + "/api/ep/regenerate_thumbs":
+                ep = data.get("ep") or ""
+                hint = str(data.get("hint") or "").strip()
+                if not C.valid_ep(ep):
+                    return self._send_json({"ok": False, "error": "올바른 회차가 아닙니다."})
+                variants = G.regenerate_thumbs_with_skills(ep, angle_hint=hint)
+                return self._send_json({
+                    "ok": True,
+                    "thumb_variants": variants,
+                    "message": f"마케팅 스킬(CLICK 프레임워크)로 새 썸네일 3안(A/B/C)을 생성·렌더링했습니다."
                 })
 
             if path == PREFIX + "/api/ep/confirm_section":
