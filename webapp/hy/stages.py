@@ -432,8 +432,8 @@ def start_pipeline(ep, start_num=1, auto_upload=None, upload_privacy=""):
         creationflags=flags
     )
     suffix = f" → 유튜브 자동 업로드({priv})" if do_upload else ""
-    _update_stage(ep, start_num, state="running", pid=proc.pid, started_at=C.now_iso(), ended_at="", msg=f"순차 편집 시작 ({start_num}~8단계{suffix})...")
-    return True, f"{ep.upper()} 순차 영상 제작({start_num}단계 → 8단계{suffix})을 시작했습니다 (PID {proc.pid})."
+    _update_stage(ep, start_num, state="running", pid=proc.pid, started_at=C.now_iso(), ended_at="", msg=f"최종 영상 자동 편집 진행 중{suffix}...")
+    return True, f"{ep.upper()} 최종 영상 자동 편집{suffix}을 시작했습니다. 완성되면 바로 화면에서 확인하고 피드백을 남기실 수 있습니다."
 
 
 # ---------------- 하위 프로세스 실제 실행부 (python -m hy.stages run <ep> <num>) ----------------
@@ -2364,6 +2364,7 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
             )
 
     final_mp4 = ed / "final.mp4"
+    tmp_final_mp4 = w / "final_encoding.mp4"
     srt_p = w / "narration.srt"
     if not srt_p.exists():
         srt_text, _ = _build_script_aligned_srt(section_timings)
@@ -2382,9 +2383,16 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
          "-map", "0:v:0", "-map", "1:a:0",
          "-vf", vf_final,
          "-c:v", "libx264", "-preset", "fast", "-crf", "19",
-         "-c:a", "copy", str(final_mp4)],
+         "-movflags", "+faststart",
+         "-c:a", "copy", str(tmp_final_mp4)],
         check=True, cwd=str(w), env=C.env(), creationflags=flags
     )
+    for _ in range(15):
+        try:
+            os.replace(tmp_final_mp4, final_mp4)
+            break
+        except PermissionError:
+            time.sleep(0.2)
     final_dur = _probe_duration(final_mp4)
     try:
         from . import generator as G
@@ -2757,7 +2765,7 @@ def _cli_run(ep, num):
         _log("완료: " + str(res_msg))
         _update_stage(ep, num, state="done", ended_at=C.now_iso(), msg=str(res_msg), pid=None)
         if num == 8 and (C.ep_dir(ep) / "final.mp4").exists():
-            E.set_status(ep, "제작 완료", "1~8단계 순차 편집 및 final.mp4 출력 완료")
+            E.set_status(ep, "제작 완료", "최종 영상(final.mp4) 출력 완료")
     except Exception as e:
         _log("오류: " + str(e))
         _update_stage(ep, num, state="error", ended_at=C.now_iso(), msg=str(e)[:240], pid=None)
@@ -2765,18 +2773,18 @@ def _cli_run(ep, num):
 
 
 def _cli_pipeline(ep, start_num=1, auto_upload=False, upload_privacy="unlisted"):
-    """start_num부터 8단계까지 순서대로 실행하며, auto_upload=True이면 8단계 완성 직후 유튜브 자동 업로드까지 이어서 실행한다."""
+    """내부 파이프라인을 끝까지 자동 실행해 최종 영상을 만들고, auto_upload=True이면 유튜브 자동 업로드까지 이어서 실행한다."""
     start_num = max(1, min(8, int(start_num or 1)))
-    E.set_status(ep, "제작 중", f"{start_num}~8단계 순차 편집 진행 중")
+    E.set_status(ep, "제작 중", "최종 영상 자동 편집 진행 중")
     for num in range(start_num, 9):
         rdy, rdy_msg = check_ready(ep, num)
         if not rdy:
-            _update_stage(ep, num, state="not_ready", ended_at=C.now_iso(), msg=f"순차 진행 대기 ({rdy_msg})", pid=None)
+            _update_stage(ep, num, state="not_ready", ended_at=C.now_iso(), msg=f"진행 대기 ({rdy_msg})", pid=None)
             sys.exit(0)
         lf = log_file(ep, num)
         lf.parent.mkdir(parents=True, exist_ok=True)
-        lf.write_text(f"[{C.now_iso()}] {ep.upper()} {num}단계 (순차 파이프라인) 시작\n", encoding="utf-8")
-        _update_stage(ep, num, state="running", pid=os.getpid(), started_at=C.now_iso(), ended_at="", msg="순차 실행 중...")
+        lf.write_text(f"[{C.now_iso()}] {ep.upper()} 최종 영상 편집 작업 시작\n", encoding="utf-8")
+        _update_stage(ep, num, state="running", pid=os.getpid(), started_at=C.now_iso(), ended_at="", msg="최종 영상 자동 편집 중...")
 
         def _log(msg, _lf=lf):
             line = f"[{C.now_iso()}] {msg}\n"
@@ -2788,7 +2796,7 @@ def _cli_pipeline(ep, start_num=1, auto_upload=False, upload_privacy="unlisted")
             _log("완료: " + str(res_msg))
             _update_stage(ep, num, state="done", ended_at=C.now_iso(), msg=str(res_msg), pid=None)
             if num == 8 and (C.ep_dir(ep) / "final.mp4").exists():
-                E.set_status(ep, "제작 완료", "1~8단계 순차 편집 및 final.mp4 출력 완료")
+                E.set_status(ep, "제작 완료", "최종 영상(final.mp4) 출력 완료")
                 if auto_upload:
                     from . import youtube as Y
                     _log(f"[자동 업로드] 유튜브 업로드 시작 (공개 범위: {upload_privacy})...")
