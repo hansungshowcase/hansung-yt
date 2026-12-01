@@ -773,53 +773,11 @@ def _render_create_form_card(preselect_rel=""):
         """)
 
     drv_grid_html = "".join(drv_cards) or "<div class='muted' style='padding:12px'>보관된 현장 영상이 없습니다.</div>"
-    sk_ui = SK.summary_for_ui()
-    sk_cnt = sk_ui["total_loaded_count"]
-    plug_names = ", ".join(p["name"] for p in (sk_ui.get("installed_plugins") or [])) or "미설치"
-    acfg = C.get_automation_config()
     return f"""
-    <div class="card" style="background:#141815;border-color:#2e4a2b">
-      <div class="row" style="justify-content:space-between;margin-bottom:8px">
-        <b style="font-size:17.5px;color:#D4F25A">⚡ 전 단계 자동화 설정 (기획 · 대본 · 편집 · 업로드)</b>
-        <button type="button" class="sm pri" style="min-height:38px;font-size:14px;padding:0 14px" onclick="toast('AI가 새 주제를 추천해 기획·대본 생성을 시작합니다...');api(P+'/api/ep/auto_plan',{{full_auto:document.getElementById('auto_full_btn_chk').checked}},null).then(function(j){{if(j&&j.ok&&j.ep)location.href=P+'/ep/'+j.ep;}})">🤖 AI 새 주제 자동 기획·생성</button>
-      </div>
-      <div class="row" style="gap:14px;font-size:14.5px;color:#dce1ec">
-        <label class="row" style="gap:6px;cursor:pointer">
-          <input type="checkbox" {"checked" if acfg.get("auto_plan_on_new_drive") else ""} onchange="api(P+'/api/automation/config',{{auto_plan_on_new_drive:this.checked}},null)">
-          <span>드라이브 새 영상 시 자동 기획</span>
-        </label>
-        <label class="row" style="gap:6px;cursor:pointer">
-          <input type="checkbox" {"checked" if acfg.get("auto_edit_on_confirm") else ""} onchange="api(P+'/api/automation/config',{{auto_edit_on_confirm:this.checked}},null)">
-          <span>3종 컨펌 완료 시 8단계 편집 자동 시작</span>
-        </label>
-        <label class="row" style="gap:6px;cursor:pointer">
-          <input type="checkbox" {"checked" if acfg.get("allow_paid_tts_default") else ""} onchange="api(P+'/api/automation/config',{{allow_paid_tts_default:this.checked}},null)">
-          <span>HeyGen 유료 음성 자동 승인</span>
-        </label>
-        <label class="row" style="gap:6px;cursor:pointer">
-          <input type="checkbox" {"checked" if acfg.get("auto_upload_on_produce") else ""} onchange="api(P+'/api/automation/config',{{auto_upload_on_produce:this.checked}},null)">
-          <span>완성 시 유튜브 자동 업로드</span>
-        </label>
-        <select style="width:140px;min-height:36px;font-size:14px;margin:0;padding:4px 8px" onchange="api(P+'/api/automation/config',{{auto_upload_privacy:this.value}},null)">
-          <option value="unlisted" {"selected" if acfg.get("auto_upload_privacy")=="unlisted" else ""}>일부공개(권장)</option>
-          <option value="private" {"selected" if acfg.get("auto_upload_privacy")=="private" else ""}>비공개</option>
-          <option value="public" {"selected" if acfg.get("auto_upload_privacy")=="public" else ""}>전체 공개</option>
-        </select>
-        <label class="row" style="gap:6px;cursor:pointer;margin-left:auto;color:#D4F25A;font-weight:700">
-          <input type="checkbox" id="auto_full_btn_chk">
-          <span>AI 추천 시 풀 자동(편집·업로드까지)</span>
-        </label>
-      </div>
-    </div>
-
     <div class="card srcbox">
-      <div class="sk-bar" style="margin-bottom:10px">
-        <span class="sk-chip">⚡ 원고 엔진: Gemini 4 Carbon (주력) + Neon 심판 · Claude Opus 5.5 (폴백)</span>
-        <span class="sk-chip">⚡ Claude Code 공식 플러그인: {esc(plug_names)}</span>
-        <span class="sk-chip">⚡ 마케팅·편집 번들 스킬 {sk_cnt}종 프롬프트 실제 주입 ON</span>
-        <span class="sk-chip">조사: audience-research · keyword-research · viral-reverse-engineering</span>
-        <span class="sk-chip">패키징: youtube-long-form(CHAIN) · hook-writer · thumbnail-design(CLICK)</span>
-        <span class="sk-chip">대본: TEACH · SCENE · STYLE · INDEX</span>
+      <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <b style="font-size:20px;color:#D4F25A">✨ 새 회차 만들기 (현장 영상 선택 → 제목 · 썸네일 · 대본 자동 생성)</b>
+        <button type="button" class="sm" style="background:#1e2612;border:1px solid #D4F25A;color:#D4F25A;min-height:40px;font-size:14.5px;padding:0 16px" onclick="toast('추천 주제로 새 회차 기획을 시작합니다...');api(P+'/api/ep/auto_plan',{{full_auto:false}},null).then(function(j){{if(j&&j.ok&&j.ep)location.href=P+'/ep/'+j.ep;}})">🤖 추천 주제로 바로 만들기</button>
       </div>
       <form onsubmit="createEpisodeForm(event)">
         <div class="row" style="justify-content:space-between">
@@ -1171,31 +1129,21 @@ def render_ep_detail(ep):
         f"</div>"
         for f in sk_ui["features"]
     )
-    seo_cfm = meta.get("seo_confirms") or {}
-    seo_desc_ok = bool(seo_cfm.get("description"))
-    seo_tags_ok = bool(seo_cfm.get("tags"))
-    seo_comm_ok = bool(seo_cfm.get("comment"))
-    seo_done_cnt = int(seo_desc_ok) + int(seo_tags_ok) + int(seo_comm_ok)
-    seo_all_ok = (seo_done_cnt == 3)
-    raw_tags_str = ", ".join(yt_meta.get("tags") or [])
-    raw_tags_chars = len(",".join(yt_meta.get("tags") or []))
     done_stage_cnt = sum(1 for x in st_list if x["state"] == "done")
     running_st_obj = next((x for x in st_list if x["state"] == "running"), None)
 
     top_edit_banner = f"""
     <div class="card" style="background:{'#1b2413' if any_stage_running else ('#122018' if s['has_final'] else '#161922')};border:2px solid {'#D4F25A' if any_stage_running else ('#28a762' if s['has_final'] else '#363d4f')};padding:14px 18px;margin-bottom:14px">
       <div class="row" style="justify-content:space-between;gap:12px">
-        <div>
-          <div class="row" style="gap:8px">
-            <span class="bd {'mk' if any_stage_running else ('ok' if s['has_final'] else 'wait')}">{'⏳ 현재 영상 편집 중' if any_stage_running else ('✓ 영상 제작 완료' if s['has_final'] else f'영상 편집 대기 ({done_stage_cnt}/8단계)')}</span>
-            <b style="font-size:18px;color:#D4F25A">{esc(f"현재 {running_st_obj['num']}단계 진행 중: {running_st_obj['msg']}" if running_st_obj else ("완성된 영상을 시청하거나 부분 재편집할 수 있습니다." if s["has_final"] else "대본·SEO 확인 후 오른쪽 버튼으로 바로 1~8단계 영상 편집을 시작하세요!"))}</b>
-          </div>
+        <div class="row" style="gap:8px">
+          <span class="bd {'mk' if any_stage_running else ('ok' if s['has_final'] else 'wait')}">{'⏳ 영상 제작 중' if any_stage_running else ('✓ 최종 영상 완성' if s['has_final'] else '영상 제작 전')}</span>
+          <b style="font-size:17.5px;color:#D4F25A">{esc(f"자동 제작 진행 중 ({done_stage_cnt}/8단계): {running_st_obj['msg']}" if running_st_obj else ("최종 영상이 완성되었습니다! 바로 보시면서 피드백으로 부분 수정할 수 있습니다." if s["has_final"] else "제목 · 썸네일 · 대본 · SEO 확인 후 영상을 제작하세요."))}</b>
         </div>
         <div class="row" style="gap:8px">
           <button type="button" class="pri sm" style="min-height:44px;font-size:15.5px;padding:0 18px" onclick="document.getElementById('sec_produce_5').scrollIntoView({{behavior:'smooth',block:'start'}})">
-            {"🎬 실시간 편집 현황 · 로그 바로 보기 ↓" if any_stage_running else ("🎬 완성된 영상 시청 · 부분 재편집 ↓" if s["has_final"] else "🎬 ⑤ 영상 편집 보드로 이동 ↓")}
+            {"🎬 제작 진행률 보기 ↓" if any_stage_running else ("🎬 완성된 최종 영상 보러 가기 ↓" if s["has_final"] else "🎬 영상 제작 영역으로 이동 ↓")}
           </button>
-          {"" if any_stage_running else f"<button type='button' class='ok sm' style='min-height:44px;font-size:15.5px;padding:0 18px' onclick=\"startOrScrollProduce('{esc(ep)}')\">🚀 1~8단계 영상 편집 바로 시작 →</button>"}
+          {"" if (any_stage_running or s["has_final"]) else f"<button type='button' class='ok sm' style='min-height:44px;font-size:15.5px;padding:0 18px' onclick=\"startOrScrollProduce('{esc(ep)}')\">🚀 영상 제작 시작하기 →</button>"}
         </div>
       </div>
     </div>
@@ -1205,8 +1153,8 @@ def render_ep_detail(ep):
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
       {render_ep_switcher(ep, "")}
       <div class="row">
-        <button type="button" class="sm" style="background:#1d2412;border:1px solid #D4F25A;color:#D4F25A;font-size:14.5px;min-height:42px" onclick="if(!confirm('{esc(ep.upper())} 회차를 클로드코드 마케팅 스킬({sk_ui['total_loaded_count']}종) 파이프라인으로 다시 생성하시겠습니까?'))return;toast('클로드코드 마케팅 스킬로 다시 생성 중입니다...');api(P+'/api/ep/regenerate_with_skills',{{ep:'{esc(ep)}'}},'reload')">⚡ 마케팅 스킬로 다시 생성</button>
-        <button type="button" class="sm" style="font-size:14.5px;min-height:42px" onclick="toast('바탕화면에 최종본 파일을 저장하고 브라우저로 엽니다...');api(P+'/api/ep/export_desktop',{{ep:'{esc(ep)}'}})">📂 바탕화면에 최종본 저장 · 열기</button>
+        <button type="button" class="sm" style="background:#1d2412;border:1px solid #D4F25A;color:#D4F25A;font-size:14.5px;min-height:42px" onclick="if(!confirm('{esc(ep.upper())} 회차의 제목·썸네일·대본을 새로 다시 생성할까요?'))return;toast('새로 생성 중입니다...');api(P+'/api/ep/regenerate_with_skills',{{ep:'{esc(ep)}'}},'reload')">🔄 회차 전체 다시 생성</button>
+        <button type="button" class="sm" style="font-size:14.5px;min-height:42px" onclick="toast('바탕화면에 최종본 파일을 저장합니다...');api(P+'/api/ep/export_desktop',{{ep:'{esc(ep)}'}})">📂 바탕화면에 대본 저장</button>
       </div>
     </div>
     {gen_banner}
@@ -1214,58 +1162,39 @@ def render_ep_detail(ep):
 
     <!-- ① 유튜브 제목 -->
     <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:4px">
-        <div>
-          <b style="font-size:20px;color:#D4F25A">① 유튜브 제목 (손실회피 · 후킹 카피라이팅 기본 탑재)</b>
-          <div class="sk-bar">
-            <span class="sk-chip">🔥 손실회피·후킹 카피라이팅 필수 ON</span>
-            <span class="sk-chip">⚡ hook-writer</span>
-            <span class="sk-chip">⚡ caption-writer (스크롤 정지 카피)</span>
-            <span class="sk-chip">⚡ contrarian-and-opinion (STAND 반박)</span>
-            <span class="sk-chip">⚡ before-after</span>
-            <span class="sk-chip">⚡ INDEX 전진배치</span>
-          </div>
-        </div>
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <b style="font-size:20px;color:#D4F25A">① 유튜브 제목</b>
         <button type="button" class="{'ok' if c_title else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:{'false' if c_title else 'true'},auto_edit:{auto_edit_js}}},'reload')">
-          {"✓ 제목 확정됨 (클릭 시 해제)" if c_title else "✓ 이 제목으로 확정"}
+          {"✓ 제목 컨펌됨 (클릭 시 해제)" if c_title else "✓ 이 제목으로 컨펌"}
         </button>
       </div>
       <div class="row" style="margin-bottom:8px">
         <input type="text" id="title_inp" value="{esc(cur_clean_title or s['title'], True)}" style="flex:1;font-weight:800;font-size:17.5px;min-height:46px">
-        <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">직접 수정 저장</button>
+        <button type="button" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">직접 수정 반영</button>
       </div>
       <div class="row" style="margin-bottom:10px;padding:10px 12px;background:#161b12;border:1px solid #394a24;border-radius:10px;gap:8px">
-        <input type="text" id="title_regen_hint" placeholder="원하는 후킹 톤 입력 (선택사항 — 예: 돈 날리는 손실 더 세게 / 초보 실수 반박형)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
-        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="var btn=this;var h=document.getElementById('title_regen_hint').value.trim();btn.disabled=true;btn.textContent='⏳ 카피 5안 생성 중...';toast('카피라이팅·손실회피 후킹 스킬로 제목 5개를 새로 뽑는 중입니다...');api(P+'/api/ep/regenerate_titles',{{ep:'{esc(ep)}',hint:h}},'reload').catch(function(){{btn.disabled=false;btn.textContent='⚡ 카피라이팅 스킬로 제목 5개 다시 뽑기';}})">⚡ 카피라이팅 스킬로 제목 5개 다시 뽑기</button>
+        <input type="text" id="title_regen_hint" placeholder="원하는 방향 입력 (선택사항 — 예: 손실회피 더 강하게 / 반전 질문형)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
+        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="var btn=this;var h=document.getElementById('title_regen_hint').value.trim();btn.disabled=true;btn.textContent='⏳ 제목 생성 중...';toast('새 제목 후보 5개를 생성 중입니다...');api(P+'/api/ep/regenerate_titles',{{ep:'{esc(ep)}',hint:h}},'reload').catch(function(){{btn.disabled=false;btn.textContent='⚡ 제목 5개 다시 뽑기';}})">⚡ 제목 5개 다시 뽑기</button>
       </div>
       <div class="cand-list">{cand_rows}</div>
     </div>
 
     <!-- ② 썸네일 문구 3개 -->
     <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:4px">
-        <div>
-          <b style="font-size:20px;color:#D4F25A">② 썸네일 문구 3개 (A / B / C — 손실회피 · 0.8초 후킹 카피)</b>
-          <div class="sk-bar">
-            <span class="sk-chip">🔥 손실회피·후킹 카피 필수 ON</span>
-            <span class="sk-chip">⚡ thumbnail-design (CLICK: Show vs Tell)</span>
-            <span class="sk-chip">⚡ hook-writer</span>
-            <span class="sk-chip">⚡ caption-writer</span>
-            <span class="sk-chip">⚡ quote-cards-and-text-graphics</span>
-          </div>
-        </div>
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <b style="font-size:20px;color:#D4F25A">② 유튜브 썸네일 (A / B / C 시안 선택)</b>
         <button type="button" class="{'ok' if c_thumb else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:{auto_edit_js}}},'reload')">
-          {"🔒 썸네일 확정됨 (클릭 시 잠금 해제)" if thumb_locked else ("✓ 썸네일 확정됨" if c_thumb else "✓ 선택한 썸네일 확정")}
+          {"🔒 썸네일 컨펌됨 (클릭 시 잠금 해제)" if thumb_locked else ("✓ 썸네일 컨펌됨" if c_thumb else "✓ 선택한 썸네일 컨펌")}
         </button>
       </div>
       <div class="row" style="margin-bottom:10px;padding:10px 12px;background:#161b12;border:1px solid #394a24;border-radius:10px;gap:8px">
-        <input type="text" id="thumb_regen_hint" placeholder="원하는 썸네일 후킹 톤 (선택사항 — 예: 위기감 더 강하게 / 반전 질문형)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
-        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="regenThumbsWithSkills(this,'{esc(ep)}')">⚡ 카피라이팅 스킬로 썸네일 3안 다시 뽑기</button>
+        <input type="text" id="thumb_regen_hint" placeholder="원하는 썸네일 느낌 입력 (선택사항 — 예: 위기감 더 강하게)" style="flex:1;min-height:38px;font-size:14.5px;margin:0">
+        <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;font-weight:800;min-height:38px;padding:0 14px" onclick="regenThumbsWithSkills(this,'{esc(ep)}')">⚡ 썸네일 3안 다시 뽑기</button>
       </div>
       <div class="alt-grid">{"".join(var_cards)}</div>
 
       <details style="margin-top:10px">
-        <summary style="font-size:15px;min-height:42px">✏ 선택한 썸네일({esc(chosen_tid)}안) 문구 직접 수정하기</summary>
+        <summary style="font-size:15px;min-height:42px">✏ 선택한 썸네일({esc(chosen_tid)}안) 문구 직접 고치기</summary>
         <div class="in">
           <div class="r2">
             <div>
@@ -1296,30 +1225,21 @@ def render_ep_detail(ep):
       </details>
     </div>
 
-    <!-- ③ 대본 (컴팩트 스크롤 박스) -->
+    <!-- ③ 대본 -->
     <div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:8px">
-        <div>
-          <div class="row" style="gap:8px">
-            <b style="font-size:20px;color:#D4F25A">③ 유튜브 대본 (파트별 컨펌 · 부분 피드백 재작업)</b>
-            <span id="sec_cnt_bd" class="bd {'ok' if confirmed_sec_cnt==len(sec_blocks) and len(sec_blocks)>0 else 'wait'}" style="font-size:13.5px;padding:3px 10px">파트 컨펌 {confirmed_sec_cnt}/{len(sec_blocks)}</span>
-            <span class="bd unk" style="font-size:13.5px;padding:3px 10px">{s['chars']:,}자 · 약 {mins_est}분</span>
-            <button type="button" id="btn_font_xl" class="sm" style="font-size:12.5px;min-height:30px;padding:0 10px" onclick="toggleScriptFontSize()">🔍 글자 조금 크게 (+)</button>
-          </div>
-          <div class="sk-bar">
-            <span class="sk-chip">⚡ educational-content-and-how-to (TEACH)</span>
-            <span class="sk-chip">⚡ scripting-and-storyboarding (SCENE 2단 AV)</span>
-            <span class="sk-chip">⚡ writing-style-and-tone (STYLE 4단계 편집)</span>
-            <span class="sk-chip">⚡ content-research-and-sourcing (FACTS)</span>
-            <span class="sk-chip">⚡ audience-research (JTBD/VOC)</span>
-          </div>
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <div class="row" style="gap:8px">
+          <b style="font-size:20px;color:#D4F25A">③ 유튜브 대본</b>
+          <span id="sec_cnt_bd" class="bd {'ok' if confirmed_sec_cnt==len(sec_blocks) and len(sec_blocks)>0 else 'wait'}" style="font-size:13.5px;padding:3px 10px">파트 컨펌 {confirmed_sec_cnt}/{len(sec_blocks)}</span>
+          <span class="bd unk" style="font-size:13.5px;padding:3px 10px">{s['chars']:,}자 · 약 {mins_est}분</span>
+          <button type="button" id="btn_font_xl" class="sm" style="font-size:12.5px;min-height:32px;padding:0 10px" onclick="toggleScriptFontSize()">🔍 글자 크게 (+)</button>
         </div>
         <div class="row" style="gap:8px">
           <button type="button" id="btn_confirm_all_script" data-confirmed="{'1' if c_script else '0'}" class="{'ok' if c_script else 'pri'} sm" style="font-size:14.5px;min-height:40px" onclick="toggleAllScriptConfirm(this,'{esc(ep)}',{auto_edit_js})">
             {"✓ 대본 전체 컨펌됨" if c_script else "✓ 전체 파트 한 번에 컨펌"}
           </button>
           <button type="button" id="btn_produce_start" class="pri sm" style="font-size:14.5px;min-height:40px" {"disabled" if (not any_stage_running and not c_script) else ""} onclick="startOrScrollProduce('{esc(ep)}')">
-            {"🔄 영상 편집 진행 중! (현황 보기 ↓)" if any_stage_running else ("🎬 영상 편집 시작 / 현황 보기 ↓" if c_script else "🔒 대본 컨펌 후 제작")}
+            {"⏳ 제작 진행률 보기 ↓" if any_stage_running else ("🎬 완성 영상 보러 가기 ↓" if s["has_final"] else ("🎬 영상 제작 시작 →" if c_script else "🔒 대본 컨펌 후 제작"))}
           </button>
         </div>
       </div>
@@ -1327,38 +1247,62 @@ def render_ep_detail(ep):
       <script>window._cTitle={'true' if c_title else 'false'};window._cThumb={'true' if c_thumb else 'false'};window._cScript={'true' if c_script else 'false'};window._thumbLocked={'true' if thumb_locked else 'false'};window._anyStageRunning={'true' if any_stage_running else 'false'};</script>
     </div>
 
-    <!-- ④ 유튜브 노출 최적화 SEO (실시간 수정 자동 반영 + 3개 항목 각각 컨펌!) -->
+    <!-- ④ 유튜브 SEO 패키지 (실시간 수정 + 각각 컨펌) -->
+    {render_seo_package_card(ep, heading="④ 유튜브 SEO 패키지 (설명란 · 챕터 타임라인 · 메타태그 · 고정 댓글)")}
+
+    <!-- ⑤ 최종 영상 제작 · 시청 & 피드백 부분 수정 -->
+    <div id="sec_produce_5" style="scroll-margin-top:20px">
+      {render_produce_inner(ep, show_switcher=False, section_prefix="⑤ ")}
+    </div>
+    """
+    return page_wrap(f"{ep.upper()} 기획 · 대본 · 영상 검수", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if gen_running else 0)
+
+
+def render_seo_package_card(ep, heading="④ 유튜브 SEO 패키지 (설명란 · 챕터 타임라인 · 메타태그 · 고정 댓글)"):
+    """어느 화면(/ep/<ep> 및 /ep/<ep>/produce)에서도 동일하게 실시간 수정·자동 저장·개별 컨펌이 작동하는 유튜브 SEO 카드."""
+    s = E.summary(ep)
+    meta = G.get_meta(ep)
+    md = E.read_script(ep)
+    _, sec_blocks = _split_script_sections(md)
+    yt_meta = meta.get("youtube_metadata") or SK.build_youtube_metadata_from_skills(
+        ep, s["title"], meta.get("keyword") or "정육 쇼케이스",
+        [{"title": b.splitlines()[0] if b.splitlines() else "", "speech": _extract_section_dialogue_text(b)} for b in sec_blocks]
+    )
+    seo_cfm = meta.get("seo_confirms") or {}
+    seo_desc_ok = bool(seo_cfm.get("description"))
+    seo_tags_ok = bool(seo_cfm.get("tags"))
+    seo_comm_ok = bool(seo_cfm.get("comment"))
+    seo_done_cnt = int(seo_desc_ok) + int(seo_tags_ok) + int(seo_comm_ok)
+    seo_all_ok = (seo_done_cnt == 3)
+    raw_tags_str = ", ".join(yt_meta.get("tags") or [])
+    raw_tags_chars = len(",".join(yt_meta.get("tags") or []))
+
+    return f"""
     <div class="card {'srcbox' if seo_all_ok else ''}" id="yt_seo_card">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
         <div>
           <div class="row" style="gap:8px">
-            <b style="font-size:20px;color:#D4F25A">④ 유튜브 SEO 패키지 (실시간 직접 수정 · 항목별 개별 컨펌)</b>
-            <span id="seo_cnt_bd" class="bd {'ok' if seo_all_ok else 'wait'}" style="font-size:13.5px;padding:3px 10px">{'✓ SEO 3/3 전체 컨펌 완료' if seo_all_ok else f'SEO 개별 컨펌 {seo_done_cnt}/3'}</span>
-            <span id="seo_autosave_state" style="font-size:13.5px;font-weight:800;color:#8de3a8">✓ 입력 즉시 실시간 자동 저장 ON</span>
+            <b style="font-size:20px;color:#D4F25A">{esc(heading)}</b>
+            <span id="seo_cnt_bd" class="bd {'ok' if seo_all_ok else 'wait'}" style="font-size:13.5px;padding:3px 10px">{'✓ SEO 3/3 컨펌 완료' if seo_all_ok else f'SEO 컨펌 {seo_done_cnt}/3'}</span>
+            <span class="bd unk" style="font-size:12.5px;padding:3px 9px">{esc(yt_meta.get('timing_source') or '실측 타임라인 자동 반영')}</span>
           </div>
-          <div class="sk-bar">
-            <span class="sk-chip">⚡ youtube-publishing-and-metadata (INDEX)</span>
-            <span class="sk-chip">⚡ social-seo</span>
-            <span class="sk-chip">⚡ hashtag-strategy</span>
-            <span class="sk-chip">⚡ {esc(yt_meta.get('timing_source') or '대본 분량 추정 시각')}</span>
-          </div>
+          <div id="seo_autosave_state" style="font-size:13.5px;font-weight:700;color:#8de3a8;margin-top:4px">✓ 글자를 고치면 새로고침 없이 실시간 자동 저장됩니다 (유튜브 업로드 시 그대로 반영)</div>
         </div>
         <div class="row" style="gap:6px">
-          <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;min-height:40px;font-size:14px" onclick="var b=this;b.disabled=true;b.textContent='⏳ 대본 분석 중...';toast('확정 대본을 분석해 유튜브 SEO 설명·챕터·메타태그·첫 댓글을 다시 작성 중...');api(P+'/api/ep/generate_seo',{{ep:'{esc(ep)}',use_llm:true}},'reload').catch(function(){{b.disabled=false;b.textContent='⚡ 대본 분석해 SEO 다시 작성';}})">⚡ 대본 분석해 SEO 다시 작성</button>
-          <button type="button" class="sm" style="min-height:40px;font-size:14px" onclick="liveSaveSeo('{esc(ep)}', false)">💾 전체 저장</button>
+          <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;min-height:40px;font-size:14px" onclick="var b=this;b.disabled=true;b.textContent='⏳ SEO 자동 작성 중...';toast('대본을 분석해 설명란·챕터·메타태그·첫 댓글을 자동 작성 중입니다...');api(P+'/api/ep/generate_seo',{{ep:'{esc(ep)}',use_llm:true}},'reload').catch(function(){{b.disabled=false;b.textContent='⚡ 대본 기반 SEO 자동 작성';}})">⚡ 대본 기반 SEO 자동 작성</button>
+          <button type="button" class="sm" style="min-height:40px;font-size:14px" onclick="liveSaveSeo('{esc(ep)}', false)">💾 저장</button>
           <button type="button" id="btn_seo_cfm_all" data-confirmed="{'1' if seo_all_ok else '0'}" class="{'ok' if seo_all_ok else 'pri'} sm" style="min-height:40px;font-size:14px" onclick="toggleSeoItemConfirm(this,'{esc(ep)}','all')">
-            {"✓ SEO 3개 전체 컨펌됨" if seo_all_ok else "✓ SEO 3개 한 번에 컨펌"}
+            {"✓ SEO 전체 컨펌됨" if seo_all_ok else "✓ SEO 전체 컨펌"}
           </button>
         </div>
       </div>
 
       <div class="r2" style="gap:14px">
-        <!-- ④-1: 유튜브 설명란 + 챕터 타임라인 -->
         <div id="seo_box_description" style="flex:1.35;background:{'#111c16' if seo_desc_ok else '#12151e'};border:1.5px solid {'#28a762' if seo_desc_ok else '#2c3242'};border-radius:12px;padding:12px">
           <div class="row" style="justify-content:space-between;margin-bottom:6px">
             <div class="row" style="gap:7px">
-              <span id="seo_bd_description" class="bd {'ok' if seo_desc_ok else 'wait'}" style="font-size:12px;padding:2px 8px">{'✓ 컨펌 완료' if seo_desc_ok else '컨펌 대기'}</span>
-              <b style="font-size:15px;color:#e5e9f2">📄 ① 유튜브 설명란 + 챕터 타임라인 + 해시태그</b>
+              <span id="seo_bd_description" class="bd {'ok' if seo_desc_ok else 'wait'}" style="font-size:12px;padding:2px 8px">{'✓ 컨펌됨' if seo_desc_ok else '컨펌 대기'}</span>
+              <b style="font-size:15px;color:#e5e9f2">📄 설명란 + 챕터 타임라인 + 해시태그</b>
             </div>
             <div class="row" style="gap:6px">
               <button type="button" class="sm" style="min-height:32px;font-size:12.5px;padding:0 10px" onclick="copyTextById('ep_seo_desc','유튜브 설명란')">📋 복사</button>
@@ -1367,16 +1311,15 @@ def render_ep_detail(ep):
               </button>
             </div>
           </div>
-          <textarea id="ep_seo_desc" oninput="scheduleSeoAutoSave('{esc(ep)}','description')" style="min-height:245px;font-size:14.5px;line-height:1.65;margin:0">{esc(yt_meta.get('description',''))}</textarea>
+          <textarea id="ep_seo_desc" oninput="scheduleSeoAutoSave('{esc(ep)}','description')" style="min-height:240px;font-size:14.5px;line-height:1.65;margin:0">{esc(yt_meta.get('description',''))}</textarea>
         </div>
 
         <div style="flex:1;display:flex;flex-direction:column;gap:12px">
-          <!-- ④-2: 검색 메타태그 -->
           <div id="seo_box_tags" style="background:{'#111c16' if seo_tags_ok else '#12151e'};border:1.5px solid {'#28a762' if seo_tags_ok else '#2c3242'};border-radius:12px;padding:12px">
             <div class="row" style="justify-content:space-between;margin-bottom:6px">
               <div class="row" style="gap:7px">
-                <span id="seo_bd_tags" class="bd {'ok' if seo_tags_ok else 'wait'}" style="font-size:12px;padding:2px 8px">{'✓ 컨펌 완료' if seo_tags_ok else '컨펌 대기'}</span>
-                <b style="font-size:15px;color:#e5e9f2">🏷️ ② 검색 메타태그</b>
+                <span id="seo_bd_tags" class="bd {'ok' if seo_tags_ok else 'wait'}" style="font-size:12px;padding:2px 8px">{'✓ 컨펌됨' if seo_tags_ok else '컨펌 대기'}</span>
+                <b style="font-size:15px;color:#e5e9f2">🏷️ 검색 메타태그</b>
                 <span id="seo_tag_stat" style="font-size:12.5px;font-weight:800;color:#9cc2ff">{len(yt_meta.get('tags') or [])}개 · {raw_tags_chars} / 500자</span>
               </div>
               <div class="row" style="gap:6px">
@@ -1386,15 +1329,14 @@ def render_ep_detail(ep):
                 </button>
               </div>
             </div>
-            <textarea id="ep_seo_tags" oninput="scheduleSeoAutoSave('{esc(ep)}','tags')" style="min-height:96px;font-size:14px;line-height:1.55;margin:0" placeholder="쉼표(,)로 구분해 실시간으로 추가·삭제하세요">{esc(raw_tags_str)}</textarea>
+            <textarea id="ep_seo_tags" oninput="scheduleSeoAutoSave('{esc(ep)}','tags')" style="min-height:94px;font-size:14px;line-height:1.55;margin:0" placeholder="쉼표(,)로 구분해 입력·수정하세요">{esc(raw_tags_str)}</textarea>
           </div>
 
-          <!-- ④-3: 고정 첫 댓글 -->
           <div id="seo_box_comment" style="background:{'#111c16' if seo_comm_ok else '#12151e'};border:1.5px solid {'#28a762' if seo_comm_ok else '#2c3242'};border-radius:12px;padding:12px">
             <div class="row" style="justify-content:space-between;margin-bottom:6px">
               <div class="row" style="gap:7px">
-                <span id="seo_bd_comment" class="bd {'ok' if seo_comm_ok else 'wait'}" style="font-size:12px;padding:2px 8px">{'✓ 컨펌 완료' if seo_comm_ok else '컨펌 대기'}</span>
-                <b style="font-size:15px;color:#e5e9f2">💬 ③ 고정 첫 댓글</b>
+                <span id="seo_bd_comment" class="bd {'ok' if seo_comm_ok else 'wait'}" style="font-size:12px;padding:2px 8px">{'✓ 컨펌됨' if seo_comm_ok else '컨펌 대기'}</span>
+                <b style="font-size:15px;color:#e5e9f2">💬 고정 첫 댓글</b>
               </div>
               <div class="row" style="gap:6px">
                 <button type="button" class="sm" style="min-height:32px;font-size:12.5px;padding:0 10px" onclick="copyTextById('ep_seo_comm','고정 첫 댓글')">📋 복사</button>
@@ -1403,44 +1345,54 @@ def render_ep_detail(ep):
                 </button>
               </div>
             </div>
-            <textarea id="ep_seo_comm" oninput="scheduleSeoAutoSave('{esc(ep)}','comment')" style="min-height:96px;font-size:14px;line-height:1.55;margin:0">{esc(yt_meta.get('comment',''))}</textarea>
+            <textarea id="ep_seo_comm" oninput="scheduleSeoAutoSave('{esc(ep)}','comment')" style="min-height:94px;font-size:14px;line-height:1.55;margin:0">{esc(yt_meta.get('comment',''))}</textarea>
           </div>
         </div>
       </div>
-
-      <details style="margin-top:10px">
-        <summary style="font-size:14.5px;min-height:40px">⚡ 클로드코드 플러그인({sk_ui['installed_plugin_count']}종) · 프롬프트 주입 스킬({sk_ui['total_loaded_count']}종) 상세 보기</summary>
-        <div class="in">
-          <div style="margin-bottom:10px;background:#121815;border:1px solid #2b4432;border-radius:10px;padding:10px 12px">
-            <b style="font-size:14px;color:#8de3a8">🔌 실제 설치된 Claude Code 공식 플러그인</b>
-            <div class="sk-bar" style="margin-top:6px">{plug_rows}</div>
-          </div>
-          {sk_feature_rows}
-        </div>
-      </details>
-    </div>
-
-    <!-- ⑤ 바로 아래에서 이어지는 실시간 영상 편집 · 제작 현황 & 완성 영상 시청 · 부분 재편집 -->
-    <div id="sec_produce_5" style="scroll-margin-top:20px">
-      {render_produce_inner(ep, show_switcher=False, section_prefix="⑤ ")}
     </div>
     """
-    return page_wrap(f"{ep.upper()} 제목 · 썸네일 · 대본 · 영상편집", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if gen_running else 0)
 
 
-# ---------------- 3) 영상 제작 · 완성본 · 부분 재편집 화면 (/hansung/ep/<ep>/produce) ----------------
+# ---------------- 3) 영상 제작 · 최종본 시청 · 피드백 화면 (/hansung/ep/<ep>/produce) ----------------
 
 def render_produce(ep):
     if not C.valid_ep(ep):
         return page_wrap("회차 없음", f"<div class='card'>존재하지 않는 회차입니다: {esc(ep)}</div>")
-    body = render_produce_inner(ep, show_switcher=True, section_prefix="")
-    return page_wrap(f"{ep.upper()} 영상 제작 · 부분 재편집", body, nav="produce", cur_ep=ep, auto_poll_sec=0)
+    s = E.summary(ep)
+    upload_box = f"""
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <b style="font-size:20px;color:#D4F25A">📺 유튜브 채널 바로 업로드 (@한성쇼케이스)</b>
+          <div class="muted" style="font-size:14px;margin-top:3px">확정된 제목 · B안 썸네일 · 위에서 컨펌한 SEO 패키지(설명란·챕터·태그·고정댓글)가 완성 영상과 함께 업로드됩니다.</div>
+        </div>
+        <div class="row" style="gap:8px">
+          <input type="hidden" id="yt_title_{esc(ep)}" value="{esc(s['title'], True)}">
+          <select id="yt_priv_{esc(ep)}" style="width:160px;margin:0">
+            <option value="unlisted" selected>일부공개 (검수용 추천)</option>
+            <option value="private">비공개</option>
+            <option value="public">전체 공개</option>
+          </select>
+          <button type="button" class="pri" {"disabled" if not s["has_final"] else ""} onclick="liveSaveSeo('{esc(ep)}', true).then(function(){{publishToYoutubeFromProduce('{esc(ep)}');}})">
+            {"📺 유튜브에 바로 올리기 →" if s["has_final"] else "영상 완성 후 업로드 가능"}
+          </button>
+        </div>
+      </div>
+    </div>
+    """
+    body = (
+        render_produce_inner(ep, show_switcher=True, section_prefix="")
+        + render_seo_package_card(ep, heading="📋 유튜브 SEO 패키지 (설명란 · 챕터 타임라인 · 메타태그 · 고정 댓글)")
+        + upload_box
+    )
+    return page_wrap(f"{ep.upper()} 최종 영상 검수 · 업로드", body, nav="produce", cur_ep=ep, auto_poll_sec=0)
 
 
 def render_produce_inner(ep, show_switcher=True, section_prefix=""):
     s = E.summary(ep)
     st_list = S.get_stages_state(ep)
     any_running = any(x["state"] == "running" for x in st_list)
+    err_stage = next((x for x in st_list if x["state"] == "error"), None)
     done_cnt = sum(1 for x in st_list if x["state"] == "done")
     running_stage = next((x for x in st_list if x["state"] == "running"), None)
     pct_overall = int(round((done_cnt + (0.5 if running_stage else 0.0)) / 8.0 * 100))
@@ -1453,291 +1405,201 @@ def render_produce_inner(ep, show_switcher=True, section_prefix=""):
         for x in st_list
     )
 
-    acfg = C.get_automation_config()
     sec_cards = S.get_section_produce_cards(ep)
-    all_mov_names = sorted({p.name for p in (list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")))})
     meta = G.get_meta(ep)
-    style_ov = meta.get("produce_style_overrides") or {}
-    cur_sub_sz = int(style_ov.get("sub_fontsize") or 19)
-    cur_bgm_vol = float(style_ov.get("bgm_volume") if style_ov.get("bgm_volume") is not None else 0.07)
+    fb_hist = list(reversed(meta.get("video_feedback_history") or []))[:5]
 
-    # 1) 순서대로 진행되는 8단계 실시간 보드 (접지 않고 1~8단계 순서대로 한눈에 표시!)
-    st_badge_map = {
-        "done": ("✓ 완료", "ok"),
-        "running": ("⏳ 현재 진행 중", "mk"),
-        "waiting": ("⏸ 순서 대기", "wait"),
-        "not_ready": ("🔒 앞 단계 대기", "unk"),
-        "error": ("⚠ 확인 필요", "fix"),
-    }
-    stage_rows_html = []
-    for x in st_list:
-        b_txt, b_cls = st_badge_map.get(x["state"], ("대기", "unk"))
-        is_run = (x["state"] == "running")
-        is_err = (x["state"] == "error")
-        row_bg = "#1b2414" if is_run else ("#261518" if is_err else ("#121b16" if x["state"] == "done" else "#12141a"))
-        row_bd = "#D4F25A" if is_run else ("#e05252" if is_err else ("#1f5c38" if x["state"] == "done" else "#242834"))
-        log_open = "open" if (is_run or is_err) else ""
-        stage_rows_html.append(f"""
-        <div id="st_card_{x['num']}" style="padding:13px 16px;background:{row_bg};border:1.5px solid {row_bd};border-radius:12px;margin:8px 0">
-          <div class="row" style="justify-content:space-between;gap:10px">
-            <div style="flex:1">
-              <div class="row" style="gap:8px">
-                <span id="st_bd_{x['num']}" class="bd {b_cls}" style="font-size:13px;padding:3px 10px">{esc(b_txt)}</span>
-                <b style="font-size:16.5px;color:#f3f4f6">{esc(x['title'])}</b>
-              </div>
-              <div id="st_msg_{x['num']}" style="color:{'#D4F25A' if is_run else '#b8c0d0'};font-size:14px;margin-top:5px;font-weight:{'700' if is_run else '500'}">{esc(x['msg'])}</div>
-            </div>
-            <div class="row" style="gap:6px">
-              <button type="button" class="sm" style="font-size:13px;min-height:34px" onclick="runStageOnly('{esc(ep)}',{x['num']})">이 단계만 실행</button>
-              <button type="button" class="pri sm" style="font-size:13px;min-height:34px" onclick="runFromStage('{esc(ep)}',{x['num']})">▶ {x['num']}단계부터 순서대로</button>
-            </div>
+    switcher_html = render_ep_switcher(ep, "/produce") if show_switcher else ""
+    title_heading = f"{esc(section_prefix)}최종 영상 시청 및 피드백 수정" if section_prefix else f"🎬 {esc(ep.upper())} 최종 영상 시청 및 피드백 수정"
+
+    # 진행 중 / 오류 시 심플한 단일 진행 상태바만 표시 (하나하나 누르는 수동 단계 버튼 제거)
+    prog_display = "block" if (any_running or err_stage or not s["has_final"]) else "none"
+    prog_msg = (
+        f"⏳ 자동 편집 진행 중 ({done_cnt}/8단계 · {pct_overall}%) — {running_stage['msg']}"
+        if running_stage
+        else (f"⚠ 작업 확인 필요: {err_stage['msg']}" if err_stage else ("아직 최종 영상이 제작되지 않았습니다. 오른쪽 [🚀 영상 자동 제작 시작] 버튼을 눌러 주세요." if not s["has_final"] else "✅ 영상 제작 완료"))
+    )
+
+    progress_card = f"""
+    <div class="card {'srcbox' if any_running else ''}" id="prod_progress_box" style="display:{prog_display}">
+      <div class="row" style="justify-content:space-between;gap:12px">
+        <div style="flex:1">
+          <div class="row" style="gap:8px">
+            <b style="font-size:20px;color:#D4F25A">{title_heading}</b>
+            <span id="prod_top_status" class="bd {'mk' if any_running else ('fix' if err_stage else 'wait')}">{done_cnt}/8단계 ({pct_overall}%)</span>
           </div>
-          <details id="st_det_{x['num']}" style="margin-top:6px" {log_open}>
-            <summary style="font-size:12.5px;min-height:26px;padding:2px 0;color:#8c95a6">실시간 작업 로그 보기</summary>
-            <pre id="st_log_{x['num']}" style="margin-top:6px;padding:10px;background:#0b0d11;border:1px solid #222632;border-radius:8px;font-size:12.5px;line-height:1.5;max-height:150px;overflow:auto;white-space:pre-wrap;color:#cfd6e4">{esc(x.get('log_tail') or '아직 실행 로그가 없습니다.')}</pre>
-          </details>
+          <div id="prod_live_banner" style="margin-top:6px;font-size:15.5px;font-weight:700;color:#D4F25A">{esc(prog_msg)}</div>
         </div>
-        """)
+        <div class="row">
+          <button type="button" id="btn_run_all_main" class="pri" style="min-height:48px;font-size:16.5px;padding:0 22px" {"disabled" if any_running else ""} onclick="startFullOrderedProduce('{esc(ep)}')">
+            {"⏳ 자동 제작 중..." if any_running else "🚀 영상 자동 제작 시작"}
+          </button>
+        </div>
+      </div>
+      <div class="steps" style="margin-top:12px">{bars}</div>
+    </div>
+    """
 
-    # 2) 완성 영상 시청 + 챕터 점프 바
     ts_btns = "".join(
-        f"<button type='button' class='sm' style='font-size:13px;min-height:32px;padding:0 10px' onclick=\"jumpVideoAndSelectSec({sc['start_sec']},{sc['idx']})\">⏱ {esc(sc['ts_label'])} · {sc['num']}파트</button>"
+        f"<button type='button' class='sm' style='font-size:13px;min-height:32px;padding:0 10px' onclick=\"jumpVideoToSec({sc['start_sec']},{sc['idx']})\">{esc(sc['ts_label'])} · {sc['num']}파트</button>"
         for sc in sec_cards
     )
+
+    hist_html = ""
+    if fb_hist:
+        rows_h = "".join(
+            f"<div style='font-size:13.5px;color:#b8e6c9;padding:4px 0'>✓ [{esc(it.get('at',''))} · {esc(it.get('target',''))}] {esc(it.get('text',''))}</div>"
+            for it in fb_hist
+        )
+        hist_html = f"<div style='margin-top:10px;padding:10px 12px;background:#101b14;border:1px solid #214d33;border-radius:10px'><b style='font-size:13px;color:#8de3a8'>최근 반영된 영상 피드백</b>{rows_h}</div>"
+
+    sec_json_js = json.dumps(
+        [{"idx": sc["idx"], "num": sc["num"], "start": sc["start_sec"], "ts": sc["ts_label"], "heading": sc["heading"]} for sc in sec_cards],
+        ensure_ascii=False,
+    )
+
     if s["has_final"]:
         final_p = C.ep_dir(ep) / "final.mp4"
         sz_mb = final_p.stat().st_size / 1e6
         mt = int(final_p.stat().st_mtime)
-        final_card = f"""
+        video_and_feedback_card = f"""
         <div class="card srcbox" id="final_video_card">
           <div class="row" style="justify-content:space-between;margin-bottom:8px">
             <div>
-              <b style="font-size:21px;color:#D4F25A">🎬 완성된 영상 시청 및 검수 ({sz_mb:.1f} MB)</b>
-              <div class="muted" style="font-size:13.5px;margin-top:2px">아래 구간 버튼을 누르면 해당 파트로 즉시 이동하며, 수정이 필요한 파트는 바로 아래 [부분 재편집]에서 고칠 수 있습니다.</div>
+              <b style="font-size:21px;color:#D4F25A">{title_heading} ({sz_mb:.1f} MB)</b>
+              <div class="muted" style="font-size:14px;margin-top:2px">최종 영상을 보시다가 고치고 싶은 장면에서 멈추고 바로 아래에 피드백을 적어 주시면, 처음부터 다시 만들지 않고 그 부분만 수정합니다.</div>
             </div>
-            <a class="btn pri" href="{PREFIX}/history">📺 유튜브에 올리기 →</a>
+            <div class="row" style="gap:8px">
+              <button type="button" class="sm" style="font-size:13.5px;min-height:38px" {"disabled" if any_running else ""} onclick="if(confirm('처음 1단계부터 전체 영상을 새로 다시 만들까요?'))startFullOrderedProduce('{esc(ep)}')">🔄 전체 처음부터 다시 제작</button>
+              <a class="btn pri sm" style="min-height:38px" href="{PREFIX}/history">📺 업로드 내역 →</a>
+            </div>
           </div>
+
           <video id="prod_vplayer" class="vplayer" controls preload="metadata" src="{PREFIX}/media/{esc(ep)}/final.mp4?t={mt}"></video>
-          <div class="row" style="gap:6px;margin-top:10px">{ts_btns}</div>
+          <div class="row" style="gap:6px;margin-top:8px">{ts_btns}</div>
+
+          <!-- 최종 영상 바로 아래 1줄 피드백 입력창 -->
+          <div style="margin-top:14px;padding:14px 16px;background:#121620;border:1.5px solid #38435a;border-radius:14px">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <b style="font-size:16px;color:#D4F25A">💬 영상을 보면서 수정할 부분 피드백 남기기</b>
+              <span id="cur_watching_sec" class="bd wait" style="font-size:13px;padding:3px 11px">📍 현재 보고 있는 구간: 00:00 · 1파트</span>
+            </div>
+            <div class="row" style="gap:8px;align-items:stretch">
+              <input type="text" id="re_fb_txt" style="flex:1;margin:0;min-height:50px;font-size:15.5px" onkeydown="if(event.key==='Enter')submitSimpleVideoFeedback('{esc(ep)}')" placeholder="예: 지금 나오는 화면 글씨 좀 더 키워줘 / 이 구간 쇼케이스 영상을 다른 각도로 바꿔줘 / 전체 자막 크기 조금 키워줘">
+              <button type="button" id="btn_reedit_submit" class="pri" style="min-height:50px;padding:0 22px;white-space:nowrap" {"disabled" if any_running else ""} onclick="submitSimpleVideoFeedback('{esc(ep)}')">
+                {"⏳ 부분 수정 반영 중..." if any_running else "🔧 이 부분만 수정하기"}
+              </button>
+            </div>
+            {hist_html}
+          </div>
         </div>
         """
     else:
-        final_card = f"""
-        <div class="card" id="final_video_card" style="border-style:dashed;border-color:#3a4152">
-          <b style="font-size:18px;color:#D4F25A">🎬 영상 출력 대기 중</b>
-          <div class="muted" style="margin-top:4px;font-size:14px">1단계부터 8단계까지 순서대로 완료되면 이 자리에 완성된 1080p 영상 플레이어가 바로 열립니다.</div>
-        </div>
-        """
-
-    # 3) 파트별 그래픽·실사 매칭 미리보기 및 핀셋 부분 수정 패널
-    sec_options = "".join(
-        f"<option value='{sc['idx']}'>[{sc['ts_label']}] {sc['num']}번 파트 — {esc(sc['heading'][:34])} (실사: {esc(', '.join(sc['clips']) or '자동')})</option>"
-        for sc in sec_cards
-    )
-    mov_options = "<option value=''>기존 매칭 실사 유지</option>" + "".join(
-        f"<option value='{esc(mn)}'>{esc(mn)} 로 실사 교체</option>" for mn in all_mov_names
-    )
-
-    sec_preview_cards = []
-    for sc in sec_cards:
-        prev_html = (
-            f"<img src='{PREFIX}/media/{esc(ep)}/work/scenes/sec_{sc['num']:02d}/preview.jpg?t={sc['preview_mtime']}' style='width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:1px solid #2b3140'>"
-            if sc["has_preview"]
-            else "<div style='width:100%;aspect-ratio:16/9;background:#10131a;border:1px dashed #2d3446;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#7f8899'>6단계 그래픽 렌더링 후 표시</div>"
-        )
-        fb_badge = f"<div style='margin-top:5px;font-size:12px;color:#8de3a8'>✓ 최근 수정 반영: {esc(sc['last_feedback'])}</div>" if sc["last_feedback"] else ""
-        sec_preview_cards.append(f"""
-        <div style="background:#12151d;border:1px solid #262c3a;border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px">
-          <div>
-            {prev_html}
-            <div class="row" style="justify-content:space-between;margin-top:6px">
-              <b style="font-size:13.5px;color:#D4F25A">{sc['num']}파트 ({esc(sc['ts_label'])})</b>
-              <span class="bd unk" style="font-size:11.5px;padding:2px 7px">실사: {esc(', '.join(sc['clips'][:2]) or '자동')}</span>
-            </div>
-            <div style="font-size:13.5px;font-weight:700;margin-top:3px;color:#e5e7eb">{esc(sc['heading'])}</div>
-            <div style="font-size:12px;color:#9ca3af;margin-top:2px">{esc(sc['headline'])}</div>
-            {fb_badge}
-          </div>
-          <div class="row" style="gap:6px;margin-top:6px">
-            <button type="button" class="sm" style="flex:1;min-height:32px;font-size:12.5px" onclick="jumpVideoAndSelectSec({sc['start_sec']},{sc['idx']})">▶ 이 구간 보기 · 부분수정 선택</button>
-          </div>
-        </div>
-        """)
-
-    banner_txt = (
-        f"🔄 현재 {running_stage['num']}단계 진행 중: {running_stage['msg']}"
-        if running_stage
-        else (f"✅ 8단계 전체 완료! 영상을 시청하시고 수정할 부분이 있으면 아래 [부분 재편집]을 이용해 주세요." if done_cnt == 8 else f"순서 대기 중 ({done_cnt}/8단계 완료)")
-    )
-
-    switcher_html = render_ep_switcher(ep, "/produce") if show_switcher else ""
-    title_heading = f"{esc(section_prefix)}영상 편집 · 제작 실시간 현황 ({esc(ep.upper())})" if section_prefix else f"{esc(ep.upper())} · {esc(s['title'])}"
+        video_and_feedback_card = ""
 
     body = f"""
     {switcher_html}
-
-    <!-- 상단 순차 제작 컨트롤 & 전체 진행률 -->
-    <div class="card {'srcbox' if any_running else ''}">
-      <div class="row" style="justify-content:space-between;gap:12px">
-        <div style="flex:1">
-          <div class="row" style="gap:8px">
-            <b style="font-size:21px;color:#D4F25A">{title_heading}</b>
-            <span id="prod_top_status" class="bd {'mk' if any_running else ('ok' if done_cnt==8 else 'wait')}">{esc(s['status'])} · {done_cnt}/8단계 ({pct_overall}%)</span>
-          </div>
-          <div id="prod_live_banner" style="margin-top:6px;font-size:15px;font-weight:700;color:{'#D4F25A' if any_running else '#cfd6e4'}">{esc(banner_txt)}</div>
-        </div>
-        <div class="row" style="gap:8px">
-          <label class="row" style="gap:6px;cursor:pointer;font-size:14px;color:#D4F25A;font-weight:700">
-            <input type="checkbox" id="prod_auto_up" {"checked" if acfg.get("auto_upload_on_produce") else ""}>
-            <span>완성 직후 유튜브 자동 업로드({esc(acfg.get("auto_upload_privacy","unlisted"))})</span>
-          </label>
-          <button type="button" id="btn_run_all_main" class="pri" style="min-height:50px;font-size:17px;padding:0 22px" {"disabled" if any_running else ""} onclick="startFullOrderedProduce('{esc(ep)}')">
-            {"⏳ 순차 영상 제작 진행 중..." if any_running else ("🔄 1단계부터 전체 다시 제작" if done_cnt==8 else "🚀 1~8단계 순서대로 영상 제작 시작")}
-          </button>
-          <a class="btn" href="{PREFIX}/history">📺 유튜브 업로드 화면 →</a>
-        </div>
-      </div>
-      <div class="steps" style="margin-top:12px">{bars}</div>
-      <div style="margin-top:14px">
-        <b style="font-size:16px;color:#D4F25A">📋 1단계 → 8단계 순차 제작 실시간 현황 (로직남 음성 · @dalbeehq HyperFrames 직관 그래픽 · 실물 쇼케이스 교차 편집)</b>
-        <div style="margin-top:8px">{"".join(stage_rows_html)}</div>
-      </div>
-    </div>
-
-    {final_card}
-
-    <!-- 🔧 영상 시청 후 핀셋 부분 재편집 피드백 스튜디오 -->
-    <div class="card" id="reedit_studio_card" style="border-color:#3b4861">
-      <div class="row" style="justify-content:space-between;margin-bottom:8px">
-        <div>
-          <b style="font-size:20px;color:#D4F25A">🔧 편집 피드백 & 핀셋 부분 재편집 (처음부터 다시 안 만듦 · 로직남 음성/나머지 파트 100% 보존!)</b>
-          <div class="muted" style="font-size:14px;margin-top:3px">영상을 보시다가 그래픽 문구, 글자 크기, 실사 쇼케이스 클립, 자막/배경음이 마음에 안 들면 해당 파트만 골라 빠르게 부분 수정합니다.</div>
-        </div>
-      </div>
-
-      <div class="r2" style="gap:14px;margin-top:10px">
-        <div style="flex:1.35;background:#12151d;border:1px solid #283042;border-radius:12px;padding:14px">
-          <b style="font-size:16px;color:#8de3a8">① 특정 파트(장면)만 핀셋 부분 수정</b>
-          <div style="margin-top:8px">
-            <label class="muted" style="font-size:13px">수정할 파트 선택</label>
-            <select id="re_sec_idx" style="margin-top:4px;margin-bottom:8px">{sec_options}</select>
-            <div class="r2" style="gap:8px;margin-bottom:8px">
-              <div>
-                <label class="muted" style="font-size:13px">실물 쇼케이스 영상 교체 (선택)</label>
-                <select id="re_ov_vid" style="margin-top:4px">{mov_options}</select>
-              </div>
-              <div>
-                <label class="muted" style="font-size:13px">그래픽 ↔ 실물 영상 비중 (선택)</label>
-                <select id="re_broll_ratio" style="margin-top:4px">
-                  <option value="keep">현재 비중 유지</option>
-                  <option value="more_graphic">HyperFrames 그래픽 비중 더 길게</option>
-                  <option value="more_video">실물 쇼케이스 영상 비중 더 길게</option>
-                  <option value="only_graphic">이 파트는 직관 그래픽만 표시</option>
-                </select>
-              </div>
-            </div>
-            <label class="muted" style="font-size:13px">편집 수정 지시 (원하시는 그래픽 문구·강조점·구성을 편하게 적어 주세요)</label>
-            <textarea id="re_fb_txt" style="min-height:84px;margin-top:4px;font-size:14.5px" placeholder="예: 글씨를 더 크게 키우고, 직냉식은 '수동 성에 해동 필요'를 더 눈에 띄게 강조해줘 / 실사 영상을 IMG_0370으로 바꿔줘"></textarea>
-            <div class="row" style="justify-content:flex-end;margin-top:8px">
-              <button type="button" class="pri" onclick="submitPartialReedit('{esc(ep)}','section')">🔧 선택한 파트만 부분 재편집 실행 →</button>
-            </div>
-          </div>
-        </div>
-
-        <div style="flex:0.85;background:#12151d;border:1px solid #283042;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between">
-          <div>
-            <b style="font-size:16px;color:#9cc2ff">② 전체 자막 크기 · 배경음 볼륨만 고속 재합성 (8단계만 실행)</b>
-            <div class="muted" style="font-size:13px;margin-top:4px">1~7단계(음성·그래픽·실사)는 그대로 두고 최종 자막·배경음만 다시 입힙니다.</div>
-            <div class="r2" style="gap:8px;margin-top:10px">
-              <div>
-                <label class="muted" style="font-size:13px">하단 자막 크기 (기본 19)</label>
-                <input type="number" id="re_sub_sz" value="{cur_sub_sz}" min="14" max="28" style="margin-top:4px">
-              </div>
-              <div>
-                <label class="muted" style="font-size:13px">배경음 볼륨 (기본 0.07)</label>
-                <input type="number" id="re_bgm_vol" value="{cur_bgm_vol}" step="0.01" min="0" max="0.2" style="margin-top:4px">
-              </div>
-            </div>
-            <label class="muted" style="font-size:13px;display:block;margin-top:8px">자막·음향 메모 (선택)</label>
-            <input type="text" id="re_global_fb" placeholder="예: 자막 크기를 조금 더 키움" style="margin-top:4px">
-          </div>
-          <div class="row" style="justify-content:flex-end;margin-top:10px">
-            <button type="button" class="ok" onclick="submitPartialReedit('{esc(ep)}','subtitle_audio')">⚡ 자막·음향만 빠르게 재합성</button>
-          </div>
-        </div>
-      </div>
-
-      <details style="margin-top:14px" open>
-        <summary style="font-size:15px">🖼 파트별 HyperFrames 직관 그래픽 & 실사 매칭 한눈에 보기 (총 {len(sec_cards)}개 파트)</summary>
-        <div class="in" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
-          {"".join(sec_preview_cards)}
-        </div>
-      </details>
-    </div>
+    {progress_card}
+    {video_and_feedback_card}
 
     <script>
     window._prodEp = '{esc(ep)}';
-    window._prodHadFinal = {'true' if s['has_final'] else 'false'};
+    window._prodSecs = {sec_json_js};
+    window._curSecIdx = 0;
     window._prodWasRunning = {'true' if any_running else 'false'};
 
-    function jumpVideoAndSelectSec(secTime, secIdx){{
-      var sel = document.getElementById('re_sec_idx');
-      if(sel) sel.value = String(secIdx);
+    function _fmtMmSs(sec){{
+      sec = Math.max(0, Math.floor(sec || 0));
+      var m = String(Math.floor(sec / 60)).padStart(2, '0');
+      var s = String(sec % 60).padStart(2, '0');
+      return m + ':' + s;
+    }}
+
+    function _updateWatchingBadge(curTime){{
+      var secs = window._prodSecs || [];
+      var found = secs[0] || null;
+      for(var i = 0; i < secs.length; i++){{
+        var st = secs[i].start || 0;
+        var nx = (i + 1 < secs.length) ? secs[i+1].start : 999999;
+        if(curTime >= st && curTime < nx){{ found = secs[i]; break; }}
+      }}
+      if(found){{
+        window._curSecIdx = found.idx;
+        var el = document.getElementById('cur_watching_sec');
+        if(el) el.textContent = '📍 현재 보고 있는 구간: ' + _fmtMmSs(curTime) + ' · ' + found.num + '파트 (' + found.heading.slice(0, 18) + ')';
+      }}
+    }}
+
+    document.addEventListener('DOMContentLoaded', function(){{
+      var vp = document.getElementById('prod_vplayer');
+      if(vp){{
+        vp.addEventListener('timeupdate', function(){{ _updateWatchingBadge(vp.currentTime || 0); }});
+        vp.addEventListener('seeked', function(){{ _updateWatchingBadge(vp.currentTime || 0); }});
+      }}
+    }});
+
+    function jumpVideoToSec(secTime, secIdx){{
+      window._curSecIdx = secIdx;
       var vp = document.getElementById('prod_vplayer');
       if(vp){{
         vp.currentTime = Math.max(0, secTime);
+        _updateWatchingBadge(secTime);
         vp.play().catch(function(){{}});
-        vp.scrollIntoView({{behavior:'smooth', block:'center'}});
-      }} else {{
-        var fb = document.getElementById('re_fb_txt');
-        if(fb){{ fb.focus(); fb.scrollIntoView({{behavior:'smooth', block:'center'}}); }}
       }}
     }}
 
     function startFullOrderedProduce(ep){{
-      var autoUp = document.getElementById('prod_auto_up') ? document.getElementById('prod_auto_up').checked : false;
-      api(P+'/api/stage/run_all', {{ep:ep, start_num:1, auto_upload:autoUp, upload_privacy:'{esc(acfg.get('auto_upload_privacy','unlisted'))}'}}, null).then(function(j){{
+      var pbox = document.getElementById('prod_progress_box');
+      if(pbox) pbox.style.display = 'block';
+      api(P+'/api/stage/run_all', {{ep:ep, start_num:1}}, null).then(function(j){{
         if(j && j.ok){{ window._prodWasRunning = true; pollProduceStatusOnce(); }}
       }});
     }}
 
-    function runStageOnly(ep, num){{
-      api(P+'/api/stage/run', {{ep:ep, num:num}}, null).then(function(j){{
-        if(j && j.ok){{ window._prodWasRunning = true; pollProduceStatusOnce(); }}
-      }});
-    }}
-
-    function runFromStage(ep, startNum){{
-      var autoUp = document.getElementById('prod_auto_up') ? document.getElementById('prod_auto_up').checked : false;
-      api(P+'/api/stage/run_all', {{ep:ep, start_num:startNum, auto_upload:autoUp, upload_privacy:'{esc(acfg.get('auto_upload_privacy','unlisted'))}'}}, null).then(function(j){{
-        if(j && j.ok){{ window._prodWasRunning = true; pollProduceStatusOnce(); }}
-      }});
-    }}
-
-    function submitPartialReedit(ep, scope){{
-      var payload = {{ep: ep, scope: scope}};
-      if(scope === 'section'){{
-        payload.section_idx = parseInt(document.getElementById('re_sec_idx').value || '0', 10);
-        payload.override_video = document.getElementById('re_ov_vid').value || '';
-        payload.broll_ratio = document.getElementById('re_broll_ratio').value || 'keep';
-        payload.feedback = document.getElementById('re_fb_txt').value.trim();
-        if(!payload.feedback && !payload.override_video && payload.broll_ratio === 'keep'){{
-          toast('수정할 내용이나 교체할 실사 영상·비중을 선택해 주세요.', true);
-          return;
-        }}
-      }} else {{
-        payload.sub_fontsize = parseInt(document.getElementById('re_sub_sz').value || '19', 10);
-        payload.bgm_volume = parseFloat(document.getElementById('re_bgm_vol').value || '0.07');
-        payload.feedback = document.getElementById('re_global_fb').value.trim() || ('자막 '+payload.sub_fontsize+'pt · BGM '+payload.bgm_volume);
-      }}
-      api(P+'/api/produce/partial_reedit', payload, null).then(function(j){{
+    function submitSimpleVideoFeedback(ep){{
+      var inp = document.getElementById('re_fb_txt');
+      var fb = inp ? inp.value.trim() : '';
+      if(!fb){{ toast('고치고 싶은 내용을 한 줄로 적어 주세요.', true); if(inp) inp.focus(); return; }}
+      var vp = document.getElementById('prod_vplayer');
+      if(vp && !vp.paused) vp.pause();
+      var curT = vp ? (vp.currentTime || 0) : 0;
+      var btn = document.getElementById('btn_reedit_submit');
+      if(btn){{ btn.disabled = true; btn.textContent = '⏳ 부분 수정 반영 중...'; }}
+      var pbox = document.getElementById('prod_progress_box');
+      if(pbox) pbox.style.display = 'block';
+      api(P+'/api/produce/partial_reedit', {{
+        ep: ep,
+        scope: 'auto',
+        section_idx: window._curSecIdx || 0,
+        current_time: curT,
+        feedback: fb
+      }}, null).then(function(j){{
         if(j && j.ok){{
+          if(inp) inp.value = '';
           window._prodWasRunning = true;
-          window._prodHadFinal = false;
           pollProduceStatusOnce();
-          window.scrollTo({{top:0, behavior:'smooth'}});
+        }} else if(btn){{
+          btn.disabled = false;
+          btn.textContent = '🔧 이 부분만 수정하기';
         }}
       }});
+    }}
+
+    function publishToYoutubeFromProduce(ep){{
+      var privEl = document.getElementById('yt_priv_'+ep);
+      var dEl = document.getElementById('ep_seo_desc');
+      var tEl = document.getElementById('ep_seo_tags');
+      var cEl = document.getElementById('ep_seo_comm');
+      var ttlEl = document.getElementById('yt_title_'+ep) || document.getElementById('title_inp');
+      toast('유튜브 채널(@한성쇼케이스)에 영상·썸네일·SEO 패키지를 업로드 중입니다...');
+      api(P+'/api/ep/upload_youtube', {{
+        ep: ep,
+        privacy: privEl ? privEl.value : 'unlisted',
+        title: ttlEl ? ttlEl.value : '',
+        description: dEl ? dEl.value : '',
+        tags: tEl ? tEl.value : '',
+        comment: cEl ? cEl.value : ''
+      }}, '{PREFIX}/history');
     }}
 
     async function pollProduceStatusOnce(){{
@@ -1747,48 +1609,27 @@ def render_produce_inner(ep, show_switcher=True, section_prefix=""):
         var d = await r.json();
         if(!d || !d.ok) return;
         var stList = d.stages || [];
-        var doneCnt = 0, runStage = null;
-        var badgeMap = {{
-          'done': ['✓ 완료', 'bd ok', '#121b16', '#1f5c38', '#b8c0d0'],
-          'running': ['⏳ 현재 진행 중', 'bd mk', '#1b2414', '#D4F25A', '#D4F25A'],
-          'waiting': ['⏸ 순서 대기', 'bd wait', '#12141a', '#242834', '#b8c0d0'],
-          'not_ready': ['🔒 앞 단계 대기', 'bd unk', '#12141a', '#242834', '#8c95a6'],
-          'error': ['⚠ 확인 필요', 'bd fix', '#261518', '#e05252', '#ff9d9d']
-        }};
+        var doneCnt = 0, runStage = null, errStage = null;
         stList.forEach(function(x){{
           if(x.state === 'done') doneCnt++;
           if(x.state === 'running') runStage = x;
+          if(x.state === 'error') errStage = x;
           var pb = document.getElementById('pbar_'+x.num);
           if(pb) pb.className = x.state==='done' ? 'on' : (x.state==='running' ? 'cur' : (x.state==='error' ? 'err' : ''));
-          var info = badgeMap[x.state] || badgeMap['waiting'];
-          var bd = document.getElementById('st_bd_'+x.num);
-          if(bd){{ bd.textContent = info[0]; bd.className = info[1]; }}
-          var card = document.getElementById('st_card_'+x.num);
-          if(card){{ card.style.background = info[2]; card.style.borderColor = info[3]; }}
-          var msg = document.getElementById('st_msg_'+x.num);
-          if(msg){{ msg.textContent = x.msg || ''; msg.style.color = info[4]; msg.style.fontWeight = x.state==='running' ? '700' : '500'; }}
-          var lg = document.getElementById('st_log_'+x.num);
-          if(lg && x.log_tail){{ lg.textContent = x.log_tail; lg.scrollTop = lg.scrollHeight; }}
-          var det = document.getElementById('st_det_'+x.num);
-          if(det && (x.state === 'running' || x.state === 'error')) det.open = true;
         }});
         var pct = Math.round(((doneCnt + (runStage ? 0.5 : 0)) / 8.0) * 100);
+        var pbox = document.getElementById('prod_progress_box');
+        if(pbox && (runStage || errStage)) pbox.style.display = 'block';
         var topSt = document.getElementById('prod_top_status');
         if(topSt){{
-          topSt.textContent = (d.summary ? d.summary.status : '') + ' · ' + doneCnt + '/8단계 (' + pct + '%)';
-          topSt.className = 'bd ' + (runStage ? 'mk' : (doneCnt===8 ? 'ok' : 'wait'));
+          topSt.textContent = doneCnt + '/8단계 (' + pct + '%)';
+          topSt.className = 'bd ' + (runStage ? 'mk' : (errStage ? 'fix' : 'ok'));
         }}
         var ban = document.getElementById('prod_live_banner');
         if(ban){{
           ban.textContent = runStage
-            ? ('🔄 현재 ' + runStage.num + '단계 진행 중: ' + runStage.msg)
-            : (doneCnt === 8 ? '✅ 8단계 전체 완료! 아래 플레이어에서 영상을 확인하시고 필요 시 부분 재편집을 실행하세요.' : ('순서 대기 중 (' + doneCnt + '/8단계 완료)'));
-          ban.style.color = runStage ? '#D4F25A' : '#cfd6e4';
-        }}
-        var mainBtn = document.getElementById('btn_run_all_main');
-        if(mainBtn){{
-          mainBtn.disabled = !!runStage;
-          mainBtn.textContent = runStage ? '⏳ 순차 영상 제작 진행 중...' : (doneCnt===8 ? '🔄 1단계부터 전체 다시 제작' : '🚀 1~8단계 순서대로 영상 제작 시작');
+            ? ('⏳ 자동 편집 진행 중 (' + doneCnt + '/8단계 · ' + pct + '%) — ' + runStage.msg)
+            : (errStage ? ('⚠ 확인 필요: ' + errStage.msg) : '✅ 영상 수정·합성이 완료되었습니다! 최신 영상을 불러옵니다...');
         }}
         var nowHasFinal = !!(d.summary && d.summary.has_final);
         if(window._prodWasRunning && !runStage && nowHasFinal){{
@@ -1796,7 +1637,7 @@ def render_produce_inner(ep, show_switcher=True, section_prefix=""):
           if(!document.activeElement || ['INPUT','TEXTAREA','SELECT'].indexOf(document.activeElement.tagName)<0){{
             safeReload();
           }} else {{
-            toast('🎬 영상 제작 완료! 입력을 마치신 뒤 새로고침(F5)하면 영상이 열립니다.');
+            toast('🎬 영상 수정 완료! 새로고침(F5)하면 수정된 최신 영상이 반영됩니다.');
           }}
         }}
       }} catch(e) {{}}

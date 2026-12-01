@@ -2241,13 +2241,16 @@ def _render_single_section_timeline_beats(ep, idx, st_item, section_timings, sec
         if b_kind in ("hero", "compare"):
             src_mp4 = hero_mp4 if b_kind == "hero" else (cmp_mp4 if cmp_mp4.exists() else hero_mp4)
             if src_mp4.exists() and src_mp4.stat().st_size > 10_000:
-                in_args = ["-stream_loop", "-1", "-t", f"{b_dur:.3f}", "-i", str(src_mp4)]
+                pad_sec = max(1.0, b_dur + 1.0)
+                vf_gfx = f"scale=1920:1080,fps=30,tpad=stop_mode=clone:stop_duration={pad_sec:.2f},format=yuv420p"
+                in_args = ["-i", str(src_mp4)]
             else:
+                vf_gfx = "scale=1920:1080,fps=30,format=yuv420p"
                 in_args = ["-loop", "1", "-t", f"{b_dur:.3f}", "-i", str(card_png)]
             subprocess.run(
                 [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
                  *in_args,
-                 "-vf", "scale=1920:1080,fps=30,format=yuv420p",
+                 "-vf", vf_gfx,
                  "-t", f"{b_dur:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
                  "-an", str(beat_out)],
                 check=True, env=C.env(), creationflags=flags
@@ -2453,6 +2456,15 @@ def _apply_feedback_to_section_spec(ep, sidx, sec, total_secs, feedback_txt, ove
             if "." not in nm:
                 nm += ".MOV"
             cur_custom["override_video"] = nm
+        elif any(k in fb for k in ("다른 영상", "다른 쇼케이스", "다른 각도", "영상 바꿔", "실사 바꿔", "클립 바꿔")):
+            all_movs = sorted({p.name for p in C.SOURCE.glob("drive_*/*.MOV")})
+            cuts = C.read_json(w / "cuts.json", []) or []
+            used_here = {Path(c.get("src", "")).name for c in cuts if int(c.get("section_idx", -1)) == int(sidx)}
+            if cur_custom.get("override_video"):
+                used_here.add(cur_custom["override_video"])
+            cands = [m for m in all_movs if m not in used_here]
+            if cands:
+                cur_custom["override_video"] = cands[int(sidx) % len(cands)]
 
     if broll_ratio and broll_ratio != "keep":
         cur_custom["broll_ratio"] = broll_ratio
@@ -2523,6 +2535,59 @@ def _apply_feedback_to_section_spec(ep, sidx, sec, total_secs, feedback_txt, ove
     return cur_custom
 
 
+def _resolve_feedback_intent(ep, payload):
+    """사용자가 최종 영상을 보면서 남긴 자연어 피드백 한 줄과 현재 재생 시각(current_time)만으로
+    어느 파트(section_idx)를 고쳐야 하는지, 혹은 전체 자막/배경음(subtitle_audio) 수정인지 자동으로 판별한다."""
+    fb = str(payload.get("feedback") or "").strip()
+    explicit_scope = str(payload.get("scope") or "auto")
+    md = E.read_script(ep)
+    sections = _parse_script_sections_full(md)
+    timings = _load_or_estimate_section_timings(ep, sections)
+
+    # 1) 전체 자막·배경음 단독 요청인지 자동 판별
+    if explicit_scope == "subtitle_audio":
+        return "subtitle_audio", 0
+    if explicit_scope == "auto" and fb:
+        is_sub_or_bgm = any(k in fb for k in ("자막", "배경음악", "배경음", "BGM", "bgm", "효과음", "목소리 볼륨"))
+        is_card_specific = any(k in fb for k in ("그래픽", "표", "카드", "도표", "실사", "쇼케이스 영상", "파트", "장면"))
+        if is_sub_or_bgm and not is_card_specific:
+            return "subtitle_audio", 0
+
+    # 2) 피드백 문장 안에 시각(예: 2:15, 02:15, 2분 15초, 2분)이 적혀 있으면 최우선 매칭
+    sec_time = None
+    m_colon = re.search(r"(\d{1,2})\s*:\s*(\d{2})", fb)
+    m_ko_ts = re.search(r"(\d{1,2})\s*분(?:\s*(\d{1,2})\s*초)?", fb)
+    if m_colon:
+        sec_time = int(m_colon.group(1)) * 60 + int(m_colon.group(2))
+    elif m_ko_ts:
+        sec_time = int(m_ko_ts.group(1)) * 60 + int(m_ko_ts.group(2) or 0)
+
+    # 3) 문장 안에 명시된 파트 번호(예: '4파트', '4번') 매칭
+    if sec_time is None and fb:
+        m_pnum = re.search(r"([1-9])\s*(?:번\s*파트|파트|번\s*구간)", fb)
+        if m_pnum:
+            p_i = int(m_pnum.group(1)) - 1
+            if 0 <= p_i < len(sections):
+                return "section", p_i
+
+    # 4) 시각(문장 내 시각 또는 현재 플레이어 재생 시각)으로 정확한 섹션 찾기
+    if sec_time is None and payload.get("section_idx") not in (None, ""):
+        return "section", max(0, min(len(sections) - 1, int(payload["section_idx"])))
+    if sec_time is None and payload.get("current_time") is not None:
+        try:
+            sec_time = float(payload["current_time"])
+        except Exception:
+            sec_time = 0.0
+
+    if sec_time is not None and timings:
+        for idx, t in enumerate(timings):
+            st_s = float(t.get("start_sec") or 0.0)
+            nx_s = float(timings[idx + 1]["start_sec"]) if idx + 1 < len(timings) else float(t.get("end_sec") or 99999.0)
+            if st_s <= sec_time < nx_s + 0.3:
+                return "section", int(t.get("section_idx", idx))
+    return "section", max(0, min(len(sections) - 1, int(payload.get("section_idx") or 0)))
+
+
 def start_partial_reedit(ep, payload):
     """처음부터 다시 만들지 않고(로직남 음성·나머지 파트 100% 보존), 피드백이 접수된 파트 또는 자막/음향만 부분 재편집한다."""
     if not C.valid_ep(ep):
@@ -2534,8 +2599,10 @@ def start_partial_reedit(ep, payload):
     w = C.work_dir(ep)
     w.mkdir(parents=True, exist_ok=True)
     ed = C.ep_dir(ep)
-    scope = str(payload.get("scope") or "section")
-    sec_idx = int(payload.get("section_idx") or 0)
+    scope, sec_idx = _resolve_feedback_intent(ep, payload)
+    payload = dict(payload or {})
+    payload["scope"] = scope
+    payload["section_idx"] = sec_idx
     fb_txt = str(payload.get("feedback") or "").strip()
 
     # 피드백 내역 영구 기록
@@ -2547,23 +2614,29 @@ def start_partial_reedit(ep, payload):
         key = "global" if scope == "subtitle_audio" else str(sec_idx)
         prev = efbs.get(key) or ""
         efbs[key] = (prev + "\n" + f"[{C.now_ko()}] {fb_txt}").strip()
+        hist = meta.setdefault("video_feedback_history", [])
+        hist.append({
+            "at": C.now_ko(),
+            "target": "전체 자막·배경음" if scope == "subtitle_audio" else f"{sec_idx+1}번 파트",
+            "text": fb_txt,
+        })
+        meta["video_feedback_history"] = hist[-15:]
 
     if scope == "subtitle_audio":
         st_ov = meta.setdefault("produce_style_overrides", {})
         if payload.get("sub_fontsize"):
             st_ov["sub_fontsize"] = max(13, min(30, int(payload["sub_fontsize"])))
-        elif "크게" in fb_txt:
+        elif any(k in fb_txt for k in ("크게", "키워", "잘 안 보")):
             st_ov["sub_fontsize"] = min(28, int(st_ov.get("sub_fontsize") or 19) + 3)
-        elif "작게" in fb_txt:
+        elif any(k in fb_txt for k in ("작게", "줄여")):
             st_ov["sub_fontsize"] = max(14, int(st_ov.get("sub_fontsize") or 19) - 2)
         if payload.get("bgm_volume") is not None and str(payload.get("bgm_volume")) != "":
             st_ov["bgm_volume"] = max(0.0, min(0.25, float(payload["bgm_volume"])))
-        elif "배경음" in fb_txt and ("작게" in fb_txt or "줄여" in fb_txt):
+        elif ("배경음" in fb_txt or "음악" in fb_txt) and any(k in fb_txt for k in ("작게", "줄여", "시끄")):
             st_ov["bgm_volume"] = 0.035
-        elif "배경음" in fb_txt and ("크게" in fb_txt or "키워" in fb_txt):
+        elif ("배경음" in fb_txt or "음악" in fb_txt) and any(k in fb_txt for k in ("크게", "키워")):
             st_ov["bgm_volume"] = 0.11
-    G_save = meta
-    C.write_json(meta_p, G_save)
+    C.write_json(meta_p, meta)
 
     job_f = w / "reedit_job.json"
     C.write_json(job_f, payload)
@@ -2576,9 +2649,9 @@ def start_partial_reedit(ep, payload):
         creationflags=flags
     )
     target_stage = 8 if scope == "subtitle_audio" else 6
-    lbl = "자막·오디오 부분 재합성" if scope == "subtitle_audio" else f"{sec_idx+1}번 파트 핀셋 부분 재편집 (음성·나머지 파트 보존)"
-    _update_stage(ep, target_stage, state="running", pid=proc.pid, started_at=C.now_iso(), ended_at="", msg=f"{lbl} 시작...")
-    return True, f"🔧 {lbl}을 시작했습니다! 처음부터 다시 만들지 않고 수정 구간만 빠르게 반영합니다."
+    lbl = "자막·오디오 부분 재합성" if scope == "subtitle_audio" else f"{sec_idx+1}번 파트만 부분 수정 중 (음성·나머지 구간 보존)"
+    _update_stage(ep, target_stage, state="running", pid=proc.pid, started_at=C.now_iso(), ended_at="", msg=f"{lbl}...")
+    return True, f"🔧 {lbl}! 처음부터 다시 만들지 않고 해당 구간만 빠르게 반영합니다."
 
 
 def _cli_reedit(ep, job_path):
