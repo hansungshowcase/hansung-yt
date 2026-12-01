@@ -31,6 +31,7 @@ var H = (function(){
     var t = b.type || 'chip', e;
     if(t==='row'){ e = add(p,'div','row',null,b.el,b.act); (b.items||[]).forEach(function(x){ var k=block(e,x); if((b.items||[]).length>3) k.style.zoom=0.62; }); if((b.items||[]).length>3){ e.style.flexWrap='nowrap'; } return e; }
     if(t==='icon'){ e = add(p,'div','ico ghost',null,b.el,b.act); add(e,'div','disc',icon(b.name,150)); if(b.text) add(e,'div','lbl',nl(b.text)); return e; }
+    if(t==='photo' || (t==='cut' && b.src)){ e = add(p,'div','inph',null,b.el,b.act); var hp=b.height||240, inf=SCENE.info[b.src]; e.style.height=hp+'px'; e.style.width=Math.round(hp*inf.ar)+'px'; var c0=stk(b.src); e.appendChild(c0); (b.swap||[]).forEach(function(w){ var n=stk(w.src); e.appendChild(n); tl.set(n,{opacity:0},0); tl.set(n,{opacity:1},Math.min(w.t,DUR-0.2)); tl.set(c0,{opacity:0},Math.min(w.t,DUR-0.2)); c0=n; }); return e; }
     if(t==='cut'){ e = add(p,'div','',null,b.el,b.act); var im = add(e,'img','cut'); im.src = 'assets/'+SCENE.cutout; var hh=b.height||520; im.style.height=hh+'px'; im.style.maxHeight=hh+'px'; return e; }
     if(t==='count'){ e = add(p,'div','card',null,b.el,'count'); if(b.label) add(e,'div','mid',nl(b.label));
       var n = add(e,'div','num', (b.prefix||'')+'<span>'+b.from+'</span>'+(b.suffix||''));
@@ -84,12 +85,50 @@ var H = (function(){
       for(i=0;i<16 && u.h>u.ch-24;i++){ if(i===0) c.style.gap='16px'; set(z*0.95); }
     });
   }
+  /* 실물 사진 스티커: 3장을 겹쳐 두고 초당 6번 갈아 끼운다 */
+  function stk(src){
+    var g = el('div','stk'), s = SCENE.info[src].stem;
+    for(var v=0;v<3;v++){ var im=add(g,'img','v'+v); im.src='assets/'+s+'_v'+v+'.png'; }
+    return g;
+  }
+  var STEP = 'steps(4)';
+  function photos(){
+    var cam = document.getElementById('cam');
+    if(SCENE.typo){ var ty=el('img','typo'); ty.src='assets/typo.png'; cam.insertBefore(ty,cam.firstChild); }
+    if(SCENE.lineDots){ var ld=el('img','dots'); ld.src='assets/line_dots.png'; cam.insertBefore(ld,document.getElementById('content')); tl.fromTo(ld,{opacity:0},{opacity:0.85,duration:0.133,ease:STEP,immediateRender:true},Math.min(0.4,DUR/3)); }
+    (SCENE.photos||[]).forEach(function(q){
+      var big = q.big||q.dock, dock = q.dock, ar = SCENE.info[q.src].ar, h = big[2];
+      var box = add(cam,'div','ph'); box.style.cssText='left:'+(big[0]-h*ar/2)+'px;top:'+(big[1]-h/2)+'px;width:'+(h*ar)+'px;height:'+h+'px';
+      var inner = add(box,'div','phin'), turn = add(inner,'div','phin'); if(q.rot) turn.style.transform='rotate('+q.rot+'deg)';
+      var cur = stk(q.src); turn.appendChild(cur);
+      var t = q.at||0;
+      if(t>0.05){ tl.set(box,{opacity:0},0); tl.fromTo(box,{opacity:0.3,scale:0.86},{opacity:1,scale:1,duration:0.133,ease:STEP,immediateRender:false},t); }
+      (q.swap||[]).forEach(function(w){ var n=stk(w.src); turn.appendChild(n); tl.set(n,{opacity:0},0); tl.set(n,{opacity:1},w.at); tl.set(cur,{opacity:0},w.at); cur=n; });
+      if(q.big){
+        var go = t + (q.hold||0.8) + 0.133;
+        if(go > DUR-0.2) go = Math.max(0,DUR-0.2);
+        if(dock) tl.to(box,{x:dock[0]-big[0],y:dock[1]-big[1],scale:dock[2]/h,duration:0.133,ease:STEP},go);
+        else tl.set(box,{opacity:0},go);
+      }
+      tl.fromTo(inner,{y:-1.5},{y:1.5,duration:0.5,ease:'steps(3)',yoyo:true,repeat:Math.max(0,Math.floor(DUR/0.5)-1),immediateRender:true},0);
+      if(q.circle){
+        var d = add(cam,'div','pen',"<svg width='1920' height='1080'><path d='"+q.circle.d+"' fill='none' stroke='"+(q.circle.color==='yellow'?'#f2d21f':'#e8503a')+"' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+        var path = d.querySelector('path'); tl.set(d,{opacity:0},0); tl.set(d,{opacity:1},q.circle.at); draw(path,q.circle.at);
+      }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.stk'),function(g,n){
+      var ims = g.children, step = 5/30;
+      for(var i=0; i*step<DUR-0.01; i++){ for(var v=0;v<3;v++) tl.set(ims[v],{opacity:(i+n)%3===v?1:0},i*step); }
+    });
+  }
   function run(scene, build){
     DUR = scene.dur; tl = gsap.timeline({paused:true});
     var root = document.getElementById('content');
+    if(scene.typo){ root.style.top='350px'; root.style.height='530px'; }
     build(root, scene.props, scene.beats, tl, H);
     if(scene.real) real(root);
     fit(!!scene.grow);
+    photos();
     var seen = [];
     scene.beats.forEach(function(b){
       var list = document.querySelectorAll('[data-el="'+b.el+'"]');

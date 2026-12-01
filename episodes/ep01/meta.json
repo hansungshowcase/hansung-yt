@@ -210,6 +210,9 @@
     }
   ],
   "produce_style_overrides": {
-    "visual_engine": "hf"
+    "visual_engine": "hf",
+    "narration_tempo": 1.20,
+    "narration_max_gap": 0.14,
+    "narration_section_pause": 0.25
   }
 }

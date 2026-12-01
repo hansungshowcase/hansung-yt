@@ -29,6 +29,7 @@ from . import common as C
 from . import episodes as E
 from . import collage_scene as CS
 from . import hf_scene as HF
+from . import tempo as T
 
 STAGE_DEFS = [
     {
@@ -1799,6 +1800,7 @@ def _run_stage_impl(ep, num, log):
             raise RuntimeError("대본에서 섹션을 추출하지 못했습니다.")
 
         if not nw.exists() or not timing_f.exists():
+            T.restore_base(ep, log)  # 새 음성은 배속 전 원본 상태에서 만든다
             if is_tts_paid_approval_needed(ep):
                 raise RuntimeError("HeyGen 무료 모델 기간(2026-11-30)이 종료되었습니다. 화면에서 유료 모델(heygen-voice-1, 크레딧 차감) 사용을 승인한 뒤 실행해 주세요.")
             hkey = C.cred_get("heygen", "api")
@@ -1869,6 +1871,10 @@ def _run_stage_impl(ep, num, log):
             section_timings = C.read_json(timing_f, [])
 
         # [descript (WORDS) / ai-voiceover / captions-and-clipping] ElevenLabs scribe_v2로 편집본(narration.wav)을 재전사해 단어 타임스탬프 추출 후 대본 원문 글자로 SRT 생성
+        if T.load_map(ep) is not None:  # 이미 배속한 음성은 다시 전사하지 않는다(유료). 설정만 다시 맞춘다
+            T.apply(ep, log)
+            return "말속도 설정이 적용된 편집본입니다. 재전사 없이 자막·단어 시각을 유지했습니다."
+
         stt_words = []
         full_dialogue_hint = " ".join(s.get("dialogue", "") for s in sections)
         try:
@@ -1883,6 +1889,7 @@ def _run_stage_impl(ep, num, log):
         srt_text, line_cnt = _build_script_aligned_srt(section_timings, stt_words=stt_words)
         srt_p = w / "narration.srt"
         C.atomic_write_text(srt_p, srt_text)
+        T.apply(ep, log)  # 말속도: 챕터 동기화가 새 시각을 읽도록 그 앞에서 적용
         try:
             from . import generator as G
             G.sync_youtube_chapter_timings(ep)
@@ -2946,6 +2953,15 @@ def _cli_run(ep, num):
         sys.exit(1)
 
 
+def _cli_tempo(ep):
+    """3단계(유료 전사)를 다시 돌리지 않고 말속도 설정만 적용한다."""
+    try:
+        T.apply(ep, lambda m: print(f"[{C.now_iso()}] {m}", flush=True))
+    except Exception as e:
+        print(f"오류: {e}", flush=True)
+        sys.exit(1)
+
+
 def _cli_pipeline(ep, start_num=1, auto_upload=False, upload_privacy="unlisted"):
     """start_num부터 8단계까지 순서대로 실행하며, auto_upload=True이면 8단계 완성 직후 유튜브 자동 업로드까지 이어서 실행한다."""
     start_num = max(1, min(8, int(start_num or 1)))
@@ -2986,6 +3002,8 @@ def _cli_pipeline(ep, start_num=1, auto_upload=False, upload_privacy="unlisted")
 if __name__ == "__main__":
     if len(sys.argv) >= 4 and sys.argv[1] == "run":
         _cli_run(sys.argv[2], int(sys.argv[3]))
+    elif len(sys.argv) >= 3 and sys.argv[1] == "tempo":
+        _cli_tempo(sys.argv[2])
     elif len(sys.argv) >= 4 and sys.argv[1] == "reedit":
         _cli_reedit(sys.argv[2], sys.argv[3])
     elif len(sys.argv) >= 3 and sys.argv[1] == "pipeline":

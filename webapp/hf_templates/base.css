@@ -39,3 +39,11 @@ svg text{font-family:'PT';font-weight:800}
 .sub{font-size:44px;color:#3f5025;display:block}
 .hole{position:absolute;background:#111;border-radius:6px}
 .frame{position:absolute;border:14px solid #faf7f0;box-shadow:12px 12px 0 rgba(0,0,0,.28);pointer-events:none}
+.bg-cream_s{background-color:#f0ead6;background-image:url('assets/bg_cream_s.png')}.bg-olive_s{background-color:#3f5025;background-image:url('assets/bg_olive_s.png')}
+.ph{position:absolute;transform-origin:50% 50%;pointer-events:none}.phin{position:absolute;inset:0}
+.stk{position:absolute;inset:0;filter:drop-shadow(4px 5px 0 rgba(0,0,0,.18))}
+.stk img{position:absolute;height:100%;width:auto;left:50%;top:0;transform:translateX(-50%);max-width:none;opacity:0}.stk img.v0{opacity:1}
+.inph{position:relative;flex:none}
+.pen{position:absolute;left:0;top:0;pointer-events:none}
+.typo{position:absolute;left:115px;top:10px;width:1690px;height:360px;object-fit:contain;opacity:.9}
+.dots{position:absolute;left:0;top:-135px;width:1920px;height:1080px}

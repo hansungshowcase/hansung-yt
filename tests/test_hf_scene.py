@@ -40,7 +40,11 @@ class HfSpecTest(unittest.TestCase):
         t = json.loads((WORK / "section_timing.json").read_text(encoding="utf-8"))
         cls.tim = t if isinstance(t, list) else t["sections"]
         cls.words = json.loads((WORK / "words.json").read_text(encoding="utf-8"))
-        cls.spec = HF.resolve_times(cls.raw, cls.words, cls.tim)
+        mp = WORK / "tempo" / "tempo_map.json"
+        cls.tmap = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else None
+        cls.spec = HF.resolve_times(HF.map_spec(cls.raw, cls.tmap), cls.words, cls.tim)
+        for sc in cls.spec["scenes"]:
+            sc["beats"] = HF._tidy_beats(sc["beats"], sc["start"], sc["end"])
         cls.end = float(cls.tim[-1]["end_sec"])
 
     def test_cover_gap_beats(self):
@@ -61,7 +65,7 @@ class HfSpecTest(unittest.TestCase):
 
     def test_scene_length(self):
         ds = [s["end"] - s["start"] for s in self.spec["scenes"]]
-        self.assertTrue(all(3.5 <= d <= 25 for d in ds), ds)
+        self.assertTrue(all(2.0 <= d <= 25 for d in ds), ds)
         self.assertLessEqual(sum(ds) / len(ds), 11)
 
     def test_numbers_from_script(self):
@@ -114,8 +118,42 @@ class HfSpecTest(unittest.TestCase):
         by = {s["id"]: s for s in self.spec["scenes"]}
         left = next(b for b in by["s02"]["beats"] if b.get("anchor") == "350만")
         b8 = next(b for b in by["s14"]["beats"] if b.get("anchor") == "2400")
-        self.assertTrue(8 <= left["at"] <= 9.1, left)
-        self.assertTrue(107.9 <= b8["at"] <= 110, b8)
+        k = 1.0
+        if self.tmap:
+            from hy import tempo as T
+            f = lambda t: T.map_time(t, self.tmap)
+        else:
+            f = lambda t: t
+        self.assertTrue(f(8) - 0.1 <= left["at"] <= f(9.1) + 0.1, left)
+        self.assertTrue(f(107.9) - 0.1 <= b8["at"] <= f(110) + 0.1, b8)
+
+    def test_map_spec(self):
+        spec = {"timebase": "base", "scenes": [{"id": "a", "start": 0.0, "end": 10.0, "real": {"clip": "x", "from": 2.0, "to": 6.0},
+                "photos": [{"src": "p.png", "at": 4.0, "circle": {"at": 6.0}, "swap": [{"src": "q.png", "at": 8.0}]}],
+                "beats": [{"at": 0.0, "el": "a"}, {"at": 0.1, "el": "b"}, {"at": 5.0, "el": "a", "act": "hl"}, {"at": 5.4, "el": "a", "act": "hl"}]}]}
+        half = lambda t, m: t * 0.5
+        out = HF.map_spec(spec, {"x": 1}, mt=half)["scenes"][0]
+        self.assertEqual((out["end"], out["real"]["from"], out["real"]["to"]), (5.0, 1.0, 3.0))
+        ph = out["photos"][0]
+        self.assertEqual((ph["at"], ph["circle"]["at"], ph["swap"][0]["at"]), (2.0, 3.0, 4.0))
+        self.assertGreaterEqual(out["beats"][1]["at"], 0.16)
+        self.assertEqual(len(out["beats"]), 3)
+        live = dict(spec, timebase="live")
+        self.assertEqual(HF.map_spec(live, {"x": 1}, mt=half), live)
+        self.assertEqual(spec["scenes"][0]["end"], 10.0)
+
+    def test_photos_validated(self):
+        d = HF.showcase_dir("ep01")
+        self.assertEqual(HF.validate_spec(self.spec, self.end, self.tim, d), [])
+        bad = json.loads(json.dumps(self.spec))
+        bad["scenes"][0]["photos"] = [{"src": "none.png", "dock": [500, 800, 300]}]
+        msg = " ".join(HF.validate_spec(bad, self.end, self.tim, d))
+        self.assertIn("사진 없음", msg)
+        self.assertIn("자막 영역", msg)
+
+    def test_models_in_first_minute(self):
+        names = {n for s in self.spec["scenes"] if s["start"] < 60 for n in HF.photo_sources(s)}
+        self.assertGreaterEqual(len({n.split("_")[0] for n in names}), 6, names)
 
     def test_no_episode_hardcoding(self):
         src = (ROOT / "webapp/hy/hf_scene.py").read_text(encoding="utf-8")
