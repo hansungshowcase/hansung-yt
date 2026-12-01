@@ -239,6 +239,7 @@ def _tidy_beats(beats, start, end, fps=FPS):
 # ───────────────────────── 실물 사진 ─────────────────────────
 
 CROP_TOP = {"p61_0.png": 0.12}
+TYPO_PAD = 0.16  # 낱말 그림 위 투명 여백(높이 비율). 카메라 확대에도 글자 윗부분이 화면 안에 남는다
 
 
 def showcase_dir(ep):
@@ -299,13 +300,18 @@ def _typo_file(ep, scene):
     text = scene.get("typo")
     if not text:
         return None
-    tag = hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
+    tag = hashlib.sha1(f"{text}|{TYPO_PAD}".encode("utf-8")).hexdigest()[:8]
     p = C.work_dir(ep) / "hf" / "_typo" / f"{scene['id']}_{tag}.png"
     if not p.exists():
         p.parent.mkdir(parents=True, exist_ok=True)
         photos = sorted(showcase_dir(ep).glob("*.jpg"))
         r = CS.make_collage_typo(text, 1700, 420, photos, seed=4)
-        (r[0] if isinstance(r, (tuple, list)) else r).save(p)
+        word = (r[0] if isinstance(r, (tuple, list)) else r).convert("RGBA")
+        from PIL import Image
+        top = int(word.height * TYPO_PAD)
+        padded = Image.new("RGBA", (word.width, word.height + top), (0, 0, 0, 0))
+        padded.paste(word, (0, top))
+        padded.save(p)
     return p
 
 
@@ -381,6 +387,8 @@ def _reals(scene):
 
 def scene_cache_key(scene, fps=FPS, quality=QUALITY, prev_bg="", ep=None):
     h = hashlib.sha1()
+    if scene.get("typo"):
+        h.update(f"typo-pad|{TYPO_PAD}".encode())
     if ep:
         for n in _all_photos(scene):
             st = (showcase_dir(ep) / n).stat()
