@@ -130,3 +130,36 @@ def work_dir(ep):
 def valid_ep(ep):
     import re
     return bool(re.fullmatch(r"ep\d{2,3}", ep or "")) and ep_dir(ep).is_dir()
+
+
+AUTOMATION_CFG_FILE = STATE / "automation_config.json"
+
+DEFAULT_AUTOMATION_CFG = {
+    "auto_plan_on_new_drive": False,
+    "auto_edit_on_confirm": True,
+    "allow_paid_tts_default": False,
+    "auto_upload_on_produce": False,
+    "auto_upload_privacy": "unlisted",
+}
+
+
+def get_automation_config():
+    cfg = dict(DEFAULT_AUTOMATION_CFG)
+    saved = read_json(AUTOMATION_CFG_FILE, {}) or {}
+    if isinstance(saved, dict):
+        cfg.update(saved)
+    if cfg.get("auto_upload_privacy") not in ("private", "unlisted", "public"):
+        cfg["auto_upload_privacy"] = "unlisted"
+    return cfg
+
+
+def save_automation_config(updates):
+    cfg = get_automation_config()
+    if isinstance(updates, dict):
+        for k in DEFAULT_AUTOMATION_CFG:
+            if k in updates:
+                cfg[k] = updates[k]
+    if cfg.get("auto_upload_privacy") not in ("private", "unlisted", "public"):
+        cfg["auto_upload_privacy"] = "unlisted"
+    write_json(AUTOMATION_CFG_FILE, cfg)
+    return cfg

@@ -289,6 +289,8 @@ async function createEpisodeForm(ev){
   var fd=new FormData();
   fd.append('keyword', kw);
   fd.append('notes', notes);
+  var fa=document.getElementById('new_full_auto');
+  if(fa && fa.checked){fd.append('full_auto', '1');}
   for(var i=0;i<files.length;i++){fd.append('videos', files[i]);}
   for(var k=0;k<chks.length;k++){fd.append('drive_files', chks[k].value);}
   try{
@@ -347,7 +349,7 @@ def render_connection_bar():
     <div class="card" style="background:#261515;border-color:#a32d2d;padding:12px 16px;margin-bottom:14px">
       <div class="row" style="justify-content:space-between">
         <b style="color:#ff9d9d">🔴 유튜브 채널 미연결</b>
-        <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri sm">유튜브 계정 연결하기 →</a>
+        <a href="{PREFIX}/accounts" class="btn pri sm">유튜브 계정 연결하기 (OAuth · Posty) →</a>
       </div>
     </div>
     """
@@ -388,7 +390,7 @@ def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
     side_acct_box = (
         ""
         if yt_ok
-        else f"<div class='side-acct'><a href='{PREFIX}/oauth/start' onclick='return openGoogleOAuthPopup(event)' style='display:block;background:#261515;border:2px solid #a32d2d;border-radius:14px;padding:12px 14px;color:#fff'>"
+        else f"<div class='side-acct'><a href='{PREFIX}/accounts' style='display:block;background:#261515;border:2px solid #a32d2d;border-radius:14px;padding:12px 14px;color:#fff'>"
              f"<div style='font-size:15px;color:#ff9d9d;font-weight:900'>🔴 유튜브 계정 미연결</div>"
              f"<div style='font-weight:900;font-size:16px;margin-top:3px;color:#D4F25A'>채널 연결하기 →</div></a></div>"
     )
@@ -500,15 +502,53 @@ def _render_create_form_card(preselect_rel=""):
         """)
 
     drv_grid_html = "".join(drv_cards) or "<div class='muted' style='padding:12px'>보관된 현장 영상이 없습니다.</div>"
-    sk_cnt = len(SK.list_all_loaded_skills())
+    sk_ui = SK.summary_for_ui()
+    sk_cnt = sk_ui["total_loaded_count"]
+    plug_names = ", ".join(p["name"] for p in (sk_ui.get("installed_plugins") or [])) or "미설치"
+    acfg = C.get_automation_config()
     return f"""
+    <div class="card" style="background:#141815;border-color:#2e4a2b">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <b style="font-size:17.5px;color:#D4F25A">⚡ 전 단계 자동화 설정 (기획 · 대본 · 편집 · 업로드)</b>
+        <button type="button" class="sm pri" style="min-height:38px;font-size:14px;padding:0 14px" onclick="toast('AI가 새 주제를 추천해 기획·대본 생성을 시작합니다...');api(P+'/api/ep/auto_plan',{{full_auto:document.getElementById('auto_full_btn_chk').checked}},null).then(function(j){{if(j&&j.ok&&j.ep)location.href=P+'/ep/'+j.ep;}})">🤖 AI 새 주제 자동 기획·생성</button>
+      </div>
+      <div class="row" style="gap:14px;font-size:14.5px;color:#dce1ec">
+        <label class="row" style="gap:6px;cursor:pointer">
+          <input type="checkbox" {"checked" if acfg.get("auto_plan_on_new_drive") else ""} onchange="api(P+'/api/automation/config',{{auto_plan_on_new_drive:this.checked}},null)">
+          <span>드라이브 새 영상 시 자동 기획</span>
+        </label>
+        <label class="row" style="gap:6px;cursor:pointer">
+          <input type="checkbox" {"checked" if acfg.get("auto_edit_on_confirm") else ""} onchange="api(P+'/api/automation/config',{{auto_edit_on_confirm:this.checked}},null)">
+          <span>3종 컨펌 완료 시 8단계 편집 자동 시작</span>
+        </label>
+        <label class="row" style="gap:6px;cursor:pointer">
+          <input type="checkbox" {"checked" if acfg.get("allow_paid_tts_default") else ""} onchange="api(P+'/api/automation/config',{{allow_paid_tts_default:this.checked}},null)">
+          <span>HeyGen 유료 음성 자동 승인</span>
+        </label>
+        <label class="row" style="gap:6px;cursor:pointer">
+          <input type="checkbox" {"checked" if acfg.get("auto_upload_on_produce") else ""} onchange="api(P+'/api/automation/config',{{auto_upload_on_produce:this.checked}},null)">
+          <span>완성 시 유튜브 자동 업로드</span>
+        </label>
+        <select style="width:140px;min-height:36px;font-size:14px;margin:0;padding:4px 8px" onchange="api(P+'/api/automation/config',{{auto_upload_privacy:this.value}},null)">
+          <option value="unlisted" {"selected" if acfg.get("auto_upload_privacy")=="unlisted" else ""}>일부공개(권장)</option>
+          <option value="private" {"selected" if acfg.get("auto_upload_privacy")=="private" else ""}>비공개</option>
+          <option value="public" {"selected" if acfg.get("auto_upload_privacy")=="public" else ""}>전체 공개</option>
+        </select>
+        <label class="row" style="gap:6px;cursor:pointer;margin-left:auto;color:#D4F25A;font-weight:700">
+          <input type="checkbox" id="auto_full_btn_chk">
+          <span>AI 추천 시 풀 자동(편집·업로드까지)</span>
+        </label>
+      </div>
+    </div>
+
     <div class="card srcbox">
       <div class="sk-bar" style="margin-bottom:10px">
-        <span class="sk-chip">⚡ 클로드코드 마케팅 스킬 {sk_cnt}종 탑재됨</span>
-        <span class="sk-chip">조사: audience-research · customer-research · keyword-research · viral-reverse-engineering</span>
-        <span class="sk-chip">제목: youtube-long-form(CHAIN) · hook-writer</span>
-        <span class="sk-chip">썸네일: thumbnail-design(CLICK)</span>
-        <span class="sk-chip">대본: educational-content-and-how-to(TEACH) · scripting-and-storyboarding(SCENE) · writing-style-and-tone(STYLE)</span>
+        <span class="sk-chip">⚡ 원고 엔진: Gemini 4 Carbon (주력) + Neon 심판 · Claude Opus 5.5 (폴백)</span>
+        <span class="sk-chip">⚡ Claude Code 공식 플러그인: {esc(plug_names)}</span>
+        <span class="sk-chip">⚡ 마케팅·편집 번들 스킬 {sk_cnt}종 프롬프트 실제 주입 ON</span>
+        <span class="sk-chip">조사: audience-research · keyword-research · viral-reverse-engineering</span>
+        <span class="sk-chip">패키징: youtube-long-form(CHAIN) · hook-writer · thumbnail-design(CLICK)</span>
+        <span class="sk-chip">대본: TEACH · SCENE · STYLE · INDEX</span>
       </div>
       <form onsubmit="createEpisodeForm(event)">
         <div class="row" style="justify-content:space-between">
@@ -537,8 +577,14 @@ def _render_create_form_card(preselect_rel=""):
         </div>
 
         <div class="row" style="margin-top:14px;justify-content:space-between">
-          <input type="file" id="new_files" accept="video/*" multiple style="display:none">
-          <button type="button" class="sm" onclick="document.getElementById('new_files').click()">+ 내 컴퓨터 영상 추가</button>
+          <div class="row" style="gap:12px">
+            <input type="file" id="new_files" accept="video/*" multiple style="display:none">
+            <button type="button" class="sm" onclick="document.getElementById('new_files').click()">+ 내 컴퓨터 영상 추가</button>
+            <label class="row" style="gap:7px;cursor:pointer;font-size:15px;color:#D4F25A;font-weight:800">
+              <input type="checkbox" id="new_full_auto">
+              <span>🚀 생성 완료 시 자동 컨펌 → 8단계 편집 → 업로드까지 풀 자동 실행</span>
+            </label>
+          </div>
           <button type="submit" id="btn_create_ep" class="pri" style="min-height:56px;font-size:19px;padding:0 28px">✨ 마케팅 스킬로 제목 · 썸네일 문구 3개 · 대본 만들기 →</button>
         </div>
       </form>
@@ -809,14 +855,22 @@ def render_ep_detail(ep):
 
     thumb_locked = G.is_thumb_locked(ep, meta)
     mins_est = round(s["chars"] / 6.9 / 60, 1) if s["chars"] else 0
+    acfg = C.get_automation_config()
+    auto_edit_js = "true" if acfg.get("auto_edit_on_confirm", True) else "false"
     sk_ui = SK.summary_for_ui()
     yt_meta = meta.get("youtube_metadata") or SK.build_youtube_metadata_from_skills(
         ep, s["title"], meta.get("keyword") or "정육 쇼케이스",
         [{"title": b.splitlines()[0] if b.splitlines() else "", "speech": _extract_section_dialogue_text(b)} for b in sec_blocks]
     )
+    plug_rows = "".join(
+        f"<span class='sk-chip' style='background:#143020;border-color:#28a762;color:#8de3a8'>🔌 {esc(p['name'])} v{esc(p.get('version',''))} ({esc(p.get('stage',''))})</span>"
+        for p in (sk_ui.get("installed_plugins") or [])
+    ) or "<span class='sk-chip'>공식 플러그인 미설치</span>"
     sk_feature_rows = "".join(
         f"<div style='background:#151821;border:1px solid #282d3b;border-radius:10px;padding:10px 12px;margin-bottom:8px'>"
-        f"<div style='font-size:14.5px;font-weight:800;color:#D4F25A'>{esc(f['title'])} <span class='muted' style='font-size:12.5px'>({esc(' / '.join(f['frameworks']))})</span></div>"
+        f"<div style='font-size:14.5px;font-weight:800;color:#D4F25A'>{esc(f['title'])} "
+        f"<span class='bd {'ok' if f.get('prompt_injected') else 'unk'}' style='font-size:11.5px;padding:1px 7px;margin-left:4px'>{'프롬프트 실제 주입 ON' if f.get('prompt_injected') else '파이프라인 참조'}</span> "
+        f"<span class='muted' style='font-size:12.5px'>({esc(' / '.join(f['frameworks']))})</span></div>"
         f"<div class='sk-bar' style='margin:6px 0 4px'>" + "".join(f"<span class='sk-chip'>{esc(sn)}</span>" for sn in f["skills"]) + "</div>"
         f"<div style='font-size:13px;color:#cfd4df;line-height:1.55'>" + "<br>".join(esc(r) for r in f["action_rules"]) + "</div>"
         f"</div>"
@@ -826,7 +880,7 @@ def render_ep_detail(ep):
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
       {render_ep_switcher(ep, "")}
       <div class="row">
-        <button type="button" class="sm" style="background:#1d2412;border:1px solid #D4F25A;color:#D4F25A;font-size:14.5px;min-height:42px" onclick="if(!confirm('{esc(ep.upper())} 회차를 클로드코드 마케팅 스킬(47종) 파이프라인으로 다시 생성하시겠습니까?'))return;toast('클로드코드 마케팅 스킬로 다시 생성 중입니다...');api(P+'/api/ep/regenerate_with_skills',{{ep:'{esc(ep)}'}},'reload')">⚡ 마케팅 스킬로 다시 생성</button>
+        <button type="button" class="sm" style="background:#1d2412;border:1px solid #D4F25A;color:#D4F25A;font-size:14.5px;min-height:42px" onclick="if(!confirm('{esc(ep.upper())} 회차를 클로드코드 마케팅 스킬({sk_ui['total_loaded_count']}종) 파이프라인으로 다시 생성하시겠습니까?'))return;toast('클로드코드 마케팅 스킬로 다시 생성 중입니다...');api(P+'/api/ep/regenerate_with_skills',{{ep:'{esc(ep)}'}},'reload')">⚡ 마케팅 스킬로 다시 생성</button>
         <button type="button" class="sm" style="font-size:14.5px;min-height:42px" onclick="toast('바탕화면에 최종본 파일을 저장하고 브라우저로 엽니다...');api(P+'/api/ep/export_desktop',{{ep:'{esc(ep)}'}})">📂 바탕화면에 최종본 저장 · 열기</button>
       </div>
     </div>
@@ -844,7 +898,7 @@ def render_ep_detail(ep):
             <span class="sk-chip">⚡ social-seo</span>
           </div>
         </div>
-        <button type="button" class="{'ok' if c_title else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:{'false' if c_title else 'true'},auto_edit:false}},'reload')">
+        <button type="button" class="{'ok' if c_title else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:{'false' if c_title else 'true'},auto_edit:{auto_edit_js}}},'reload')">
           {"✓ 제목 확정됨" if c_title else "✓ 이 제목으로 확정"}
         </button>
       </div>
@@ -866,7 +920,7 @@ def render_ep_detail(ep):
             <span class="sk-chip">⚡ platform-specs-and-validation</span>
           </div>
         </div>
-        <button type="button" class="{'ok' if c_thumb else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:false}},'reload')">
+        <button type="button" class="{'ok' if c_thumb else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:{auto_edit_js}}},'reload')">
           {"🔒 썸네일 확정됨 (잠금)" if thumb_locked else ("✓ 썸네일 확정됨" if c_thumb else "✓ 선택한 썸네일 확정")}
         </button>
       </div>
@@ -895,7 +949,7 @@ def render_ep_detail(ep):
               <input type="text" id="th_l2" value="{esc(cur_tv.get('line2',''), True)}">
             </div>
           </div>
-          <input type="hidden" id="th_lbl" value="{esc(cur_tv.get('label','제조사'), True)}">
+          <input type="hidden" id="th_lbl" value="{esc(cur_tv.get('label','박사'), True)}">
           <input type="hidden" id="th_col" value="{esc(cur_tv.get('line2_color','MINT'), True)}">
           <div class="row" style="margin-top:8px;justify-content:flex-end">
             <button type="button" class="pri sm" onclick="toast('썸네일 다시 생성 중...');api(P+'/api/ep/rerender_thumb',{{ep:'{esc(ep)}',variant_id:'{esc(chosen_tid)}',label:document.getElementById('th_lbl').value,quote_white:document.getElementById('th_qw').value,quote_green:document.getElementById('th_qg').value,line1:document.getElementById('th_l1').value,line2:document.getElementById('th_l2').value,line2_color:document.getElementById('th_col').value}},'reload')">문구 반영하기</button>
@@ -923,7 +977,7 @@ def render_ep_detail(ep):
           </div>
         </div>
         <div class="row" style="gap:8px">
-          <button type="button" class="{'ok' if c_script else 'pri'} sm" style="font-size:14.5px;min-height:40px" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:{'false' if c_script else 'true'},auto_edit:false}},'reload')">
+          <button type="button" class="{'ok' if c_script else 'pri'} sm" style="font-size:14.5px;min-height:40px" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'script',val:{'false' if c_script else 'true'},auto_edit:{auto_edit_js}}},'reload')">
             {"✓ 대본 전체 컨펌됨" if c_script else "✓ 전체 파트 한 번에 컨펌"}
           </button>
           <button type="button" class="pri sm" style="font-size:14.5px;min-height:40px" {"disabled" if (any_stage_running or not (c_title and c_thumb and c_script)) else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
@@ -934,10 +988,14 @@ def render_ep_detail(ep):
       <div id="script_reader_box" class="script-wrap">{"".join(sec_html_list)}</div>
 
       <details style="margin-top:10px">
-        <summary style="font-size:14.5px;min-height:40px">⚡ 기능별 탑재된 클로드코드 마케팅 스킬 ({sk_ui['total_loaded_count']}종) & 유튜브 SEO 설명란·챕터·태그 (INDEX)</summary>
+        <summary style="font-size:14.5px;min-height:40px">⚡ 클로드코드 플러그인({sk_ui['installed_plugin_count']}종) · 프롬프트 주입 스킬({sk_ui['total_loaded_count']}종) & 유튜브 SEO 설명란 (INDEX)</summary>
         <div class="in">
+          <div style="margin-bottom:10px;background:#121815;border:1px solid #2b4432;border-radius:10px;padding:10px 12px">
+            <b style="font-size:14px;color:#8de3a8">🔌 실제 설치된 Claude Code 공식 플러그인</b>
+            <div class="sk-bar" style="margin-top:6px">{plug_rows}</div>
+          </div>
           <div style="margin-bottom:10px;background:#12151d;border:1px solid #2b3242;border-radius:10px;padding:10px 12px">
-            <b style="font-size:14px;color:#D4F25A">📺 [youtube-publishing-and-metadata (INDEX)] 자동 생성된 유튜브 설명란 & 타임스탬프 챕터</b>
+            <b style="font-size:14px;color:#D4F25A">📺 [youtube-publishing-and-metadata (INDEX)] 자동 생성된 유튜브 설명란 & 타임스탬프 챕터 (업로드 시 그대로 반영)</b>
             <pre class="log" style="font-size:13px;max-height:150px;margin-top:6px">{esc(yt_meta.get('description',''))}</pre>
             <div style="font-size:12.5px;color:#aeb4c2;margin-top:6px"><b>추천 태그:</b> {esc(', '.join(yt_meta.get('tags') or []))}</div>
           </div>
@@ -965,6 +1023,7 @@ def render_produce(ep):
         for x in st_list
     )
 
+    acfg = C.get_automation_config()
     paid_tts_box = ""
     if need_paid_approval:
         paid_tts_box = f"""
@@ -972,9 +1031,12 @@ def render_produce(ep):
           <div class="row" style="justify-content:space-between">
             <div>
               <b style="color:#D4F25A">⚠ HeyGen 무료 음성 기간(~2026-11-30) 종료 안내</b>
-              <div class="muted" style="margin-top:4px">3단계 목소리 생성 시 유료 모델(heygen-voice-1) 크레딧이 차감됩니다. 진행하시려면 오른쪽 승인 버튼을 눌러 주세요.</div>
+              <div class="muted" style="margin-top:4px">3단계 목소리 생성 시 유료 모델(heygen-voice-1) 크레딧이 차감됩니다. 이 회차만 승인하거나 전 회차 자동 승인을 켤 수 있습니다.</div>
             </div>
-            <button type="button" class="pri sm" onclick="api(P+'/api/ep/approve_paid_tts',{{ep:'{esc(ep)}',allow:true}},'reload')">✓ 유료 음성 모델 사용 승인</button>
+            <div class="row">
+              <button type="button" class="pri sm" onclick="api(P+'/api/ep/approve_paid_tts',{{ep:'{esc(ep)}',allow:true}},'reload')">✓ 이 회차만 승인</button>
+              <button type="button" class="ok sm" onclick="api(P+'/api/automation/config',{{allow_paid_tts_default:true}},'reload')">⚡ 전 회차 자동 승인 ON</button>
+            </div>
           </div>
         </div>
         """
@@ -996,8 +1058,9 @@ def render_produce(ep):
         final_card = ""
 
     stage_rows = "".join(
-        f"<div class='row' style='justify-content:space-between;padding:8px 12px;background:#12141a;border-radius:10px;margin:6px 0'>"
-        f"<span><b>{esc(x['title'])}</b> <span class='muted'>— {esc(x['msg'])}</span></span>"
+        f"<div class='row' style='justify-content:space-between;padding:10px 12px;background:#12141a;border-radius:10px;margin:6px 0'>"
+        f"<div style='flex:1'><div><b>{esc(x['title'])}</b> <span class='muted'>— {esc(x['msg'])}</span></div>"
+        f"<div class='sk-bar' style='margin-top:4px'><span class='sk-chip'>⚡ {esc(x.get('skill',''))}</span></div></div>"
         f"<button type='button' class='sm' onclick=\"api(P+'/api/stage/run',{{ep:'{esc(ep)}',num:{x['num']}}},'reload')\">▶ 실행</button></div>"
         for x in st_list
     )
@@ -1012,7 +1075,11 @@ def render_produce(ep):
           <div class="muted" style="margin-top:4px">상태: <b>{esc(s['status'])}</b> · 진행률: {done_cnt} / 8단계 완료</div>
         </div>
         <div class="row">
-          <button type="button" class="pri" style="min-height:54px;font-size:18px;padding:0 24px" {"disabled" if any_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'reload')">
+          <label class="row" style="gap:6px;cursor:pointer;font-size:14.5px;color:#D4F25A;font-weight:700">
+            <input type="checkbox" id="prod_auto_up" {"checked" if acfg.get("auto_upload_on_produce") else ""}>
+            <span>완성 후 유튜브 자동 업로드({esc(acfg.get("auto_upload_privacy","unlisted"))})</span>
+          </label>
+          <button type="button" class="pri" style="min-height:54px;font-size:18px;padding:0 24px" {"disabled" if any_running else ""} onclick="api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1,auto_upload:document.getElementById('prod_auto_up').checked,upload_privacy:'{esc(acfg.get('auto_upload_privacy','unlisted'))}'}},'reload')">
             {"⏳ 영상 제작 중..." if any_running else "🚀 영상 자동 제작 시작"}
           </button>
           <a class="btn" href="{PREFIX}/history">📺 유튜브 업로드 화면 →</a>
@@ -1116,33 +1183,96 @@ def render_history():
 def render_accounts():
     eps = E.list_eps()
     cur_ep = eps[-1] if eps else "ep01"
-    yt_st = Y.get_account_status(force_check=False)
+    yt_st = Y.get_account_status(force_check=True)
     yt_ok = bool(yt_st.get("connected"))
     yt_ch = yt_st.get("channel") or {}
-    if yt_ok:
-        body = f"""
+    posty_ok = bool(yt_st.get("posty_connected"))
+    p_channels = yt_st.get("posty_channels") or []
+    sel_id = str(yt_st.get("selected_posty_channel_id") or "")
+
+    ch_rows = []
+    for c in p_channels:
+        cid = c.get("id") or ""
+        is_sel = (cid == sel_id and yt_ok)
+        warn_badge = (
+            '<span style="background:#5a3c11;color:#ffd591;padding:2px 8px;border-radius:6px;font-size:12px;margin-left:8px">⚠️ 로직남 본채널 (혼동 주의)</span>'
+            if c.get("is_logicnam")
+            else '<span style="background:#143d29;color:#8de3a8;padding:2px 8px;border-radius:6px;font-size:12px;margin-left:8px">유튜브 채널</span>'
+        )
+        reconn_badge = (
+            '<span style="background:#631c1c;color:#ff9c9c;padding:2px 8px;border-radius:6px;font-size:12px;margin-left:6px">재연결 필요</span>'
+            if c.get("needs_reconnect")
+            else ""
+        )
+        btn_html = (
+            '<span style="color:#8de3a8;font-weight:700;font-size:13px">✓ 현재 업로드 채널로 선택됨</span>'
+            if is_sel
+            else f"""<button type="button" class="btn sm" onclick="api(P+'/api/posty/select_channel',{{channel_id:'{esc(cid)}'}},'reload')">이 채널 선택</button>"""
+        )
+        pic = f'<img src="{esc(c.get("thumbnail"))}" style="width:36px;height:36px;border-radius:50%;object-fit:cover">' if c.get("thumbnail") else ""
+        ch_rows.append(f"""
+        <div class="row" style="justify-content:space-between;padding:12px 14px;background:#161920;border:1px solid {'#1f7a4a' if is_sel else '#272b35'};border-radius:10px;margin-top:8px">
+          <div class="row" style="gap:10px">
+            {pic}
+            <div>
+              <b>{esc(c.get('title'))}</b> <span style="color:#9ca3af;font-size:13px">{esc(c.get('custom_url'))}</span>
+              {warn_badge}{reconn_badge}
+            </div>
+          </div>
+          <div>{btn_html}</div>
+        </div>
+        """)
+
+    ch_list_html = "".join(ch_rows) if ch_rows else '<div style="color:#9ca3af;padding:10px 0">아직 Posty에 연결된 유튜브 채널이 없습니다.</div>'
+
+    via_lbl = "Posty MCP" if yt_st.get("mode") == "posty" else "Google OAuth 공식 API"
+    status_banner = (
+        f"""
         <div class="card" style="background:#132218;border-color:#1f7a4a">
           <div class="row" style="justify-content:space-between">
             <div>
-              <b style="font-size:20px;color:#8de3a8">🟢 유튜브 채널 연결됨: {esc(yt_ch.get('title'))}</b>
+              <b style="font-size:19px;color:#8de3a8">🟢 유튜브 업로드 채널 연결 완료 ({esc(via_lbl)}): {esc(yt_ch.get('title'))} {esc(yt_ch.get('custom_url') or '')}</b>
+              <div style="color:#b7ebc6;font-size:13px;margin-top:4px">영상 제작 완료 후 업로드 버튼(또는 자동 업로드 ON)으로 영상 + 1280×720 썸네일 + SEO 설명란·챕터·첫 댓글이 자동 업로드됩니다.</div>
             </div>
-            <div class="row">
-              <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn sm">다른 계정으로 변경</a>
-              <button type="button" class="dan sm" onclick="if(confirm('연결을 해제할까요?'))api(P+'/api/youtube/disconnect',{{}},'reload')">연결 해제</button>
-            </div>
+            <button type="button" class="dan sm" onclick="if(confirm('채널 연결을 해제할까요?'))api(P+'/api/youtube/disconnect',{{}},'reload')">연결 해제</button>
           </div>
         </div>
         """
-    else:
-        body = f"""
-        <div class="card">
+        if yt_ok
+        else f"""
+        <div class="card" style="background:#1c1d15;border-color:#8a6d1f">
           <div class="row" style="justify-content:space-between">
-            <b>유튜브 채널 연결이 필요합니다</b>
-            <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri">🔑 구글 로그인으로 연결하기</a>
+            <div>
+              <b style="font-size:18px;color:#ffe58f">{'🟢 Posty 계정 연동됨 — 한성쇼케이스 채널 선택 또는 Google OAuth 직접 로그인으로 바로 연결하세요!' if posty_ok else '⚠️ 유튜브 채널 연결 필요'}</b>
+              <div style="color:#d1d5db;font-size:13.5px;margin-top:6px;line-height:1.6">
+                방법 1) 오른쪽 <b>[Google 계정으로 직접 유튜브 연결]</b> 버튼 클릭 (가장 빠름, 첫 댓글 등록까지 지원)<br>
+                방법 2) 아래 <b>[➕ Posty에서 새 유튜브 채널 추가하기]</b> 후 <b>[🔄 채널 목록 새로고침]</b>
+              </div>
+            </div>
+            <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn pri sm">🔑 Google 계정으로 직접 유튜브 연결 →</a>
           </div>
         </div>
         """
-    return page_wrap("유튜브 계정 연결", body, nav="accounts", cur_ep=cur_ep)
+    )
+
+    body = f"""
+    {status_banner}
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <div>
+          <b style="font-size:16px">📡 Posty (`posty.hu` · Claude Code 플러그인) 연결된 유튜브 채널 목록</b>
+          <div style="color:#9ca3af;font-size:12.5px;margin-top:2px">Posty 또는 Google OAuth 중 편한 방식으로 한성쇼케이스 채널을 연결해 사용할 수 있습니다.</div>
+        </div>
+        <div class="row" style="gap:8px">
+          <a href="{PREFIX}/oauth/start" onclick="return openGoogleOAuthPopup(event)" class="btn sm">🔑 Google OAuth 직접 연결</a>
+          <a href="{Y.POSTY_CHANNELS_URL}" target="_blank" rel="noopener" class="btn pri sm">➕ Posty에서 새 유튜브 채널 추가하기</a>
+          <button type="button" class="btn sm" onclick="api(P+'/api/youtube/check',{{}},'reload')">🔄 채널 목록 새로고침</button>
+        </div>
+      </div>
+      {ch_list_html}
+    </div>
+    """
+    return page_wrap("유튜브 계정 연결 (OAuth · Posty)", body, nav="accounts", cur_ep=cur_ep)
 
 
 # ---------------- 드라이브 자동 감시 & 백그라운드 다운로드 워커 ----------------
@@ -1194,10 +1324,18 @@ def _drive_sync_once(trigger="자동 감시"):
         _log(f"드라이브 새 영상 {new_cnt}개 자동 내려받기를 시작합니다...")
         got = D.download_new(log=_log)
         _ensure_all_source_thumbs()
+        auto_msg = ""
+        if got > 0 and C.get_automation_config().get("auto_plan_on_new_drive"):
+            try:
+                new_ep = G.create_auto_planned_episode(full_auto=False)
+                auto_msg = f" → 새 회차 {new_ep.upper()} 자동 기획·대본 생성 시작"
+                _log(auto_msg.strip(" → "))
+            except Exception as ae:
+                _log(f"자동 기획 참고: {ae}")
         res_after = D.check()
         C.write_json(DRIVE_STATE_FILE, {
             "state": "done",
-            "msg": f"[{trigger}] 드라이브 새 영상 {got}개 자동 가져오기 완료!",
+            "msg": f"[{trigger}] 드라이브 새 영상 {got}개 자동 가져오기 완료!{auto_msg}",
             "folders": res_after,
             "log": "\n".join(logs),
             "updated_at": C.now_ko()
@@ -1322,6 +1460,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == PREFIX:
             return self._send_html(render_home())
+        if path == PREFIX + "/compare":
+            for cmp_p in (
+                C.ROOT / "episodes" / "ep01" / "compare_carbon_upgraded.html",
+                C.ROOT / "episodes" / "_archive_ep02" / "compare_opus_vs_neon.html",
+            ):
+                if cmp_p.exists():
+                    return self._send_html(cmp_p.read_text(encoding="utf-8"))
+            return self._send_html("<h2>비교 파일이 없습니다.</h2>", 404)
         if path == PREFIX + "/plan":
             pre_v = (qs.get("vid") or [""])[0]
             return self._send_html(render_plan(preselect_rel=pre_v))
@@ -1398,6 +1544,8 @@ class Handler(BaseHTTPRequestHandler):
             })
         if path == PREFIX + "/api/skills":
             return self._send_json({"ok": True, **SK.summary_for_ui()})
+        if path == PREFIX + "/api/automation/config":
+            return self._send_json({"ok": True, "config": C.get_automation_config()})
         if path == PREFIX + "/api/stages":
             ep = (qs.get("ep") or ["ep01"])[0]
             G.ensure_episode_exists(ep)
@@ -1494,6 +1642,7 @@ class Handler(BaseHTTPRequestHandler):
                 fields, files = _parse_multipart(ctype, raw_bytes)
                 kw = (fields.get("keyword") or [""])[0].strip()
                 notes = (fields.get("notes") or [""])[0].strip()
+                full_auto = str((fields.get("full_auto") or [""])[0]).strip() in ("1", "true", "True", "yes")
                 drv_files = fields.get("drive_files") or []
                 saved_paths = []
                 if files:
@@ -1508,18 +1657,34 @@ class Handler(BaseHTTPRequestHandler):
                     keyword=kw,
                     notes=notes,
                     uploaded_files=saved_paths,
-                    selected_drive_files=drv_files
+                    selected_drive_files=drv_files,
+                    full_auto=full_auto,
                 )
                 return self._send_json({
                     "ok": True,
                     "ep": ep,
-                    "message": f"{ep.upper()} 제목 · 썸네일 문구 3개 · 대본 생성이 완료되었습니다."
+                    "message": f"{ep.upper()} {'풀 자동화 파이프라인' if full_auto else '제목 · 썸네일 문구 3개 · 대본 생성'}을 시작했습니다."
                 })
 
             raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
             data = json.loads(raw or "{}")
             if isinstance(data, dict) and data.get("ep"):
                 G.ensure_episode_exists(str(data.get("ep")))
+
+            if path == PREFIX + "/api/automation/config":
+                cfg = C.save_automation_config(data if isinstance(data, dict) else {})
+                R._CONN_CACHE["at"] = 0.0
+                return self._send_json({"ok": True, "config": cfg, "message": "전 단계 자동화 설정을 저장했습니다."})
+
+            if path == PREFIX + "/api/ep/auto_plan":
+                full_auto = bool(data.get("full_auto", False))
+                up_priv = str(data.get("auto_upload_privacy") or "")
+                ep = G.create_auto_planned_episode(full_auto=full_auto, auto_upload_privacy=up_priv)
+                return self._send_json({
+                    "ok": True,
+                    "ep": ep,
+                    "message": f"AI가 새 주제를 추천해 {ep.upper()} {'풀 자동화' if full_auto else '기획·대본'} 생성을 시작했습니다."
+                })
 
             if path in (PREFIX + "/api/drive/check", PREFIX + "/api/drive/download", PREFIX + "/api/drive/sync_now"):
                 cur = C.read_json(DRIVE_STATE_FILE, {}) or {}
@@ -1566,14 +1731,19 @@ class Handler(BaseHTTPRequestHandler):
                 cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
                 cfm["script"] = all_secs_ok
                 G.save_meta(ep, meta)
+                auto_msg = ""
                 if cfm.get("title") and cfm.get("thumb") and cfm.get("script"):
                     E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 전체 파트 컨펌 완료")
+                    if C.get_automation_config().get("auto_edit_on_confirm", True):
+                        ok_p, p_msg = S.start_pipeline(ep, 1)
+                        if ok_p:
+                            auto_msg = f" → {p_msg}"
                 elif not all_secs_ok and E.summary(ep)["status"] == "컨펌 완료":
                     E.set_status(ep, "컨펌 대기", f"대본 파트 {sec_idx+1} 컨펌 해제됨")
                 done_cnt = sum(1 for i in range(total_secs) if sec_cfm.get(str(i)))
                 return self._send_json({
                     "ok": True,
-                    "message": f"파트 {sec_idx+1} {'컨펌 완료!' if val else '컨펌 해제됨.'} (전체 {done_cnt}/{total_secs}개 파트 컨펌됨)"
+                    "message": f"파트 {sec_idx+1} {'컨펌 완료!' if val else '컨펌 해제됨.'} (전체 {done_cnt}/{total_secs}개 파트 컨펌됨){auto_msg}"
                 })
 
             if path == PREFIX + "/api/ep/confirm_part":
@@ -1750,7 +1920,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == PREFIX + "/api/stage/run_all":
                 ep = data.get("ep") or ""
                 start_num = int(data.get("start_num") or 1)
-                ok, msg = S.start_pipeline(ep, start_num)
+                auto_up = data.get("auto_upload", None)
+                up_priv = str(data.get("upload_privacy") or "")
+                ok, msg = S.start_pipeline(ep, start_num, auto_upload=auto_up, upload_privacy=up_priv)
                 return self._send_json({"ok": ok, "message": msg if ok else "", "error": "" if ok else msg})
 
             if path == PREFIX + "/api/ep/upload_youtube":
@@ -1763,9 +1935,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": ok, "message": msg if ok else "", "error": "" if ok else msg})
 
             if path == PREFIX + "/api/youtube/check":
+                R._CONN_CACHE["at"] = 0.0
                 st = Y.get_account_status(force_check=True)
                 ok = bool(st.get("connected"))
                 return self._send_json({"ok": True, "connected": ok, "message": st.get("note") or "점검 완료"})
+
+            if path == PREFIX + "/api/posty/select_channel":
+                cid = str(data.get("channel_id") or "")
+                ok, msg = Y.select_posty_channel(cid)
+                R._CONN_CACHE["at"] = 0.0
+                return self._send_json({"ok": ok, "message": msg if ok else "", "error": "" if ok else msg})
 
             if path == PREFIX + "/api/youtube/save_creds":
                 cid = str(data.get("client_id") or "")

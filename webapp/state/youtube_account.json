@@ -1,4 +1,17 @@
 {
+  "mode": "oauth",
+  "posty_connected": true,
+  "posty_channels": [
+    {
+      "id": "cmwbacgbj0111r29k2n7rhw81",
+      "title": "로직남",
+      "custom_url": "@logicnam_ai",
+      "thumbnail": "https://media.posty.hu/eCFqrTrAmk.jpg",
+      "needs_reconnect": false,
+      "is_logicnam": true
+    }
+  ],
+  "selected_posty_channel_id": "",
   "connected": true,
   "has_oauth_app": true,
   "app_source": "hansung-youtube-oauth",
@@ -10,10 +23,10 @@
     "thumbnail": "https://yt3.ggpht.com/90tnfu8dZL9LLWSYhZQnr8wfxS5p7xWzZEGna7Kl8dyxIHN_D_-QcLeHn8fuOXipmPw1CFyRcQ=s240-c-k-c0x00ffffff-no-rj",
     "subscriber_count": "21200",
     "video_count": "182",
-    "view_count": "608601"
+    "view_count": "609052"
   },
-  "scope": "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/youtube.readonly",
+  "scope": "https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.upload",
   "has_upload_scope": true,
   "note": "연결됨: 한성쇼케이스 (@한성쇼케이스)",
-  "checked_at": "2026-11-30 15:02"
+  "checked_at": "2026-12-01 18:57"
 }

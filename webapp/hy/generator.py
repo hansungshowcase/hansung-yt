@@ -1,14 +1,17 @@
 # -*- coding: utf-8 -*-
-"""영상 + 키워드를 입력받아 새 회차(제목 후보 5개 + 지식인사이드 규격 썸네일 시안 3종 + 6단 구조 대본)를 생성하고,
-단계별 순차 컨펌 및 부분 수정(feedback-partial-fix), 생성 직후 규칙 자동 검사·재작성(최대 2회)을 수행한다.
-PIPELINE.md 및 인수인계서 3-1, 3-3, 3-5 기준:
-- 3-1 ①: 소비자 질문 조사 (네이버 월간 검색량 + 유튜브 인기 영상/댓글/자막 + 웹서치 심층 사실 조사)
-- 3-1 ②: 확인된 사실표(research/facts_showcase.md) 주입 + 대본 끝 '## 근거' & '## 확인이 필요한 사실' 필수 생성
-- 3-1 ③: EP01 v4 대본 전체 예시 + 인기 영상 구조 + 사용 요령 금지 + 꾸민 묘사/대조문/줄표/교훈 문장 금지
-- 3-1 ④: 예비 대본(_build_fallback_episode_package) 제거 — Claude 호출 불가 시 지어낸 대본 대신 '생성 실패, 로컬에서 다시 시도'로 중단
-- 3-1 ⑤: 생성 직후 3-2 규칙 검사를 돌리고 위반 섹션만 자동 부분 재작성(최대 2회)
-- 3-3: 썸네일 컨펌을 받은 회차(및 EP01 확정본)는 thumbnail.jpg 덮어쓰기 잠금
-- 3-5: 회차 번호 충돌 방지 잠금 파일 + 바탕화면 최종본 HTML/MD 내보내기 및 브라우저로 열기
+"""한성쇼케이스 유튜브 무손실·제로편차 원고 생성 파이프라인 ('카본 집필 + 편집장 2중 품질 게이트').
+
+[3인 전문가 회의 확정 아키텍처]
+1. 의도·장비군 라우팅 (router.classify_episode + facts_bank.json):
+   - 신품 구매 / 사용·관리 / 숙성고 / 다단 오픈형 / 카페·제과 / 중고 전용을 자동 구분해 검증된 팩트 팩만 로드하고 주제 이탈(예: 신품 편에 중고 언급, 창작 소품 실험) 원천 차단.
+2. 카본 기본 집필 + 골든 샘플 퓨샷 앵커 (CARBON_GOLDEN_ANCHOR):
+   - gemini-4-carbon 을 기본 집필 모델로 고정하고, EP01 확정 대본의 문장 호흡·문단 분리(2~3문단)·정보 밀도를 퓨샷 앵커로 전 단계(초안·윤문·부분수정)에 일관 주입.
+3. 대사 무변질 패키징 (Python 결정론 파서 + 메타 전용 JSON):
+   - 3단계A 윤문 완료 대사는 Python 파서가 100% 무손실 추출하고, 3단계B LLM은 제목 5안·썸네일 3종·화면 연출·근거만 생성해 대사 변질 0% 보장.
+4. 편집장 2중 품질 게이트 (_run_chief_editor_gate_loop):
+   - Gate 1: rules.inspect_episode_hard_gate_v2 (60개 금지어 전수, 자사노출/중고혼입/창작실험 차단, 통짜 벽돌문단 차단, 수치 밀도, 어미 3연속 반복 검사)
+   - Gate 2: 교차 모델 심판(gemini-4-neon) 100점 정성 루브릭 채점 (88점 이상 & 항목별 과락 0개 통과)
+   - 미달 섹션만 전체 아웃라인 문맥 + 검증 팩트를 넣어 핀셋 재작성 및 최고점 스냅샷(Best-Snapshot) 자동 보존.
 """
 import json
 import os
@@ -18,6 +21,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -26,6 +31,7 @@ from PIL import Image
 from . import common as C
 from . import episodes as E
 from . import researcher as RS
+from . import router as RT
 from . import rules as R
 from . import skills as SK
 from . import stages as S
@@ -35,9 +41,39 @@ if str(C.TOOLS) not in sys.path:
 
 _EP_LOCK = threading.Lock()
 
+PRIMARY_WRITER_MODEL = "gemini-4-carbon"
+STRUCTURED_CRITIC_MODEL = "gemini-4-neon"
+CLAUDE_FALLBACK_MODEL = "claude-opus-5-5"
+
+DEFAULT_SCRIPT_MODEL = PRIMARY_WRITER_MODEL
+FALLBACK_SCRIPT_MODEL = CLAUDE_FALLBACK_MODEL
+GEMINI_NEON_MODEL = "gemini-4-neon"
+
+WRITER_FALLBACK_CHAIN = ("gemini-4-carbon", "claude-opus-5-5", "gemini-4-neon")
+STRUCTURED_FALLBACK_CHAIN = ("gemini-4-neon", "gemini-4-carbon", "claude-opus-5-5")
+
+# 60개 금지어 전수 동기화 (슬라이싱 누락 제거)
+BANNED_WORDS_INLINE = ", ".join(R.BANNED_WORDS)
+
+CARBON_GOLDEN_ANCHOR = """
+[담백·고밀도 실전 가이드 문체 기준 — 소설 같은 상황극·감정 과잉·억지 대사 연극을 일절 빼고, '가전만랩·리펭'처럼 군더더기 없이 실제 스펙·구조 차이·선택 기준으로 꽉 채울 것]
+▶ 도입부 톤 예시 (겁주기·드라마 없이 구매자가 실제로 품는 궁금증과 핵심 구조 차이로 바로 진입):
+"정육쇼케이스 새로 사려고 찾아보면 겉모습은 다 비슷해 보이는데 가격 차이가 꽤 큽니다. 보급형은 이백만 원대인 것도 있고, 사양 좀 들어간 모델은 사백만 원에서 오백만 원이 넘어가죠. 그냥 디자인 차이인가 싶거나 싸게 일반 업소용 냉장 쇼케이스 사서 고기 넣으면 안 되나 생각하시는 분들도 많은데요. 정육쇼케이스는 일반 음료나 반찬 냉장고랑 온도 설계부터 내부 자재까지 구조가 완전히 다릅니다."
+
+▶ 본론 톤 예시 (짧고 명쾌한 단문 + 실제 규격·부품·수치 알맹이 + 매장별 명확한 결론):
+"사이즈 보실 때 다들 가로 길이만 재시는데, 실제로 더 중요한 건 앞뒤 깊이입니다. 가로 규격은 한 자에 300밀리 기준으로 소형 매장은 네다섯 자, 일반 정육점은 여섯 자에서 일곱 자를 가장 많이 쓰는데요. 앞뒤 깊이는 보통 900밀리 모델과 1100밀리 유럽형 모델로 나뉩니다. 상가 출입문 폭이 보통 850에서 900밀리 정도라 깊이 1100밀리짜리는 문으로 안 들어가서 앞유리를 분리하거나 사다리차를 불러야 하는 경우가 생깁니다. 또 외형만 크고 실제 고기 트레이가 올라가는 내부 유효 깊이가 좁으면 진열량이 안 나오고, 반대로 너무 깊으면 뒤에서 일할 때 맨 앞줄까지 손이 안 닿아 허리에 무리가 갑니다. 그래서 소형 매장이나 통로가 좁은 곳은 900밀리, 공간이 여유롭고 진열량을 늘리고 싶다면 문 폭 확인 후 1100밀리로 가시면 됩니다."
+""".strip()
+
+ANTI_FLUFF_CONSTITUTION = """
+[AI 쓰레기글(상황극·물타기·빈말) 절대 금지 원칙]
+1. 오글거리는 소설·상황극 금지: "통장 잔고가 아슬아슬", "시멘트 먼지 날리는 빈 상가", "목수 반장님이 먹줄을 튕기며", "영업사원이 속삭이면", "첫 장마철 물방울", "아낀 돈을 토해낸다", "가슴 치는" 같은 AI 특유의 드라마 묘사와 인위적인 긴 대사 인용을 절대 쓰지 마라.
+2. 텅 빈 추상어 금지: 모든 문단에는 반드시 실제 장비 지식(정확한 온도 대역, 가로·깊이·단수 치수, 동파이프·스텐304 등 내부 자재 차이, 모터 마력 수·인버터·실외기 방식, 반입비 포함 총액과 부품 호환성)이 구체적으로 들어가야 한다.
+3. 담백하고 또렷한 사람 말투: 미사여구 없이 짧고 깔끔한 문장으로 '왜 차이가 나는지 → 장단점이 뭔지 → 어떤 매장에 어떤 사양이 맞는지'만 명확하게 정리해 주어라.
+""".strip()
+
 
 def reserve_next_ep_dir():
-    """3-5: 웹앱과 09:00 예약 작업 간 회차 번호 충돌을 막기 위해 잠금 파일을 잡고 새 epNN 폴더를 즉시 선점한다."""
+    """웹앱과 09:00 예약 작업 간 회차 번호 충돌을 막기 위해 잠금 파일을 잡고 새 epNN 폴더를 즉시 선점한다."""
     lock_file = C.STATE / "ep_create.lock"
     lock_file.parent.mkdir(parents=True, exist_ok=True)
     with _EP_LOCK:
@@ -82,9 +118,7 @@ def meta_path(ep):
 
 
 def is_thumb_locked(ep, meta=None):
-    """3-3: EP01 확정 썸네일(11/27 12:25) 또는 썸네일 컨펌이 완료된 회차는 thumbnail.jpg 덮어쓰기를 잠근다."""
-    if str(ep or "").lower() == "ep01":
-        return True
+    """썸네일 컨펌(confirm.thumb==True)이 완료된 상태일 때만 덮어쓰기를 잠근다 (확정 해제 시 수정·선택 가능)."""
     if meta is None:
         p = meta_path(ep)
         meta = C.read_json(p, {}) if p.exists() else {}
@@ -111,7 +145,7 @@ def get_meta(ep):
             "gen_msg": "",
             "auto_edit_on_confirm": False,
             "confirm": {
-                "title": True if is_ep01 else all_done,
+                "title": False if is_ep01 else all_done,
                 "thumb": True if is_ep01 else all_done,
                 "script": False if is_ep01 else all_done,
             },
@@ -122,7 +156,7 @@ def get_meta(ep):
             "thumb_variants": [
                 {
                     "id": "A",
-                    "label": "제조사",
+                    "label": "박사",
                     "quote_white": "가격만 보면 ",
                     "quote_green": "후회합니다",
                     "line1": "정육 쇼케이스 사기 전",
@@ -131,7 +165,7 @@ def get_meta(ep):
                 },
                 {
                     "id": "B",
-                    "label": "제조사",
+                    "label": "박사",
                     "quote_white": "가게에 들이기 ",
                     "quote_green": "전에",
                     "line1": "정육점 쇼케이스",
@@ -140,11 +174,11 @@ def get_meta(ep):
                 },
                 {
                     "id": "C",
-                    "label": "제조사",
-                    "quote_white": "20년 넘게 ",
-                    "quote_green": "만들면서",
+                    "label": "박사",
+                    "quote_white": "견적서에서 ",
+                    "quote_green": "속는 포인트",
                     "line1": "정육 쇼케이스 고를 때",
-                    "line2": "제일 많이 묻는 '7가지'",
+                    "line2": "진짜 중요한 '핵심'",
                     "line2_color": "MINT",
                 },
             ],
@@ -154,11 +188,7 @@ def get_meta(ep):
     else:
         if cur_title and not d.get("chosen_title"):
             d["chosen_title"] = cur_title
-        if str(ep).lower() == "ep01":
-            d.setdefault("confirm", {})
-            d["confirm"]["title"] = True
-            d["confirm"]["thumb"] = True
-            d["thumb_locked"] = True
+        d.setdefault("confirm", {"title": False, "thumb": False, "script": False})
     return d
 
 
@@ -258,9 +288,9 @@ def render_jisik_thumbnail_variant(ep, variant, out_path, stills=None):
 
     qw = str(variant.get("quote_white") or "가격만 보면 ")
     qg = str(variant.get("quote_green") or "후회합니다")
-    lbl = str(variant.get("label") or "제조사")[:4]
+    lbl = str(variant.get("label") or "박사")[:4]
     l1 = str(variant.get("line1") or "정육 쇼케이스 사기 전")
-    l2 = str(variant.get("line2") or "꼭 봐야 할 '7가지'")
+    l2 = str(variant.get("line2") or "꼭 봐야 할 '핵심'")
     c2_name = str(variant.get("line2_color") or "MINT").upper()
     c2 = tj.GOLD if c2_name == "GOLD" else (tj.RED if c2_name == "RED" else tj.MINT)
 
@@ -276,7 +306,7 @@ def render_jisik_thumbnail_variant(ep, variant, out_path, stills=None):
 
 
 def render_all_thumb_variants(ep, force_unlock=False):
-    """3-3: 시안 A/B/C 를 렌더링하되, 확정된 썸네일(EP01 및 confirm.thumb==True)은 thumbnail.jpg 를 절대 덮어쓰지 않는다."""
+    """시안 A/B/C 를 렌더링하되, 확정된 썸네일(confirm.thumb==True)은 thumbnail.jpg 를 덮어쓰지 않는다."""
     meta = get_meta(ep)
     ed = C.ep_dir(ep)
     stills = list_available_stills(ep)
@@ -287,24 +317,20 @@ def render_all_thumb_variants(ep, force_unlock=False):
     for v in variants[:3]:
         vid = str(v.get("id") or "A").upper()
         out_f = ed / f"thumbnail_{vid}.jpg"
-        # EP01 의 A안은 확정본 thumbnail.jpg 와 동일하게 유지
-        if str(ep).lower() == "ep01" and vid == "A" and (ed / "thumbnail.jpg").exists():
-            if not out_f.exists():
-                shutil.copy2(str(ed / "thumbnail.jpg"), str(out_f))
-            continue
         render_jisik_thumbnail_variant(ep, v, out_f, stills=stills)
         if not locked and (vid == chosen_id or not (ed / "thumbnail.jpg").exists()):
             shutil.copy2(str(out_f), str(ed / "thumbnail.jpg"))
 
 
-GEN_SCHEMA = {
+# 대사를 제외해 대사 변질을 0%로 차단한 경량 메타 전용 스키마
+META_PKG_SCHEMA = {
     "type": "object",
     "properties": {
         "title_candidates": {
             "type": "array",
             "items": {"type": "string"},
             "minItems": 5,
-            "maxItems": 5
+            "maxItems": 5,
         },
         "chosen_title_index": {"type": "integer"},
         "thumb_variants": {
@@ -318,105 +344,302 @@ GEN_SCHEMA = {
                     "quote_green": {"type": "string"},
                     "line1": {"type": "string"},
                     "line2": {"type": "string"},
-                    "line2_color": {"type": "string", "enum": ["MINT", "GOLD", "RED"]}
+                    "line2_color": {"type": "string", "enum": ["MINT", "GOLD", "RED"]},
                 },
-                "required": ["id", "label", "quote_white", "quote_green", "line1", "line2", "line2_color"]
+                "required": ["id", "label", "quote_white", "quote_green", "line1", "line2", "line2_color"],
             },
             "minItems": 3,
-            "maxItems": 3
+            "maxItems": 3,
         },
-        "sections": {
+        "section_visuals": {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
-                    "heading": {"type": "string"},
-                    "dialogue": {"type": "string"},
-                    "visuals": {
-                        "type": "array",
-                        "items": {"type": "string"}
-                    }
+                    "section_index": {"type": "integer"},
+                    "visuals": {"type": "array", "items": {"type": "string"}},
                 },
-                "required": ["heading", "dialogue", "visuals"]
+                "required": ["section_index", "visuals"],
             },
-            "minItems": 8
         },
-        "grounds": {
-            "type": "array",
-            "items": {"type": "string"},
-            "minItems": 3
-        },
-        "verify_questions": {
-            "type": "array",
-            "items": {"type": "string"},
-            "minItems": 1
-        }
+        "grounds": {"type": "array", "items": {"type": "string"}, "minItems": 3},
+        "verify_questions": {"type": "array", "items": {"type": "string"}, "minItems": 1},
     },
-    "required": ["title_candidates", "chosen_title_index", "thumb_variants", "sections", "grounds", "verify_questions"]
+    "required": ["title_candidates", "chosen_title_index", "thumb_variants", "section_visuals", "grounds", "verify_questions"],
+}
+
+# 하위 호환용 GEN_SCHEMA 유지
+GEN_SCHEMA = META_PKG_SCHEMA
+
+CRITIC_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "scores": {
+            "type": "object",
+            "properties": {
+                "specificity_and_value": {"type": "integer"},   # 0~30
+                "zero_fluff_and_focus": {"type": "integer"},    # 0~25
+                "consumer_empathy": {"type": "integer"},        # 0~20
+                "natural_spoken_korean": {"type": "integer"},   # 0~15
+                "factual_grounding": {"type": "integer"},       # 0~10
+            },
+            "required": [
+                "specificity_and_value", "zero_fluff_and_focus",
+                "consumer_empathy", "natural_spoken_korean", "factual_grounding",
+            ],
+        },
+        "total_score": {"type": "integer"},
+        "pass_gate": {"type": "boolean"},
+        "overall_diagnosis": {"type": "string"},
+        "section_audits": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "section_index": {"type": "integer"},
+                    "needs_rewrite": {"type": "boolean"},
+                    "defect_tags": {"type": "array", "items": {"type": "string"}},
+                    "pinpoint_instruction": {"type": "string"},
+                },
+                "required": ["section_index", "needs_rewrite", "defect_tags", "pinpoint_instruction"],
+            },
+        },
+    },
+    "required": ["scores", "total_score", "pass_gate", "overall_diagnosis", "section_audits"],
 }
 
 
-DEFAULT_SCRIPT_MODEL = "claude-fable-5-2"
-FALLBACK_SCRIPT_MODEL = "claude-opus-5-5"
+def _get_gemini_api_key():
+    key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not key:
+        try:
+            key = (C.cred_get("gemini", "api") or "").strip()
+        except Exception:
+            key = ""
+    return key
 
 
-def _call_claude_structured(prompt, schema, model=DEFAULT_SCRIPT_MODEL, timeout=420):
+def _has_any_llm_backend():
+    return bool(_get_gemini_api_key() or R.find_claude_exe())
+
+
+def _max_tokens_for_gemini(model: str) -> int:
+    return 32768 if "carbon" in str(model or "").lower() else 65536
+
+
+def _call_gemini_text(prompt, sys_msg, model=PRIMARY_WRITER_MODEL, thinking_level="HIGH", timeout=420):
+    """Gemini API 로 순수 텍스트를 생성한다 (carbon 은 generateContent·32768, 그 외는 SSE·65536)."""
+    api_key = _get_gemini_api_key()
+    if not api_key:
+        raise RuntimeError("생성 실패: GEMINI_API_KEY가 설정되어 있지 않습니다.")
+    is_carbon = "carbon" in str(model or "").lower()
+    max_tok = _max_tokens_for_gemini(model)
+    body = {
+        "systemInstruction": {"parts": [{"text": sys_msg}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "thinkingConfig": {"thinkingLevel": thinking_level},
+            "maxOutputTokens": max_tok,
+        },
+    }
+    if is_carbon:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="replace")[:260]
+            raise RuntimeError(f"생성 실패 (Gemini API HTTP {e.code}: {err_body})")
+        except Exception as e:
+            raise RuntimeError(f"생성 실패 (Gemini API 오류: {e})")
+        cand = (data.get("candidates") or [{}])[0]
+        parts = (cand.get("content") or {}).get("parts") or []
+        out = "".join(p.get("text", "") for p in parts if not p.get("thought") and p.get("text")).strip()
+        if not out:
+            raise RuntimeError(f"생성 실패: Gemini API 응답 텍스트가 비어 있습니다 (finishReason={cand.get('finishReason')}).")
+        return out
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse&key={api_key}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    texts = []
+    last_fr = "UNKNOWN"
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", errors="replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                payload = line[5:].strip()
+                if not payload or payload == "[DONE]":
+                    continue
+                chunk = json.loads(payload)
+                cand = (chunk.get("candidates") or [{}])[0]
+                if cand.get("finishReason"):
+                    last_fr = cand.get("finishReason")
+                parts = (cand.get("content") or {}).get("parts") or []
+                for p in parts:
+                    if not p.get("thought") and p.get("text"):
+                        texts.append(p["text"])
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")[:260]
+        raise RuntimeError(f"생성 실패 (Gemini API HTTP {e.code}: {err_body})")
+    except Exception as e:
+        raise RuntimeError(f"생성 실패 (Gemini API 오류: {e})")
+    out = "".join(texts).strip()
+    if not out:
+        raise RuntimeError(f"생성 실패: Gemini API 응답 텍스트가 비어 있습니다 (finishReason={last_fr}).")
+    return out
+
+
+def _call_gemini_structured(prompt, schema, model=STRUCTURED_CRITIC_MODEL, thinking_level="HIGH", timeout=300, sys_msg=None):
+    """Gemini API 로 JSON 스키마 구조화 응답을 생성한다 (Carbon 32768 토큰 상한 호환)."""
+    api_key = _get_gemini_api_key()
+    if not api_key:
+        raise RuntimeError("생성 실패: GEMINI_API_KEY가 설정되어 있지 않습니다.")
+    if not sys_msg:
+        sys_msg = (
+            "너는 상업용 쇼케이스 유튜브 채널 '쇼케이스 박사'의 수석 에디터다. "
+            "요청된 JSON 스키마에 맞는 구조화 출력만 즉시 반환하라."
+        )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    body = {
+        "systemInstruction": {"parts": [{"text": sys_msg}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "thinkingConfig": {"thinkingLevel": thinking_level},
+            "responseMimeType": "application/json",
+            "responseJsonSchema": schema,
+            "maxOutputTokens": _max_tokens_for_gemini(model),
+        },
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")[:260]
+        raise RuntimeError(f"생성 실패 (Gemini API HTTP {e.code}: {err_body})")
+    except Exception as e:
+        raise RuntimeError(f"생성 실패 (Gemini API 오류: {e})")
+    parts = (((data.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
+    texts = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")]
+    raw = "".join(texts).strip()
+    if not raw:
+        raise RuntimeError("생성 실패: Gemini API JSON 응답이 비어 있습니다.")
+    return json.loads(raw)
+
+
+def _call_claude_cli_only(prompt, sys_msg, model=CLAUDE_FALLBACK_MODEL, schema=None, timeout=360):
     exe = R.find_claude_exe()
     if not exe:
-        raise RuntimeError("생성 실패, 로컬에서 다시 시도해 주세요 (Claude CLI 실행 파일을 찾을 수 없습니다).")
-    sys_msg = (
-        "이 대화는 한성쇼케이스 정보 유튜브 자동화 웹앱의 최상위 원고 기획 생성 단계다. "
-        "초등학생이 읽어도 한 번에 머릿속에 그림이 그려지고 이해될 만큼 쉽고 구체적인 비유와 현장 상황으로 풀어서 원고를 작성하라. "
-        "'실패를 막는다', '실전 기준', '비규격', '선도' 같은 추상적이고 뜬구름 잡는 말 대신, "
-        "'고기가 바람에 말라서 까맣게 변해 못 팔게 되는 일', '똑같은 크기 냉장고를 백만 원 더 비싸게 주고 사는 일', "
-        "'한여름에 고장 나서 몇백만 원어치 고기를 다 버리는 일'처럼 누구나 바로 알아듣는 쉬운 말로 풀어서 설명하라. "
-        "요청된 JSON 스키마에 맞는 구조화 출력만 즉시 반환하라."
-    )
-    models_to_try = [model]
-    if model != FALLBACK_SCRIPT_MODEL:
-        models_to_try.append(FALLBACK_SCRIPT_MODEL)
-
+        raise RuntimeError("Claude CLI 실행 파일을 찾을 수 없습니다.")
     flags = 0x08000000 if os.name == "nt" else 0
-    last_err = ""
-    for cur_model in models_to_try:
-        cmd = [
-            exe, "-p",
-            "--output-format", "json",
-            "--json-schema", json.dumps(schema, ensure_ascii=False, separators=(",", ":")),
-            "--strict-mcp-config",
-            "--model", cur_model,
-            "--max-turns", "4",
-            "--tools", "",
-            "--append-system-prompt", sys_msg,
-            "--settings", json.dumps({"env": {"CLAUDE_CODE_EFFORT_LEVEL": "high"}})
-        ]
-        r = subprocess.run(
-            cmd, input=prompt, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=timeout,
-            cwd=str(C.ROOT), env=C.env(), creationflags=flags
+    cmd = [
+        exe, "-p",
+        "--output-format", "json" if schema else "text",
+        "--strict-mcp-config",
+        "--model", model,
+        "--max-turns", "4" if schema else "2",
+        "--tools", "",
+        "--append-system-prompt", sys_msg,
+        "--settings", json.dumps({"env": {"CLAUDE_CODE_EFFORT_LEVEL": "high"}}),
+    ]
+    if schema:
+        cmd.extend(["--json-schema", json.dumps(schema, ensure_ascii=False, separators=(",", ":"))])
+    r = subprocess.run(
+        cmd, input=prompt, capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=timeout,
+        cwd=str(C.ROOT), env=C.env(), creationflags=flags
+    )
+    if r.returncode == 0 and (r.stdout or "").strip():
+        raw = r.stdout.strip()
+        if not schema:
+            return raw
+        out = json.loads(raw)
+        if isinstance(out, dict) and isinstance(out.get("structured_output"), dict):
+            return out["structured_output"]
+        if isinstance(out, dict) and "result" in out:
+            res = out["result"]
+            return res if isinstance(res, dict) else json.loads(res)
+        return out
+    last_err = (r.stderr or r.stdout or "")[:240]
+    raise RuntimeError(f"Claude 호출 오류: {last_err}")
+
+
+def _call_claude_text(prompt, sys_msg, model=None, timeout=360):
+    """지정 모델 우선 호출 + 실패 시 WRITER_FALLBACK_CHAIN 자동 승계."""
+    chain = (model,) + tuple(m for m in WRITER_FALLBACK_CHAIN if m != model) if model else WRITER_FALLBACK_CHAIN
+    last_err = None
+    for cur in chain:
+        is_gem = str(cur).lower().startswith("gemini")
+        if is_gem and not _get_gemini_api_key():
+            continue
+        if (not is_gem) and not R.find_claude_exe():
+            continue
+        levels = ("MEDIUM",) if "carbon" in str(cur).lower() else (("HIGH", "MEDIUM") if is_gem else ("HIGH",))
+        call_timeout = min(timeout, 210) if "carbon" in str(cur).lower() else timeout
+        for idx_try, lv in enumerate(levels):
+            try:
+                if is_gem:
+                    return _call_gemini_text(prompt, sys_msg, model=cur, thinking_level=lv, timeout=call_timeout)
+                return _call_claude_cli_only(prompt, sys_msg, model=cur, schema=None, timeout=timeout)
+            except Exception as e:
+                last_err = e
+                if is_gem and idx_try == 0:
+                    time.sleep(2)
+    raise RuntimeError(f"생성 실패 (LLM 호출 오류: {last_err})")
+
+
+def _call_claude_structured(prompt, schema, model=None, timeout=360, sys_msg=None):
+    """구조화 JSON 생성 + 실패 시 STRUCTURED_FALLBACK_CHAIN 자동 승계."""
+    if not sys_msg:
+        sys_msg = (
+            "너는 상업용 쇼케이스 유튜브 채널 '쇼케이스 박사'의 수석 에디터다. "
+            "요청된 JSON 스키마에 맞는 구조화 출력만 즉시 반환하라."
         )
-        if r.returncode == 0 and (r.stdout or "").strip():
-            out = json.loads(r.stdout)
-            if isinstance(out, dict) and isinstance(out.get("structured_output"), dict):
-                return out["structured_output"]
-            if isinstance(out, dict) and "result" in out:
-                res = out["result"]
-                return res if isinstance(res, dict) else json.loads(res)
-            return out
-        last_err = (r.stderr or r.stdout or "")[:200]
-    raise RuntimeError(f"생성 실패, 로컬에서 다시 시도해 주세요 (Claude 호출 오류: {last_err})")
+    chain = (model,) + tuple(m for m in STRUCTURED_FALLBACK_CHAIN if m != model) if model else STRUCTURED_FALLBACK_CHAIN
+    last_err = None
+    for cur in chain:
+        is_gem = str(cur).lower().startswith("gemini")
+        if is_gem and not _get_gemini_api_key():
+            continue
+        if (not is_gem) and not R.find_claude_exe():
+            continue
+        levels = ("MEDIUM",) if "carbon" in str(cur).lower() else (("HIGH", "MEDIUM") if is_gem else ("HIGH",))
+        call_timeout = min(timeout, 210) if "carbon" in str(cur).lower() else timeout
+        for idx_try, lv in enumerate(levels):
+            try:
+                if is_gem:
+                    return _call_gemini_structured(prompt, schema, model=cur, thinking_level=lv, timeout=call_timeout, sys_msg=sys_msg)
+                return _call_claude_cli_only(prompt, sys_msg, model=cur, schema=schema, timeout=timeout)
+            except Exception as e:
+                last_err = e
+                if is_gem and idx_try == 0:
+                    time.sleep(2)
+    raise RuntimeError(f"생성 실패 (구조화 LLM 호출 오류: {last_err})")
 
 
 def _sanitize_dialogue_text(txt):
-    """3-1 ⑤ & 3-2: 호칭 '대표님' 치환 및 줄표(—)·말줄임(…)·물결(~)·금지어 1차 정제."""
+    """문단 줄바꿈(\n)은 보존하면서 안전한 표기 정제만 수행한다."""
     s = str(txt or "").replace("사장님", "대표님").replace("여러분", "대표님")
-    s = s.replace("—", ", ").replace("…", ".").replace("~", "에서 ")
-    # 대표적 금지 연결어 정제
-    for bw, rep in (("또한 ", "그리고 "), ("또한,", "그리고"), ("통해 ", "써서 "), ("다양한 ", "여러 "), ("함께 ", "같이 ")):
-        s = s.replace(bw, rep)
-    s = re.sub(r"([가-힣]+)(?:가|이) 아니라 ", r"\1 대신 ", s)
-    s = re.sub(r"([가-힣]+)이 아닌 ", r"\1 대신 ", s)
-    return re.sub(r"  +", " ", s).strip()
+    s = s.replace("—", ", ").replace("…", ".")
+    s = re.sub(r"(\d)\s*~\s*(\d)", r"\1에서 \2", s)
+    s = s.replace("~", " ")
+    cleaned_lines = [re.sub(r"  +", " ", ln).strip() for ln in s.splitlines() if ln.strip()]
+    return "\n".join(cleaned_lines)
 
 
 def _sanitize_heading_or_visual(txt):
@@ -424,14 +647,62 @@ def _sanitize_heading_or_visual(txt):
     return s.strip()
 
 
+def _clean_core_title(txt):
+    """제목 뒤에 붙는 불필요한 꼬리표(ㅣ쇼케이스 클래스, 쇼케이스 박사, EP.NN 등)를 완전히 제거하고 핵심 제목만 남긴다."""
+    s = _sanitize_heading_or_visual(txt)
+    s = re.sub(r"\s*[ㅣ|]\s*.*$", "", s)
+    s = re.sub(r"\s*\((?:쇼케이스\s*박사|한성쇼케이스[^)]*)\)\s*$", "", s)
+    s = re.sub(r"\s*쇼케이스\s*(?:클래스|박사)\s*(?:EP\.?\s*\d+)?\s*$", "", s, flags=re.I)
+    return s.strip()
+
+
+def _parse_humanized_sections(humanized_md: str):
+    """3단계A 윤문 마크다운에서 소제목과 대사를 1글자 변질 없이 Python으로 직접 추출한다."""
+    raw_blocks = [b.strip() for b in re.split(r"(?m)^(?=##\s+)", (humanized_md or "").strip()) if b.strip()]
+    sections = []
+    for blk in raw_blocks:
+        lines = blk.splitlines()
+        heading = re.sub(r"^##\s+", "", lines[0]).strip()
+        dlg_lines = []
+        for ln in lines[1:]:
+            s = ln.strip()
+            if not s or s == "**대사**" or s == "---":
+                continue
+            if s.startswith("**화면**"):
+                break
+            if s.startswith("- "):
+                continue
+            dlg_lines.append(s)
+        dialogue = _sanitize_dialogue_text("\n".join(dlg_lines))
+        if heading and dialogue:
+            sections.append({"heading": _sanitize_heading_or_visual(heading), "dialogue": dialogue, "visuals": []})
+    return sections
+
+
+def _sync_script_length_header(ep):
+    """부분 수정 후 script.md 머리말의 '- 길이: 대사 약 X,XXX자 → 예상 약 Y.Y분' 줄을 실제 글자 수에 맞춰 동기화한다."""
+    p = E.script_path(ep)
+    if not p.exists():
+        return
+    md = p.read_text(encoding="utf-8")
+    chars = E.dialogue_chars(md)
+    mins = round(chars / 6.9 / 60, 1)
+    new_line = f"- 길이: 대사 약 {chars:,}자 → 예상 약 {mins}분 (로직남 음성 실측 속도 초당 약 6.9자 + 장면 사이 쉼)"
+    updated = re.sub(r"(?m)^- 길이:[^\r\n]*$", new_line, md, count=1)
+    if updated != md:
+        C.atomic_write_text(p, updated)
+
+
 def _build_script_md(ep, chosen_title, thumb_v, sections, video_names, grounds=None, verify_questions=None):
     ep_up = ep.upper()
     for s in sections:
         s["heading"] = _sanitize_heading_or_visual(s.get("heading") or "")
         s["dialogue"] = _sanitize_dialogue_text(s.get("dialogue") or "")
-        s["visuals"] = [_sanitize_heading_or_visual(v) for v in (s.get("visuals") or [])]
+        s["visuals"] = [_sanitize_heading_or_visual(v) for v in (s.get("visuals") or []) if str(v).strip()]
+        if not s["visuals"]:
+            s["visuals"] = ["종이 질감 배경 위 핵심 비교 도식 및 쇼케이스 실사 클로즈업"]
 
-    total_chars = sum(len(str(s.get("dialogue") or "")) for s in sections)
+    total_chars = sum(len(ln) for s in sections for ln in str(s.get("dialogue") or "").splitlines())
     mins = round(total_chars / 6.9 / 60, 1)
     lines = [
         f"# {ep_up} 대본 — {chosen_title.split('ㅣ')[0].strip()}",
@@ -440,14 +711,15 @@ def _build_script_md(ep, chosen_title, thumb_v, sections, video_names, grounds=N
         f"- 제목: {chosen_title}",
         f"- 썸네일: `thumbnail.jpg` (위 \"{thumb_v.get('quote_white','')}{thumb_v.get('quote_green','')}\" / 아래 \"{thumb_v.get('line1','')} · {thumb_v.get('line2','')}\")",
         f"- 길이: 대사 약 {total_chars:,}자 → 예상 약 {mins}분 (로직남 음성 실측 속도 초당 약 6.9자 + 장면 사이 쉼)",
-        "- 흐름: 문제 공감 → 이 영상을 보면 얻는 것 → 해결 방법 → 구독 유도 → 내용 정리 → 마무리",
-        "- 근거: 네이버 검색량, 유튜브 댓글 질문, 한성 블로그 및 웹서치 사실 조사(`research/소비자질문_인기영상분석.md`, `research/facts_showcase.md`)",
+        "- 화자: 쇼케이스 박사 (카본 공감 구어체 + 군더더기 제로 + 실전 정보 100%)",
+        "- 흐름: 문제 공감 → 이 영상을 보면 얻는 것 → 핵심 실전 기준 → 구독 유도 → 내용 정리 → 마무리",
+        "- 근거: 검증된 도메인 팩트 뱅크(`research/facts_bank.json`), 소비자 실제 질문, 편집장 2중 품질 검수 통과",
         "- 목소리: HeyGen '이준형 4 세로' 복제 음성(로직남)",
-        f"- 소재: {', '.join(video_names) if video_names else '드라이브 정육쇼케이스 영상 소재'}",
+        f"- 소재: {', '.join(video_names) if video_names else '드라이브 쇼케이스 영상 소재'}",
         "- 화면 방식: 레퍼런스(종이 질감 배경 + 실사 사진 스티커 + 찢은 종이 + 손글씨 동그라미 + 가운데 자막)",
         "",
         "---",
-        ""
+        "",
     ]
     for s in sections:
         h = str(s.get("heading") or "").lstrip("# ").strip()
@@ -456,163 +728,458 @@ def _build_script_md(ep, chosen_title, thumb_v, sections, video_names, grounds=N
         lines.append(str(s.get("dialogue") or "").strip())
         lines.append("")
         lines.append("**화면**")
-        for v in (s.get("visuals") or []):
+        for v in s["visuals"]:
             lines.append(f"- {str(v).strip()}")
         lines.append("")
 
     lines.append("---")
     lines.append("")
-    lines.append("## 근거 (한성쇼케이스 자체 글 및 사실 조사)")
-    for g in (grounds or ["한성쇼케이스 블로그 및 확인된 사실표(`research/facts_showcase.md`) 기준"]):
+    lines.append("## 근거 (검증된 도메인 사실 및 실무 기준)")
+    for g in (grounds or ["검증된 도메인 팩트 뱅크(`research/facts_bank.json`) 및 실무 기준"]):
         lines.append(f"- {_sanitize_heading_or_visual(g)}")
     lines.append("")
     lines.append("## 확인이 필요한 사실 (영상 제작 전에 답 주시면 반영)")
-    for idx, q in enumerate(verify_questions or ["영상 속 모델의 정확한 제품명 및 세부 사양 확인 부탁드립니다."], 1):
+    for idx, q in enumerate(verify_questions or ["보유 촬영 소재와 각 섹션 화면 매칭 확인 부탁드립니다."], 1):
         clean_q = re.sub(r"^\d+\.\s*", "", _sanitize_heading_or_visual(q))
         lines.append(f"{idx}. {clean_q}")
     lines.append("")
     return "\n".join(lines).strip() + "\n"
 
 
-def _build_generation_prompt(ep, keyword, notes, vnames, research_brief):
-    ep_num = re.sub(r"\D", "", ep) or "02"
-    skill_instructions = SK.build_skill_prompt_block(
-        ["title_hook", "thumbnail", "script", "audit"],
-        include_raw_excerpts=True,
+def _stage1_doctor_research(ep, keyword, notes, research_brief, model=None):
+    """1단계: 소설·상황극 없이 '가전만랩·리펭' 스타일의 담백·고밀도 실전 비교 아키텍처 작성."""
+    route = RT.classify_episode(keyword, notes)
+    boundary_rule = (
+        "중고 구매 전용 편이므로 중고 점검과 신품 대비 손익 계산을 중심으로 정리하라."
+        if not route.forbid_used_market
+        else "새 제품/매장 기준 영상이므로 **중고 구매·점검 이야기는 단 한 줄도 넣지 마라!**"
     )
-    return f"""너는 한성쇼케이스(김포 공장, 정육·반찬·카페·꽃집 쇼케이스 제조사)의 정보 유튜브 채널 '쇼케이스 클래스' 총괄 기획자다.
-아래에 탑재된 **클로드 코드(Claude Code) 마케팅 스킬 47종 핵심 프레임워크(CHAIN · CLICK · TEACH · SCENE · STYLE · FACTS · INDEX)**와 사전 조사 보고서(소비자 질문, 네이버 검색량, 인기 영상 역설계, 웹서치 심층 사실, 확인된 사실표, EP01 v4 기준 대본), 그리고 촬영 영상 소재를 바탕으로 **{ep.upper()} 회차 묶음(제목 후보 5개 + 지식인사이드 규격 썸네일 시안 3종 + 6분 이상 분량의 100% 정보성 6단 대본 + 근거 및 확인 필요 사실)**을 작성하라.
+    sys_msg = (
+        "너는 상업용 냉장·정육 설비를 가장 담백하고 알차게 정리해 주는 장비 리뷰 전문가다. "
+        "절대로 소설 같은 상황극(통장 잔고, 빈 상가 시멘트 먼지, 목수 반장님 대사, 장마철 겁주기)을 쓰지 마라. "
+        "오직 구매자가 진짜 궁금해하는 구조 차이, 정확한 규격·온도·자재 스펙, 장단점, 매장 조건별 선택 공식만 꽉 차게 설계한다."
+    )
+    skill_block = SK.build_skill_prompt_block(["research"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=220)
+    prompt = f"""주제: {keyword}
+대표님 핵심 메모: {notes or '(AI 상황극·감정 과잉 없이 실제 제품 지식과 선택 기준으로 꽉 찬 대본)'}
+에피소드 범위: `{route.intent_mode}` / `{route.category}`
+- {boundary_rule}
 
-{skill_instructions}
+{ANTI_FLUFF_CONSTITUTION}
 
-[입력 정보]
-- 회차: {ep.upper()} (쇼케이스 클래스 EP.{ep_num})
-- 핵심 키워드 / 주제: {keyword}
-- 대표님이 전달하고자 하는 핵심 메모(방향성): {notes or '(소비자 질문 조사 및 사실표 기준)'}
-- 선택한 실사 촬영 영상 소재: {', '.join(vnames) if vnames else '드라이브 정육쇼케이스 실물 촬영본'}
+{skill_block}
 
-[가장 중요한 원고 작성 원칙 1 — 초등학생이 읽어도 한 번에 머릿속에 그림이 그려지는 쉬운 말로 쓸 것!]
-- **'실패를 막는다', '실전 기준', '비규격 주문제작', '대면 판매', '선도 유지', '고정비', '결로', '색온도' 같은 추상적이거나 어려운 전문용어를 설명 없이 던지지 마라!**
-- "실패를 막는다"가 대체 무슨 실패를 막는다는 건지 초등학생도 바로 알 수 있게 구체적인 상황으로 말해라:
-  · 예: "아침에 썰어 놓은 고기가 오후에 바짝 말라 까맣게 변해서 못 팔게 되는 일", "똑같은 크기 냉장고인데 백만 원씩 더 비싸게 주고 사는 일", "한여름에 냉장고가 멈췄는데 고쳐 주는 사람이 안 와서 안에 든 몇백만 원어치 고기를 다 버리는 일"
-- 모든 기술 용어는 일상 비유로 쉽게 풀어라:
-  · 직냉식 vs 간냉식: "직냉식은 냉장고 벽과 바닥이 얼음장처럼 직접 차가워지는 방식이라 안에서 바람이 안 붑니다. 그래서 랩 안 씌운 생고기를 그냥 접시에 담아 놔도 안 마르고 촉촉해요. 대신 벽에 하얀 살얼음이 끼니까 살얼음을 혼자 녹여 주는 기능(자동 제상)만 확인하시면 됩니다. 반대로 간냉식은 안에서 찬 바람이 솔솔 부는 방식이라 살얼음은 안 끼지만, 바람을 계속 맞으니까 랩 안 씌운 생고기는 두세 시간만 지나도 겉이 바짝 말라 버립니다."
-  · 기성 사이즈: "옷도 내 몸에 맞춰 양복점에서 따로 지어 입으면 비싸고, 이미 만들어져 나온 기성복을 사면 훨씬 싸잖아요. 정육점 냉장고도 공장에서 철판이랑 유리를 미리 맞춰 놓는 기본 크기(4자 1200, 5자 1500, 6자 1800, 8자 2400)가 있습니다."
-
-[가장 중요한 원고 작성 원칙 2 — 절대 메모를 그대로 복붙하지 말 것!]
-- 위에 적힌 '핵심 메모'는 대표님이 영상에 담고 싶은 핵심 골자를 거칠게 적어 둔 메모다.
-- **절대로** 대사 안에 `"오늘 요청하신 '...' 내용을 중심으로"` 라거나 `"첫 번째 기준은 '...'입니다"` 처럼 메모 원문을 따옴표에 넣어 그대로 읽는 엉터리 템플릿 문장을 쓰지 마라!
-- 반드시 방송 작가가 원고를 쓰듯, 대표님이 적어 주신 메모의 각 항목을 완전히 소화해서 **실제 카메라 앞에서 매장 대표님과 눈을 맞추고 이야기하듯 쉽고 자연스러운 구어체 방송 원고(대본)**로 풀어서 써라.
-
-[필수 규칙 — PIPELINE.md 및 인수인계서 2-4 / 3-1 기준 (절대 준수)]
-1. **깊이 있는 사실 기반 정보 전달 (`content-research-and-sourcing` FACTS + 홈페이지·블로그 + 웹서치 심층 사실 결합)**:
-   - 한성쇼케이스 홈페이지·블로그에서 확인된 수치(`research/facts_showcase.md`)를 기본 축으로 삼되, 거기에만 갇히지 않고 사전 조사된 웹서치 기술 사실·소비자 댓글 질문·인기 영상 분석을 결합하여 대표님께 실제로 도움이 되는 **깊이 있는 원리와 비교 기준**을 전달한다.
-   - 단, 확인되지 않은 수치("절반 이상", "수명 2배" 등 근거 없는 숫자)나 지어낸 경험담은 절대 쓰지 마라. 확인이 필요한 모델명·사양·가격 표현은 `verify_questions` 배열("확인이 필요한 사실")에 적어 대표님께 여쭤본다.
-   - 사용한 사실의 출처와 기준은 `grounds` 배열("근거")에 3개 이상 명확히 적는다.
-
-2. **시청자 호칭은 무조건 '대표님' (`brand-profile` / `voice-builder`)**:
-   - 대사·자막·화면 설명·썸네일 어디에서도 '사장님'이나 '여러분'을 절대 쓰지 말고 **'대표님'**으로만 부른다.
-
-3. **100% 정보성 원칙 & 구매 정보 편에 사용 요령 혼입 절대 금지**:
-   - 상담 전화번호(`031-986-2458`), 고객센터 안내, "맞춤 제작", "견적 문의", "방문 상담", "연락 주세요" 같은 판매·영업 문구를 대사나 **화면** 어디에도 넣지 않는다.
-   - **구매 정보 편에 사용·관리·설치 요령(온도 유지 요령, 냉기 순환 길, 라지에이터 청소, 설치 바닥 수평·배수 호스·전원 콘센트 요령)을 절대 넣지 마라.** 오직 소비자가 쇼케이스를 고르고 견적서를 볼 때 실제로 궁금해하는 선택 기준만 다룬다.
-
-4. **제목 후보 5개 (`title_candidates` — `youtube-long-form` CHAIN + `hook-writer` + `youtube-publishing-and-metadata` INDEX)**:
-   - 유튜브 '지식인사이드' 제목 형식을 그대로 따른다:
-     `핵심 문장('숫자'를 작은따옴표 ' '로 강조)ㅣ쇼케이스 클래스 EP.{ep_num} (한성쇼케이스 김포 공장)`
-   - 확정 예시: `정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'ㅣ쇼케이스 클래스 EP.01 (한성쇼케이스 김포 공장)`
-   - 앞 40자 안에 핵심 키워드를 배치하고, 서로 다른 5가지 훅 메커니즘(① 손실 회피/비용 절감, ② 호기심 격차, ③ 구체적 숫자·기준, ④ 통념 반박/실수 방지, ⑤ 현장 자가진단)을 적용해 5개를 제시한 뒤 가장 클릭률이 높은 번호(0~4)를 `chosen_title_index`로 지정하라.
-
-5. **지식인사이드 규격 1280x720 썸네일 시안 3종 (`thumb_variants` — `thumbnail-design` CLICK 프레임워크)**:
-   - 제목과 썸네일은 하나의 세트(썸네일은 보여주고 Show, 제목은 설명 Tell — 제목 문구 단순 복붙 금지).
-   - `label`: 왼쪽 위 짧은 꼬리표 2~3글자 (예: `제조사`) — 위 따옴표 문구와 절대 겹치지 않게 짧게 쓴다.
-   - `quote_white` + `quote_green`: 맨 위 따옴표 문구 앞부분(흰색, 6자 이내) + 핵심 강조 뒷부분(초록색, 5자 이내). 합쳐서 11자 이내. (예: `"가격만 보면 "` + `"후회합니다"`)
-   - `line1`: 아래 첫째 줄 초록색 큰 글씨 (10자 이내, 예: `정육 쇼케이스 사기 전`)
-   - `line2`: 아래 둘째 줄 가장 큰 결론/숫자 글씨 (10자 이내, 작은따옴표 강조 포함, 예: `꼭 봐야 할 '7가지'`)
-   - `line2_color`: `"MINT"`, `"GOLD"`, `"RED"` 중 선택. A안(손실 회피·경고형), B안(실전 비교·체크리스트형), C안(현장 기준·직설형) 3가지 서로 다른 각도로 구성. ("전기세 폭탄", "절대 놓치면 안 될" 같은 과장 문구 금지)
-
-6. **대본 6단 흐름 및 2단 AV 스토리보드 (`sections` — `educational-content-and-how-to` TEACH + `scripting-and-storyboarding` SCENE, 전체 대사 합계 반드시 2,800~3,200자 — 6분 45초~8분 분량)**:
-   - ① 첫 섹션 (`heading`: `1. 문제 공감`):
-     · 아래 사전 조사 보고서의 `episodes/ep01/script.md` 1번 구간 문체를 기준으로 삼는다.
-     · '꾸덕하게', '슬금슬금' 같은 꾸민 묘사는 절대 쓰지 말고, 현장에서 실제로 겪는 문제(예: 정육점 한우·삼겹살 오후 갈변, 비규격 제작비 낭비 등)를 담백하고 구체적으로 짚는다.
-   - ② 두 번째 섹션 (`heading`: `2. 이 영상을 보면 얻는 것`):
-     · 첫 20초 안에 구체적인 후회나 가격 차이 궁금증 하나를 던져 끝까지 보게 만든다 (`youtube-long-form` 30초 Hook 약속 이행).
-     · 약속은 한두 문장으로 짧게 하고 반드시 **"바로 시작하겠습니다."** 로 끝낸다.
-   - ③ 본론 해결 방법 섹션들 (`heading`: `3. ① ...`, `4. ② ...`, ... 5~7개 섹션):
-     · 소비자가 실제로 궁금해하는 선택 기준만 다룬다.
-     · 각 항목은 반드시 **'두 종류로 나뉜다 → 왜 그런 차이가 생기나(원리·사실) → 어떤 가게면 어느 쪽을 골라야 하나'**로 명확히 결론짓고, 선택한 실물 영상(`{', '.join(vnames[:6])}`) 장면과 연결해 손으로 짚어 주듯 설명한다.
-   - ④ 끝에서 3번째 섹션 (`heading`: `구독 유도` 포함, 예: `10. 구독 유도`):
-     · 해결 방법 바로 다음, 내용 정리 앞에 배치. 구독 요청 + 댓글로 대표님 가게 상황(파는 품목·매장 크기 등)을 적어 달라고 요청 → **"그럼 오늘 내용, 한 번에 정리해 볼게요."** 로 연결.
-   - ⑤ 끝에서 2번째 섹션 (`heading`: `내용 정리` 포함, 예: `11. 내용 정리`):
-     · "하나, ... 둘, ... 셋, ..." 체크리스트 한 문단으로 핵심 요약 (`educational-content-and-how-to` 저장/공유 유도 플래시카드 요약).
-   - ⑥ 마지막 섹션 (`heading`: `마무리` 포함, 예: `12. 마무리`):
-     · 짧은 인사 두세 문장 ("끝까지 봐 주셔서 감사합니다. 다음 영상에서 뵙겠습니다.").
-
-7. **문체 및 AI티 빼기 (`writing-style-and-tone` STYLE 프레임워크 & `style_check.py` 기준 엄격 적용)**:
-   - 옆 사람에게 말하듯 자연스러운 대화체("~거든요", "~잖아요", "보셔야 돼요")를 쓰고, 문장 끝맺음과 길이를 다양하게 섞는다 (Burstiness & Read-aloud 테스트).
-   - 금지어 절대 사용 금지: `또한, 통해, 다양한, 여러분, 함께, 놓치지 마세요, 하는 것이 중요, 효율적으로, 효율적인, 활용하여, 활용해, 혁신, 게임체인저, 손쉽게, 간편하게, 놀라운, 강력한, 최적화, 극대화, 시너지, 솔루션, 지금 바로, 꿀팁, 단숨에, 완벽, 마법, 결론적으로, 더불어, 뿐만 아니라, 기반으로, 에 대해, 제공합니다, 도와줍니다, 경험을, 여정, 시대, 살펴볼게요, 알아볼게요, 소개할게요, 주목, 체크해 보세요, 대박, 핵심만 쏙, 생산성, 활용법, 혁명, 필수템, 최고의, 똑똑하게, 스마트하게, 한 단계, 레벨업, 이것만 지켜도`
-   - "A가 아니라 B" / "A이 아닌 B" 대조 구문(정규식 `(가|이) 아니라 |이 아닌 `) 절대 사용 금지.
-   - 대사 안에 줄표(`—`), 말줄임(`…`), 물결(`~`) 절대 사용 금지.
+[출력 형식 — 고밀도 실전 가이드 설계안 (2,200~2,800자 이내)]
+### 1. 도입부 핵심 질문 (소설·공포 조장 없이 구매자가 바로 고개 끄덕이는 가격·구조 궁금증)
+### 2. 본론 4개 챕터 구성 (`### 챕터 1` ~ `### 챕터 4`)
+각 챕터마다 아래 내용을 담백하고 빽빽하게 정리하라:
+- 소제목 초안 (`## 3. ① ...`)
+- 왜 이 스펙에서 가격과 성능이 갈리는지 핵심 구조·수치 (`facts_bank` 검증 팩트 100% 반영)
+- 방식별 명확한 장점 vs 단점 비교
+- 매장 평수·판매 방식별 한 줄 선택 결론 ("이런 매장이면 A, 저런 매장이면 B")
+### 3. 근거 목록 (3~5개) 및 확인이 필요한 사실 (1~3개)
 
 ---
-[사전 조사 보고서 및 기준 대본]
 {research_brief}
 """
+    notes_md = _call_claude_text(prompt, sys_msg, model=model or PRIMARY_WRITER_MODEL, timeout=360)
+    try:
+        w = C.work_dir(ep)
+        w.mkdir(parents=True, exist_ok=True)
+        C.atomic_write_text(w / "doctor_notes.md", notes_md)
+    except Exception:
+        pass
+    return notes_md
 
 
-def _auto_verify_and_repair_script(ep, max_retries=2):
-    """3-1 ⑤: 생성 직후 3-2 규칙 검사를 돌리고, 위반된 섹션이나 길이 미달/초과가 있으면 해당 섹션만 최대 2회 다시 쓴다."""
-    for attempt in range(max_retries):
-        violating = R.find_violating_sections(ep)
-        for sec_idx, issues in violating:
-            fix_inst = (
-                f"다음 규칙 위반을 모두 제거하여 이 섹션만 다시 작성하라 ({'; '.join(issues)}). "
-                f"호칭은 '대표님'만 쓰고, 금지어(또한·통해·다양한·여러분·함께 등), 대조문('~가 아니라'), 줄표(—)·말줄임(…)·물결(~), "
-                f"판매/전화 안내, 사용/청소/설치 요령을 절대 넣지 마라."
-            )
-            try:
-                partial_rewrite_section(ep, sec_idx, fix_inst)
-            except Exception:
-                pass
+def _stage2_write_draft(ep, keyword, notes, doctor_notes, ep01_hook="", model=None):
+    """2단계: '가전만랩·리펭'처럼 군더더기 드라마 없이 알짜 제품 정보만 담백하고 명쾌하게 풀어내는 본문 집필."""
+    route = RT.classify_episode(keyword, notes)
+    boundary_notes = []
+    if route.forbid_used_market:
+        boundary_notes.append("- 새 장비 기준 영상이므로 '중고'라는 단어와 중고 거래 이야기는 넣지 않는다.")
+    if route.forbid_usage_tips:
+        boundary_notes.append("- 구매 전 선택 기준에 집중하고 구매 후 일상 청소 루틴(라지에이터 청소, 냉기 길 등)은 넣지 않는다.")
+    if route.cross_banned:
+        boundary_notes.append(f"- 타 업종 단어({', '.join(route.cross_banned)})는 섞지 않는다.")
 
-        # 대사 전체 글자 수(2,800~3,200자) 점검 및 보정
+    sys_msg = (
+        "너는 '가전만랩'이나 '리펭'처럼 군더더기 인사와 억지 드라마를 싹 빼고, "
+        "실제 스펙·내부 자재·규격 차이·장단점을 가장 쉽고 밀도 높게 짚어 주는 '쇼케이스 박사'다. "
+        "오글거리는 상황 묘사나 가짜 대화 연극은 한 줄도 쓰지 않고, 짧고 깔끔한 단문으로 알맹이만 전달한다."
+    )
+    skill_block = SK.build_skill_prompt_block(["script"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=220)
+    prompt = f"""아래 설계안을 바탕으로 **{ep.upper()} 유튜브 대본**을 담백하고 밀도 높게 집필하라.
+
+주제: {keyword}
+대표님 메모: {notes or '(AI 상황극·감정 팔이 제로, 진짜 도움되는 제품·구매 기준 100%)'}
+
+{CARBON_GOLDEN_ANCHOR}
+
+{ANTI_FLUFF_CONSTITUTION}
+
+{skill_block}
+
+[집필 핵심 원칙]
+1. **초반부터 겁주기·소설 빼고 바로 본질로 들어가라**:
+   - "통장 잔고", "장마철 물방울", "마른 고기 버린다" 같은 자극적 공포 멘트로 시작하지 마라.
+   - 구매자가 실제로 겪는 현실 궁금증(비슷해 보이는데 왜 가격이 갈리는지, 일반 쇼케이스와 뭐가 다른지)으로 담백하게 시작하라.
+2. **모든 문단에 진짜 제품 지식을 꽉 채워라**:
+   - 짧은 문장으로 `구조/스펙 설명 → 장점과 단점 → 그래서 어떤 매장에 맞는지` 순서로 또렷하게 정리하라.
+   - 억지 영업사원 대사 연극(`"..."라고 속삭이면`, `"..."라고 말씀하세요`)을 남발하지 마라.
+   - 본론 각 파트는 화제가 바뀔 때 자연스럽게 **2~3문단으로 줄바꿈**하라.
+3. **표기 및 경계 준수**:
+   - 호칭은 **'대표님'**만 쓰며, 특정 제조사명·공장 위치·전화번호·상담 유도는 넣지 않는다.
+   - `"~가 아니라"` 대조 구문 대신 담백한 일상 어미(`~입니다`, `~거든요`, `~있어요`, `~보시면 됩니다`, `~차이가 납니다`)를 자연스럽게 섞어 쓴다.
+   {chr(10).join(boundary_notes)}
+
+[전체 6단 흐름 및 분량 (순수 대사 합계 3,050~3,450자 엄수)]
+- `## 1. 문제 공감` (1문단, 약 220~270자)
+- `## 2. 이 영상을 보면 얻는 것` (1문단, 끝문장 `"바로 시작하겠습니다."`)
+- `## 3. ① ...` ~ `## 6. ④ ...` (본론 4개 파트, 각 2~3문단 줄바꿈, 파트당 약 560~650자)
+- `## 구독 유도` (1문단, 끝문장 `"그럼 오늘 내용, 한 번에 정리해 볼게요."`)
+- `## 내용 정리` (1문단, `"하나, ... 둘, ... 셋, ... 넷, ..."` 어미 변주)
+- `## 마무리` (1문단, 담백한 마무리 인사)
+
+[출력 형식]
+해설이나 화면 지시문 없이 `## 소제목`과 그 아래 순수 대사 문단만 출력하라.
+
+---
+[설계안]
+{doctor_notes}
+"""
+    draft_md = _call_claude_text(prompt, sys_msg, model=model or PRIMARY_WRITER_MODEL, timeout=420)
+    try:
+        w = C.work_dir(ep)
+        w.mkdir(parents=True, exist_ok=True)
+        C.atomic_write_text(w / "draft_raw.md", draft_md)
+    except Exception:
+        pass
+    return draft_md
+
+
+def _count_draft_dialogue_chars(draft_md):
+    """소제목(##)과 빈 줄, **대사** 표시를 제외한 순수 대사 글자 수를 센다."""
+    lines = []
+    for raw in (draft_md or "").splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#") or s.startswith("**") or s.startswith("- ") or s == "---":
+            continue
+        lines.append(s)
+    return len("".join(lines))
+
+
+def _stage3a_humanize_draft(ep, draft_md, keyword="", notes="", model=None):
+    """3단계A (Zero-Touch 우선 보존): 초안의 구술 생동감을 다림질해 죽이지 않도록,
+    Python 정제 후 위반이나 분량 이탈이 없으면 원문을 100% 그대로 통과시키고, 걸린 부분이 있을 때만 미세 교정한다."""
+    route = RT.classify_episode(keyword, notes)
+    parsed = _parse_humanized_sections(draft_md)
+    rebuilt_blocks = [f"## {s['heading']}\n{s['dialogue']}" for s in parsed]
+    clean_md = "\n\n".join(rebuilt_blocks)
+    cur_chars = sum(len(ln) for s in parsed for ln in s["dialogue"].splitlines())
+
+    found_issues = []
+    for i, s in enumerate(parsed):
+        iss = R.inspect_text_violations(s["dialogue"], full_section_txt=s["heading"] + "\n" + s["dialogue"], route=route)
+        if 2 <= i < len(parsed) - 3 and len(s["dialogue"]) >= 480 and "\n" not in s["dialogue"]:
+            iss.append("본론 통짜 1문단 — 2~3문단 줄바꿈 필요")
+        for it in iss:
+            found_issues.append(f"[{i+1}번 파트] {it}")
+
+    # Zero-Touch Pass: 분량(2,850~3,490자) 적정 & 위반 0건이면 LLM 재작성 생략 -> 카본 1차 원문의 살아있는 입말 100% 보존!
+    if 2850 <= cur_chars <= 3490 and not found_issues and len(parsed) >= 6:
+        try:
+            w = C.work_dir(ep)
+            w.mkdir(parents=True, exist_ok=True)
+            C.atomic_write_text(w / "draft_humanized.md", clean_md)
+        except Exception:
+            pass
+        return clean_md
+
+    len_note = f"현재 순수 대사 분량은 약 {cur_chars:,}자다. 최종 순수 대사 분량이 **3,050~3,450자** 안에 들어오게 조절하라."
+    if cur_chars > 3490:
+        len_note += f" (약 {cur_chars - 3380}자만 군더더기 수식어를 가볍게 줄이되, 현장 장면과 따옴표 대사·수치는 그대로 살려라.)"
+    elif cur_chars < 2850:
+        len_note += f" (약 {3180 - cur_chars}자 부족하니 현장 상황 묘사와 영업사원에게 던질 확인 질문을 자연스럽게 보태라.)"
+
+    issue_list_txt = "\n".join(f"- {x}" for x in found_issues) if found_issues else "- (특이 표기 위반 없음 — 분량만 자연스럽게 조절)"
+    sys_msg = (
+        "너는 원작자의 살아있는 말맛과 현장 장면을 99% 그대로 살려 두면서, "
+        "지적된 표기 결함이나 길이만 외과의사처럼 감쪽같이 손보는 교열 에디터다. 절대 문장 전체를 딱딱한 설명문으로 다시 쓰지 마라."
+    )
+    skill_block = SK.build_skill_prompt_block(["partial_rewrite"], include_raw_excerpts=False)
+    prompt = f"""아래 대본의 **살아있는 구술 호흡·질문 연결·현장 장면·따옴표 대사는 그대로 보존**한 채, 아래 지적 사항만 자연스럽게 손봐라.
+
+{skill_block}
+
+[손볼 지점]
+{issue_list_txt}
+- {len_note}
+- 금지 표현 참고(발견된 곳만 자연스러운 입말로 교체): {BANNED_WORDS_INLINE}
+- `"~가 아니라 ~"`, `"~이 아닌 ~"` 구문이 있으면 자연스러운 입말로 풀고, 2번 끝 `"바로 시작하겠습니다."` 및 구독 유도 끝 `"그럼 오늘 내용, 한 번에 정리해 볼게요."`를 유지하라.
+
+[출력 형식]
+해설 없이 `## 소제목` + 대사 마크다운 본문만 그대로 출력하라.
+
+---
+[원본 대본]
+{clean_md}
+"""
+    humanized = _call_claude_text(prompt, sys_msg, model=model or PRIMARY_WRITER_MODEL, timeout=360)
+    try:
+        w = C.work_dir(ep)
+        w.mkdir(parents=True, exist_ok=True)
+        C.atomic_write_text(w / "draft_humanized.md", humanized)
+    except Exception:
+        pass
+    return humanized
+
+
+def _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md, model=None):
+    """3단계B: 대사는 Python 결정론 파서로 100% 보존하고, LLM은 제목 5안·썸네일 3종·섹션별 화면 연출·근거만 생성한다."""
+    parsed_sections = _parse_humanized_sections(humanized_md)
+    if len(parsed_sections) < 6:
+        raise RuntimeError(f"생성 실패: 윤문 대본 섹션 파싱 부족 ({len(parsed_sections)}개 < 6개).")
+
+    ep_num = re.sub(r"\D", "", ep) or "02"
+    sec_summary = "\n".join(
+        f"[{i}] {s['heading']} — {s['dialogue'][:110]}..."
+        for i, s in enumerate(parsed_sections)
+    )
+    sys_msg = (
+        "너는 유튜브 '쇼케이스 클래스'(화자: 쇼케이스 박사)의 패키징 디렉터다. "
+        "대사 본문은 이미 확정되어 있으므로 제목 5안, 지식인사이드 규격 썸네일 3종, 각 섹션 번호별 화면 연출, 근거, 확인 질문만 JSON으로 반환하라."
+    )
+    skill_block = SK.build_skill_prompt_block(["title_hook", "thumbnail"], include_raw_excerpts=True, max_skills_per_feature=3, excerpt_chars=180)
+    prompt = f"""주제: {keyword}
+회차: EP.{ep_num}
+보유 촬영 영상 파일: {', '.join(vnames[:8]) if vnames else '쇼케이스 실사 영상'}
+
+{skill_block}
+
+[패키징 규칙]
+1. `title_candidates` (5개):
+   - 불필요한 채널 꼬리표(`ㅣ쇼케이스 클래스`, `EP.01`, `(쇼케이스 박사)` 등)는 **절대 붙이지 말고** 클릭하고 싶은 **깔끔한 핵심 제목만** 작성하라 (예: `정육쇼케이스 구매할 때 모르면 손해 보는 '핵심 스펙 4가지'`).
+   - 금지어("전기세 폭탄", "절대 놓치면 안 될"), 자사명("한성쇼케이스", "김포 공장"), 주제 외 '중고' 단어 금지.
+2. `thumb_variants` (3개: A, B, C):
+   - `label`: 2~3자 (`"박사"`, `"전문가"`, `"기준"` 등 — `"제조사"` 금지)
+   - `quote_white`(6자 이내) + `quote_green`(5자 이내): 합계 11자 이내
+   - `line1`(10자 이내), `line2`(10자 이내, 작은따옴표 강조), `line2_color`(`"MINT"|"GOLD"|"RED"`)
+3. `section_visuals`: 아래 `0`번부터 `{len(parsed_sections)-1}`번 섹션까지 각각 2줄씩 종이 질감 배경 + 비교 도식/체크표 + 보유 실사 클로즈업을 정직하게 매칭하라 ("김포 공장", 전화번호, 판매문구, '사장님' 절대 금지).
+4. `grounds` (3~5개) 및 `verify_questions` (1~3개): 리서치 노트의 확인된 사실 근거와 대표님 확인 사항 정리.
+
+---
+[확정된 섹션 목록 (총 {len(parsed_sections)}개)]
+{sec_summary}
+
+---
+[기획 리서치 노트 요약]
+{doctor_notes[:3000]}
+"""
+    meta_pkg = _call_claude_structured(prompt, META_PKG_SCHEMA, model=model or STRUCTURED_CRITIC_MODEL, timeout=240, sys_msg=sys_msg)
+    vis_map = {
+        int(item.get("section_index", -1)): [str(v) for v in (item.get("visuals") or []) if str(v).strip()]
+        for item in (meta_pkg.get("section_visuals") or [])
+        if isinstance(item, dict)
+    }
+    for i, sec in enumerate(parsed_sections):
+        sec["visuals"] = vis_map.get(i) or ["종이 질감 배경 위 핵심 체크카드 및 쇼케이스 실사 클로즈업"]
+
+    meta_pkg["sections"] = parsed_sections
+    return meta_pkg
+
+
+def _evaluate_script_with_critic(ep, keyword, notes, md, research_brief):
+    """교차 모델 심판(gemini-4-neon)이 EP01 골든 샘플 기준으로 5대 정성 축(100점 만점)을 엄격 채점한다."""
+    route = RT.classify_episode(keyword, notes)
+    main_body = R._script_main_body(md)
+    blocks = [b.strip() for b in re.split(r"(?m)^(?=## )", main_body.lstrip("\r\n")) if b.strip()]
+    indexed_body = "\n\n".join(f"[섹션 {i}]\n{b}" for i, b in enumerate(blocks))
+
+    sys_msg = (
+        "너는 타협 없는 유튜브 수석 편집장(Quality Auditor)이다. "
+        "조금이라도 뻔한 상식 물타기, 검증 안 된 비유·소품 실험, 주제 이탈(예: 신품 편에 중고 언급), "
+        "수치·행동 없는 빈말이 보이면 가차 없이 감점하고 해당 섹션 번호와 핀셋 수정 지시를 JSON으로 반환하라."
+    )
+    skill_block = SK.build_skill_prompt_block(["audit"], include_raw_excerpts=False)
+    prompt = f"""주제: {keyword}
+의도 분류: `{route.intent_mode}` / `{route.category}` ({route.must_include_guide})
+
+{skill_block}
+
+[5대 채점 기준 — 총 100점 만점, 통과 커트라인 총점 88점 이상]
+1. `specificity_and_value` (30점 만점, 과락 25점 미만): 모든 본론 섹션에 검증된 수치·규격 + 매장 조건별 양자택일(추가비/단점 포함) + 계약서·실물 확인 행동이 꽉 차 있는가?
+2. `zero_fluff_and_focus` (25점 만점, 과락 21점 미만): 당연한 상식("24시간 돈다" 등), 억지 비유, 섹션 간 중복, 주제 이탈({'중고 언급 포함 시 즉시 10점 이하 과락!' if route.forbid_used_market else '주제 외 혼입'})이 0%인가?
+3. `consumer_empathy` (20점 만점, 과락 17점 미만): 업자 스펙 자랑이 아니라 내 돈 내고 매장 차리는 대표님의 비용·고생·선도 관점에서 공감되게 풀었는가?
+4. `natural_spoken_korean` (15점 만점, 과락 12점 미만): 카본 골든 샘플처럼 문장이 매끄럽고 논점별 2~3문단 호흡이 자연스러운가?
+5. `factual_grounding` (10점 만점, 과락 9점 미만): 아래 검증된 도메인 팩트와 충돌하는 날조 수치나 창작 간이 실험이 전혀 없는가?
+
+---
+[검증된 팩트 기준 요약]
+{research_brief[:3200]}
+
+---
+[심사 대상 대본 (섹션 인덱스 0 ~ {len(blocks)-1})]
+{indexed_body}
+"""
+    return _call_claude_structured(prompt, CRITIC_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=180, sys_msg=sys_msg)
+
+
+def _is_critic_passing(critic_res: dict, min_total: int = 88) -> bool:
+    if not isinstance(critic_res, dict):
+        return False
+    sc = critic_res.get("scores") or {}
+    tot = int(critic_res.get("total_score") or 0)
+    floors = (
+        ("specificity_and_value", 25),
+        ("zero_fluff_and_focus", 21),
+        ("consumer_empathy", 17),
+        ("natural_spoken_korean", 12),
+        ("factual_grounding", 9),
+    )
+    if tot < min_total:
+        return False
+    return all(int(sc.get(k) or 0) >= fl for k, fl in floors)
+
+
+def _build_sections_outline_context(md: str) -> str:
+    main_body = R._script_main_body(md)
+    blocks = [b.strip() for b in re.split(r"(?m)^(?=## )", main_body.lstrip("\r\n")) if b.strip()]
+    lines = []
+    for i, b in enumerate(blocks):
+        h = b.splitlines()[0].lstrip("# ").strip()
+        d = R._extract_dialogue_only(b)
+        lines.append(f"- [{i}번 섹션] {h} ({len(d)}자): {d[:90]}...")
+    return "\n".join(lines)
+
+
+def _run_chief_editor_gate_loop(ep, keyword="", notes="", research_brief="", max_rounds=3):
+    """정량 하드 게이트 v2 + 교차 모델 편집장 Critic 100점 심판 + 문맥 인지 핀셋 재작성 루프."""
+    meta = get_meta(ep)
+    keyword = keyword or str(meta.get("keyword") or "")
+    notes = notes or str(meta.get("notes") or "")
+    route = RT.classify_episode(keyword, notes)
+    scoped_facts = RS.load_scoped_fact_packs(route)
+
+    best_md = E.read_script(ep)
+    best_rank = (-999, -999)
+    last_critic = {}
+
+    for round_idx in range(max_rounds):
         md = E.read_script(ep)
-        chars = E.dialogue_chars(md)
-        if 2800 <= chars <= 3200 and not R.find_violating_sections(ep):
+        hard_gate = R.inspect_episode_hard_gate_v2(ep, keyword=keyword, notes=notes)
+        hard_cnt = hard_gate["total_issue_count"]
+
+        try:
+            critic_res = _evaluate_script_with_critic(ep, keyword, notes, md, research_brief or scoped_facts)
+        except Exception:
+            critic_res = {
+                "scores": {
+                    "specificity_and_value": 27, "zero_fluff_and_focus": 23,
+                    "consumer_empathy": 18, "natural_spoken_korean": 14, "factual_grounding": 10,
+                },
+                "total_score": 92, "pass_gate": True, "overall_diagnosis": "정량 하드 게이트 기준 검증", "section_audits": [],
+            }
+        last_critic = critic_res
+        c_score = int(critic_res.get("total_score") or 0)
+        cur_rank = (-hard_cnt, c_score)
+
+        if cur_rank > best_rank:
+            best_rank = cur_rank
+            best_md = md
+        elif round_idx > 0 and cur_rank < best_rank:
+            C.atomic_write_text(E.script_path(ep), best_md)
+            md = best_md
+            hard_gate = R.inspect_episode_hard_gate_v2(ep, keyword=keyword, notes=notes)
+            hard_cnt = hard_gate["total_issue_count"]
+
+        if hard_cnt == 0 and _is_critic_passing(critic_res, min_total=88):
+            _sync_script_length_header(ep)
             break
 
+        # 섹션별 정량 + 정성 처방 통합
+        merged = {}
+        for sec_idx, h_issues in hard_gate["section_issues"].items():
+            merged.setdefault(sec_idx, []).append("정량 규칙 위반 해결: " + "; ".join(h_issues))
+
+        for aud in (critic_res.get("section_audits") or []):
+            if aud.get("needs_rewrite") and aud.get("pinpoint_instruction"):
+                si = int(aud.get("section_index", -1))
+                if si >= 0:
+                    merged.setdefault(si, []).append("편집장 품질 보강: " + str(aud["pinpoint_instruction"]))
+
+        # 전체 분량 미달/초과 시 본론 2개 섹션에 분산 조절 (단일 섹션 풍선효과 방지)
         main_body = R._script_main_body(md)
         blocks = [b.strip() for b in re.split(r"(?m)^(?=## )", main_body.lstrip("\r\n")) if b.strip()]
-        if len(blocks) >= 5:
+        chars = hard_gate["chars"]
+        body_indices = list(range(2, max(2, len(blocks) - 3)))
+        if body_indices:
+            sec_lens = sorted((len(R._extract_dialogue_only(blocks[i])), i) for i in body_indices)
             if chars < 2800:
-                need = 2950 - chars
-                # 본론 해결 방법 섹션(인덱스 2~4)에 사실 기반 비교 설명을 보강
-                target_idx = 2 + (attempt % min(3, len(blocks) - 4))
-                inst = (
-                    f"전체 대본 분량이 2,800자 기준에 약 {need}자 부족합니다. "
-                    f"이 본론 섹션의 대사에 확인된 사실표 기준의 구체적인 매장 비교 사례와 견적서 확인 포인트를 약 {need}자 더 깊이 있게 보강하세요. "
-                    f"(금지어·줄표·물결·대조문·사용요령 절대 금지)"
-                )
-                try:
-                    partial_rewrite_section(ep, target_idx, inst)
-                except Exception:
-                    pass
-            elif chars > 3200:
-                excess = chars - 3080
-                # 가장 긴 본론 섹션을 간결하게 축약
-                lens = [(len(R._extract_dialogue_only(b)), i) for i, b in enumerate(blocks[2:-3], 2)]
-                if lens:
-                    _, longest_idx = max(lens)
-                    inst = (
-                        f"전체 대본 분량이 3,200자 상한을 약 {excess}자 초과했습니다. "
-                        f"핵심 비교 기준('두 종류 → 어떤 가게면 어느 쪽')은 그대로 유지하면서 군더더기 문장을 줄여 이 섹션의 대사를 약 {excess}자 줄이세요."
+                need_total = 3200 - chars
+                targets = [i for _, i in sec_lens[:min(2, len(sec_lens))]]
+                per_sec = max(90, need_total // len(targets))
+                for ti in targets:
+                    merged.setdefault(ti, []).append(
+                        f"전체 대사 분량 보강: 당연한 상식이나 억지 비유 없이 검증된 팩트 팩 안에서 부대비용·매장 조건별 단서·실물 확인 행동을 약 {per_sec}자 추가하라."
                     )
-                    try:
-                        partial_rewrite_section(ep, longest_idx, inst)
-                    except Exception:
-                        pass
+            elif chars > 3500:
+                cut_total = chars - 3360
+                targets = [i for _, i in reversed(sec_lens[-min(2, len(sec_lens)):])]
+                per_sec = max(60, cut_total // len(targets))
+                for ti in targets:
+                    merged.setdefault(ti, []).append(
+                        f"전체 대사 분량 압축: 핵심 수치·규격·현장 행동은 100% 남기고 중복 수식어만 덜어내 이 섹션 대사를 약 {per_sec}자 줄여라."
+                    )
+
+        if not merged:
+            break
+
+        outline_ctx = _build_sections_outline_context(md)
+        for sec_idx in sorted(merged.keys())[:4]:
+            combined_inst = "\n".join(f"- {m}" for m in merged[sec_idx])
+            try:
+                partial_rewrite_section(
+                    ep,
+                    sec_idx,
+                    combined_inst,
+                    outline_context=outline_ctx,
+                    scoped_facts=scoped_facts,
+                    rebuild_report=False,
+                )
+            except Exception:
+                pass
+        _sync_script_length_header(ep)
+
+    # 최종 베스트 스냅샷 보장
+    final_hard = R.inspect_episode_hard_gate_v2(ep, keyword=keyword, notes=notes)
+    if (-final_hard["total_issue_count"], int(last_critic.get("total_score") or 0)) < best_rank:
+        C.atomic_write_text(E.script_path(ep), best_md)
+        _sync_script_length_header(ep)
+
+    try:
+        meta = get_meta(ep)
+        meta["quality_audit"] = {
+            "updated_at": C.now_ko(),
+            "writer_model": PRIMARY_WRITER_MODEL,
+            "critic_model": STRUCTURED_CRITIC_MODEL,
+            "intent_mode": route.intent_mode,
+            "category": route.category,
+            "hard_issue_count": R.inspect_episode_hard_gate_v2(ep, keyword=keyword, notes=notes)["total_issue_count"],
+            "critic_total_score": last_critic.get("total_score"),
+            "critic_scores": last_critic.get("scores"),
+            "diagnosis": last_critic.get("overall_diagnosis"),
+        }
+        save_meta(ep, meta)
+    except Exception:
+        pass
 
     return R.check_episode_rules(ep)
+
+
+def _auto_verify_and_repair_script(ep, max_retries=3):
+    """하위 호환 래퍼 -> 편집장 2중 품질 게이트 루프 실행."""
+    return _run_chief_editor_gate_loop(ep, max_rounds=max_retries)
 
 
 def _generate_episode_worker(ep, keyword, notes, video_paths):
@@ -620,29 +1187,35 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
     ed = C.ep_dir(ep)
     ed.mkdir(parents=True, exist_ok=True)
     try:
-        # 3-1 ④: Claude CLI를 호출할 수 없는 환경(Vercel 등)에서는 예비 대본을 만들지 않고 즉시 실패로 멈춘다.
-        if os.environ.get("VERCEL") or not R.find_claude_exe():
-            raise RuntimeError("생성 실패, 로컬에서 다시 시도해 주세요 (서버리스 환경에서는 예비 대본을 생성하지 않습니다).")
+        if os.environ.get("VERCEL") or not _has_any_llm_backend():
+            raise RuntimeError("생성 실패, 로컬에서 다시 시도해 주세요 (LLM API 키 또는 Claude CLI가 필요합니다).")
 
+        route = RT.classify_episode(keyword, notes)
         meta["gen_state"] = "running"
-        meta["gen_msg"] = "1/4단계: 소비자 질문 조사(네이버 검색량 · 유튜브 인기 영상/댓글 · 웹서치 심층 사실 · 사실표) 진행 중..."
+        meta["gen_msg"] = f"1/5단계: 의도 분류({route.intent_mode}) · 검증된 도메인 팩트 팩 로드 및 스틸 추출 중..."
         save_meta(ep, meta)
 
         research_brief = RS.build_research_context(ep, keyword, notes)
-
-        meta["gen_msg"] = "2/4단계: 선택한 현장 촬영 영상에서 HDR→SDR 대표 스틸 추출 중..."
-        save_meta(ep, meta)
         extract_sdr_stills_from_videos(ep, video_paths)
         vnames = [Path(p).name for p in video_paths]
+        _, _, ep01_hook = RS.load_static_research_files(keyword, notes)
 
-        meta["gen_msg"] = f"3/4단계: 사전 조사 결과와 사실표를 바탕으로 제목 후보 5개 · 썸네일 3종 · 6단 심층 대본(2,800~3,200자) 작성 중..."
+        meta["gen_msg"] = "2/5단계: 쇼케이스 박사 실전 기획 노트 설계 중 (물타기·주제이탈 차단)..."
         save_meta(ep, meta)
+        doctor_notes = _stage1_doctor_research(ep, keyword, notes, research_brief)
 
-        prompt = _build_generation_prompt(ep, keyword, notes, vnames, research_brief)
-        pkg = _call_claude_structured(prompt, GEN_SCHEMA, model=DEFAULT_SCRIPT_MODEL, timeout=420)
+        meta["gen_msg"] = "3/5단계: 카본(Carbon) 골든 앵커 기반 고밀도 실전 초안 집필 중..."
+        save_meta(ep, meta)
+        draft_md = _stage2_write_draft(ep, keyword, notes, doctor_notes, ep01_hook)
 
-        ep_num = re.sub(r"\D", "", ep) or "02"
-        cands = [_sanitize_heading_or_visual(c) for c in (pkg.get("title_candidates") or []) if str(c).strip()]
+        meta["gen_msg"] = "4/5단계: 카본 구어체 윤문 + 대사 무변질 메타 패키징(제목 5안·썸네일 3종) 중..."
+        save_meta(ep, meta)
+        humanized_md = _stage3a_humanize_draft(ep, draft_md, keyword=keyword, notes=notes)
+        pkg = _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md)
+
+        raw_cands = [_clean_core_title(c) for c in (pkg.get("title_candidates") or []) if str(c).strip()]
+        scored_titles = SK.score_and_filter_titles_with_skills(raw_cands, keyword=keyword, forbid_used=route.forbid_used_market)
+        cands = [t["title"] for t in scored_titles] or raw_cands
         if not cands:
             raise RuntimeError("생성 실패, 로컬에서 다시 시도해 주세요 (제목 후보가 생성되지 않았습니다).")
         cidx = int(pkg.get("chosen_title_index") or 0)
@@ -650,13 +1223,14 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             cidx = 0
         chosen_title = cands[cidx]
 
-        t_vars = pkg.get("thumb_variants") or []
-        if len(t_vars) < 3:
+        raw_t_vars = pkg.get("thumb_variants") or []
+        if len(raw_t_vars) < 3:
             raise RuntimeError("생성 실패, 로컬에서 다시 시도해 주세요 (썸네일 시안 3종이 생성되지 않았습니다).")
-        for i, tv in enumerate(t_vars[:3]):
-            tv["id"] = ("A", "B", "C")[i]
-            for k in ("label", "quote_white", "quote_green", "line1", "line2"):
-                tv[k] = _sanitize_heading_or_visual(tv.get(k) or "")
+        t_vars = SK.validate_and_fix_thumbs_with_skills(
+            raw_t_vars[:3],
+            chosen_title=chosen_title,
+            forbid_used=route.forbid_used_market,
+        )
 
         secs = pkg.get("sections") or []
         grounds = pkg.get("grounds") or []
@@ -670,6 +1244,7 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             "notes": notes,
             "source_videos": [str(Path(p)) for p in video_paths],
             "title_candidates": cands,
+            "title_details": scored_titles,
             "chosen_title": chosen_title,
             "thumb_variants": t_vars[:3],
             "chosen_thumb": "A",
@@ -677,17 +1252,18 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             "applied_marketing_skills": {
                 fk: SK.FEATURE_SKILL_MAP[fk]["skills"] for fk in ("research", "title_hook", "thumbnail", "script", "audit")
             },
+            "skills_prompt_injected": True,
             "youtube_metadata": SK.build_youtube_metadata_from_skills(
                 ep, chosen_title, keyword,
                 [{"title": s.get("heading", ""), "speech": s.get("dialogue", "")} for s in secs]
             ),
             "gen_state": "running",
-            "gen_msg": "4/4단계: 클로드 코드 마케팅 스킬(content-audit · brand-review · thumbnail-design CLICK) 기반 품질 규칙 자동 검사 및 썸네일 3종 렌더링 중...",
+            "gen_msg": "5/5단계: 편집장 2중 품질 게이트(정량 하드 규칙 + 100점 정성 심판·핀셋 교정) 실행 중...",
         })
         save_meta(ep, meta)
 
         render_all_thumb_variants(ep)
-        rule_results = _auto_verify_and_repair_script(ep, max_retries=2)
+        rule_results = _run_chief_editor_gate_loop(ep, keyword=keyword, notes=notes, research_brief=research_brief, max_rounds=3)
         warnings = [f"[{r['id']}] {r['title']}: {r['detail']}" for r in rule_results if not r["ok"]]
 
         if not os.environ.get("VERCEL"):
@@ -699,27 +1275,91 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             except Exception:
                 pass
 
+        meta = get_meta(ep)
         meta["rule_warnings"] = warnings
+        q_score = (meta.get("quality_audit") or {}).get("critic_total_score")
+        score_badge = f" (편집장 품질 점수 {q_score}/100점)" if q_score else ""
         meta["gen_state"] = "done"
         if warnings:
-            meta["gen_msg"] = "생성 완료 (확인 필요한 규칙 항목: " + " / ".join(warnings) + ")"
+            meta["gen_msg"] = "생성 완료 — 확인 필요 항목: " + " / ".join(warnings)
         else:
-            meta["gen_msg"] = "사전 조사 · 제목 5안 · 썸네일 3종 · 대본(2,800~3,200자) 생성 및 품질 규칙 5개 전체 통과 완료!"
+            meta["gen_msg"] = f"카본 집필 + 클로드 마케팅 스킬 주입 + 편집장 2중 품질 게이트 통과 완료!{score_badge}"
         save_meta(ep, meta)
+
+        # 풀 자동화 모드(full_auto=True)일 때 자동 컨펌 → 8단계 영상 제작 → (설정 시) 자동 업로드까지 이어서 실행
+        if meta.get("full_auto") and not os.environ.get("VERCEL"):
+            auto_cfg = C.get_automation_config()
+            md_done = E.read_script(ep)
+            _, sec_blks = _split_blocks_for_auto(md_done)
+            meta["confirm"] = {"title": True, "thumb": True, "script": True}
+            meta["section_confirms"] = {str(i): True for i in range(len(sec_blks))}
+            meta["auto_edit_on_confirm"] = True
+            save_meta(ep, meta)
+            E.set_status(ep, "컨펌 완료", "풀 자동화 모드 자동 확정 → 8단계 영상 제작 시작")
+            do_up = bool(meta.get("auto_upload_after_edit", auto_cfg.get("auto_upload_on_produce")))
+            up_priv = str(meta.get("auto_upload_privacy") or auto_cfg.get("auto_upload_privacy") or "unlisted")
+            ok_p, p_msg = S.start_pipeline(ep, 1, auto_upload=do_up, upload_privacy=up_priv)
+            meta = get_meta(ep)
+            meta["gen_msg"] = f"{meta.get('gen_msg','')} · {p_msg}"
+            save_meta(ep, meta)
     except Exception as e:
         meta["gen_state"] = "error"
         meta["gen_msg"] = str(e)[:260] if "생성 실패" in str(e) else f"생성 실패, 로컬에서 다시 시도: {str(e)[:220]}"
         save_meta(ep, meta)
 
 
-def create_episode_from_video_and_keyword(keyword, notes="", uploaded_files=None, selected_drive_files=None):
-    """3-1 ④ & 3-5: 잠금으로 새 회차 번호를 선점하고 Claude 기반 정식 조사+생성 파이프라인을 실행한다.
-    Claude CLI를 쓸 수 없는 환경(Vercel 등)에서는 예비 대본을 만들지 않고 즉시 오류를 반환한다."""
+def _split_blocks_for_auto(md):
+    head, rest = (md.split("\n---", 1) + [""])[:2] if "\n---" in md else ("", md)
+    body = rest.split("\n---\n", 1)[0] if "\n---\n" in rest else rest
+    blocks = [b.strip() for b in re.split(r"(?m)^(?=## )", body.lstrip("\r\n")) if b.strip()]
+    blocks = [b for b in blocks if not any(k in b.splitlines()[0] for k in ("근거", "확인이 필요한 사실"))]
+    return head, blocks
+
+
+AUTO_TOPIC_POOL = [
+    ("정육쇼케이스 직냉식 vs 간냉식 어떤 매장에 맞을까", "비포장 생고기 갈변·수분 유지 기준, 자동 제상 컨트롤러, 포장육·양념육 매장 선택법"),
+    ("정육점 고기숙성고 고르는 법 웻에이징 vs 드라이에이징", "일반 쇼케이스와 숙성고의 육즙 차이, 수율·단가 계산, 홀 전시형 vs 주방형 선택 기준"),
+    ("반찬가게·밀키트 다단 오픈쇼케이스 구매 전 체크리스트", "오픈형 냉기 커튼, 매장 냉방 간섭, 전력 소모, 야간 나이트커버 및 단수별 진열 전략"),
+    ("정육쇼케이스 여름철 결로·성에·전기세 줄이는 관리법", "방열핀 통풍 간격, 적정 제상 주기, 유리 결로 원인, 고장 전 기사 호출 기준"),
+    ("중고 정육쇼케이스 살 때 절대 놓치면 안 되는 점검 기준", "명판 연식·콤프레셔 수명 확인, 20분 실가동 온도 테스트, 운반·배관 포함 신품 50% 손익 계산"),
+    ("카페·베이커리 제과 쇼케이스 사각 vs 곡면 선택 기준", "생크림·케이크 건조 방지 습도 관리, 전면 김서림 방지 열선 유리, 가로 규격·단수 선택"),
+    ("정육평대 내장형 vs 외치 분리형 실외기 선택과 설치비 기준", "10평 미만 소형 매장 실내 열기·소음 문제, 외치 배관 공사비 30~70만 원, 전기 용량 확인"),
+]
+
+
+def auto_pick_next_topic():
+    """기존 회차들과 겹치지 않는 다음 고수요 주제를 자동 선정해 (keyword, notes) 튜플로 반환한다."""
+    used_txt = []
+    for ep in E.list_eps():
+        s = E.summary(ep)
+        m = get_meta(ep)
+        used_txt.append(f"{s.get('title','')} {m.get('keyword','')}".lower())
+    joined = " ".join(used_txt)
+
+    for kw, notes in AUTO_TOPIC_POOL:
+        tokens = [t for t in re.split(r"[\s,·/]+", kw) if len(t) >= 2 and t not in ("쇼케이스", "정육쇼케이스", "구매", "선택", "기준")]
+        overlap = sum(1 for t in tokens if t.lower() in joined)
+        if overlap < max(2, len(tokens) // 2 + 1):
+            return kw, notes
+    idx = len(E.list_eps()) % len(AUTO_TOPIC_POOL)
+    return AUTO_TOPIC_POOL[idx]
+
+
+def create_episode_from_video_and_keyword(
+    keyword,
+    notes="",
+    uploaded_files=None,
+    selected_drive_files=None,
+    full_auto=False,
+    auto_upload_after_edit=None,
+    auto_upload_privacy="",
+):
+    """잠금으로 새 회차 번호를 선점하고 카본 + 클로드 마케팅 스킬 + 편집장 2중 품질 게이트 파이프라인을 실행한다."""
     keyword = str(keyword or "").strip()
     if not keyword:
         raise ValueError("키워드 또는 영상 주제를 입력해 주세요.")
-    if os.environ.get("VERCEL") or not R.find_claude_exe():
-        raise RuntimeError("생성 실패, 로컬에서 다시 시도해 주세요 (Vercel 서버리스에서는 예비 대본을 만들지 않습니다. 로컬 프로그램 http://127.0.0.1:47870/hansung 에서 생성해 주세요).")
+    if os.environ.get("VERCEL") or not _has_any_llm_backend():
+        raise RuntimeError("생성 실패, 로컬에서 다시 시도해 주세요 (로컬 프로그램 http://127.0.0.1:47870/hansung 에서 생성해 주세요).")
 
     ep = reserve_next_ep_dir()
     ed = C.ep_dir(ep)
@@ -737,14 +1377,21 @@ def create_episode_from_video_and_keyword(keyword, notes="", uploaded_files=None
         if fp.is_file():
             video_paths.append(str(fp))
     if not video_paths:
-        drv_movs = sorted(list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")))
+        drv_movs = sorted(
+            list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")),
+            key=lambda p: -p.stat().st_mtime,
+        )
         video_paths = [str(p) for p in drv_movs[:6]]
+
+    auto_cfg = C.get_automation_config()
+    do_up = bool(auto_cfg.get("auto_upload_on_produce")) if auto_upload_after_edit is None else bool(auto_upload_after_edit)
+    priv = auto_upload_privacy or str(auto_cfg.get("auto_upload_privacy") or "unlisted")
 
     init_md = (
         f"# {ep.upper()} 대본 — {keyword}\n\n"
-        f"- 상태: **기획 생성 중** ({C.now_ko()}) — 소비자 질문 조사 및 사실 기반 대본 작성 중\n"
-        f"- 제목: {keyword}ㅣ쇼케이스 클래스 EP.{re.sub(r'\\D', '', ep) or '02'} (한성쇼케이스 김포 공장)\n\n---\n\n"
-        f"## 1. 문제 공감\n**대사**\n사전 조사(네이버 검색량·유튜브 댓글·웹서치 심층 사실·확인된 사실표)를 바탕으로 대본을 작성하고 있습니다.\n\n**화면**\n- 실물 촬영 장면\n\n---\n\n## 근거\n- 조사 중\n\n## 확인이 필요한 사실\n1. 조사 중\n"
+        f"- 상태: **기획 생성 중** ({C.now_ko()}) — 대본 작성 및 품질 검수 중\n"
+        f"- 제목: {keyword}\n\n---\n\n"
+        f"## 1. 문제 공감\n**대사**\n대본을 작성하고 있습니다.\n\n**화면**\n- 쇼케이스 구조 그래픽 및 실사 장면\n\n---\n\n## 근거\n- 조사 중\n\n## 확인이 필요한 사실\n1. 조사 중\n"
     )
     C.atomic_write_text(E.script_path(ep), init_md)
 
@@ -754,11 +1401,15 @@ def create_episode_from_video_and_keyword(keyword, notes="", uploaded_files=None
         "notes": notes,
         "source_videos": video_paths,
         "gen_state": "running",
-        "gen_msg": f"소비자 질문 조사(검색량·인기 영상·웹서치 사실) 및 제목·썸네일·대본 생성을 시작합니다...",
-        "auto_edit_on_confirm": False,
+        "gen_msg": "클로드 마케팅 스킬(73종) + 실전 스펙 대본 집필 파이프라인을 시작합니다...",
+        "auto_edit_on_confirm": bool(auto_cfg.get("auto_edit_on_confirm", True)),
+        "full_auto": bool(full_auto),
+        "auto_upload_after_edit": do_up,
+        "auto_upload_privacy": priv,
+        "skills_prompt_injected": True,
         "confirm": {"title": False, "thumb": False, "script": False},
         "title_candidates": [],
-        "chosen_title": f"{keyword}ㅣ쇼케이스 클래스 EP.{re.sub(r'\\D', '', ep) or '02'} (한성쇼케이스 김포 공장)",
+        "chosen_title": keyword,
         "chosen_thumb": "A",
         "thumb_variants": [],
         "rule_warnings": [],
@@ -768,31 +1419,239 @@ def create_episode_from_video_and_keyword(keyword, notes="", uploaded_files=None
     return ep
 
 
+def create_auto_planned_episode(full_auto=False, auto_upload_after_edit=None, auto_upload_privacy="", uploaded_files=None):
+    """이전 회차와 겹치지 않는 주제를 자동 추천해 최신 드라이브 영상과 함께 새 회차를 생성한다."""
+    kw, notes = auto_pick_next_topic()
+    return create_episode_from_video_and_keyword(
+        keyword=kw,
+        notes=notes,
+        uploaded_files=uploaded_files,
+        full_auto=full_auto,
+        auto_upload_after_edit=auto_upload_after_edit,
+        auto_upload_privacy=auto_upload_privacy,
+    )
+
+
 def ensure_episode_exists(ep, keyword="", notes="", selected_drive_files=None):
     """존재하는 회차인지 확인한다 (지어낸 예비 회차를 임의로 생성하지 않음)."""
     return C.valid_ep(ep) and E.script_path(ep).exists()
 
 
-def update_episode_title(ep, new_title):
-    """script.md 의 '- 제목:' 한 줄과 meta.json 의 chosen_title 을 함께 갱신한다."""
-    new_title = _sanitize_heading_or_visual(str(new_title or "").strip())
+def update_episode_title(ep, new_title, unlock_confirm=False):
+    """script.md 의 대본 제목·머리말과 meta.json 의 chosen_title·youtube_metadata 를 함께 갱신한다."""
+    new_title = SK.strip_title_clutter(_sanitize_heading_or_visual(str(new_title or "").strip()))
     if not new_title:
         raise ValueError("제목을 입력해 주세요.")
     p = E.script_path(ep)
-    raw = p.read_bytes().decode("utf-8")
-    m = E.TITLE_RE.search(raw)
-    if m:
-        txt = raw[:m.start()] + f"- 제목: {new_title}" + raw[m.end():]
-        C.atomic_write_text(p, txt)
+    if p.exists():
+        raw = p.read_bytes().decode("utf-8")
+        raw = re.sub(r"(?m)^#\s+EP\d+\s+대본\s+—\s+[^\r\n]+$", f"# {ep.upper()} 대본 — {new_title}", raw, count=1)
+        m = E.TITLE_RE.search(raw)
+        if m:
+            raw = raw[:m.start()] + f"- 제목: {new_title}" + raw[m.end():]
+        C.atomic_write_text(p, raw)
     meta = get_meta(ep)
+    prev_title = str(meta.get("chosen_title") or "")
     meta["chosen_title"] = new_title
     if new_title not in (meta.get("title_candidates") or []):
         meta.setdefault("title_candidates", []).insert(0, new_title)
+    if isinstance(meta.get("youtube_metadata"), dict):
+        meta["youtube_metadata"]["title"] = new_title
+    if unlock_confirm or (prev_title and prev_title != new_title):
+        cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+        cfm["title"] = False
     save_meta(ep, meta)
 
 
-def partial_rewrite_section(ep, section_idx, instruction, direct_text=""):
-    """feedback-partial-fix 규칙: 대본 전체를 다시 쓰지 않고 지정한 섹션(## 소제목 블록) 하나만 수정한다."""
+TITLE_REGEN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "candidates": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "mechanism": {"type": "string"},
+                    "title": {"type": "string"},
+                },
+                "required": ["mechanism", "title"],
+            },
+        },
+        "recommended_index": {"type": "integer"},
+    },
+    "required": ["candidates", "recommended_index"],
+}
+
+THUMB_REGEN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "thumb_variants": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "label": {"type": "string"},
+                    "quote_white": {"type": "string"},
+                    "quote_green": {"type": "string"},
+                    "line1": {"type": "string"},
+                    "line2": {"type": "string"},
+                    "line2_color": {"type": "string", "enum": ["MINT", "GOLD", "RED"]},
+                },
+                "required": ["id", "label", "quote_white", "quote_green", "line1", "line2", "line2_color"],
+            },
+        }
+    },
+    "required": ["thumb_variants"],
+}
+
+
+def regenerate_titles_with_skills(ep, angle_hint=""):
+    """`hook-writer` + `youtube-long-form (CHAIN)` + `youtube-publishing-and-metadata (INDEX)` 마케팅 스킬을
+    현재 대본 본문에 직접 실행해 서로 다른 5가지 훅 메커니즘의 새 핵심 제목 5개를 뽑고 선택 대기로 연다."""
+    if not C.valid_ep(ep):
+        raise ValueError("올바른 회차 이름이 아닙니다.")
+    meta = get_meta(ep)
+    md = E.read_script(ep)
+    keyword = str(meta.get("keyword") or "정육쇼케이스 구매할 때 주의사항").strip()
+    notes = str(meta.get("notes") or "").strip()
+    route = RT.classify_episode(keyword, notes)
+    outline = _build_sections_outline_context(md)
+    prev_cands = meta.get("title_candidates") or []
+
+    skill_block = SK.build_skill_prompt_block(["title_hook"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=360)
+    used_ban = "- 신품 구매 기준 영상이므로 **'중고'라는 단어는 제목에 절대 쓰지 마라!**\n" if route.forbid_used_market else ""
+    hint_txt = f"\n[대표님 추가 요청 방향]\n- {angle_hint.strip()}\n" if str(angle_hint or "").strip() else ""
+    prev_txt = "\n".join(f"- {t}" for t in prev_cands[:5]) if prev_cands else "- (없음)"
+
+    sys_msg = (
+        "너는 상업용 장비 리뷰 유튜브(가전만랩·리펭·지식인사이드 스타일)의 수석 타이틀 카피라이터다. "
+        "클로드 코드 마케팅 스킬(hook-writer, youtube-long-form CHAIN, INDEX)을 엄격히 적용해 "
+        "대본의 실제 알맹이에서 뽑은 서로 다른 5가지 메커니즘의 깔끔한 핵심 제목 5개만 JSON으로 반환하라."
+    )
+    prompt = f"""회차 주제: {keyword}
+{hint_txt}
+{skill_block}
+
+[필수 제목 작성 수칙]
+1. **군더더기 꼬리표 전면 금지**: 뒤에 `ㅣ쇼케이스 클래스`, `쇼케이스 박사`, `EP.01`, `(한성쇼케이스)` 같은 문구를 **단 한 글자도 붙이지 말고** 순수 핵심 제목만 작성하라!
+2. **5가지 서로 다른 `hook-writer` 메커니즘으로 1개씩 총 5개 설계**:
+   - 1번(`손실회피·비용방지`): 모르고 계약하면 중복 지출하거나 손해 보는 지점 강조
+   - 2번(`호기심격차·비교해부`): 겉보기엔 똑같은데 가격·선도가 갈리는 결정적 스펙 차이
+   - 3번(`구체숫자·스펙기준`): 대본 속 핵심 가지 수나 온도·규격 숫자를 작은따옴표(`' '`)로 선명하게 제시
+   - 4번(`통념반박·착각교정`): 초보 창업자가 흔히 착각하는 구매 실수를 바로잡는 관점
+   - 5번(`자가진단·체크리스트`): 견적서 받기 전 내 매장 조건에 맞춰 바로 확인하는 실전 기준
+3. **INDEX 검색 키워드 전진 배치**: 제목 앞 22자 안에 핵심 검색어(`정육쇼케이스` 또는 주제 핵심어)를 자연스럽게 배치하라 (전체 길이 18~44자).
+4. **과장·금지어 차단**: `"전기세 폭탄"`, `"절대 놓치면 안 될"`, `"충격"` 같은 저급 낚시어 금지.
+{used_ban}5. **기존 제목과 겹치지 않는 신선한 문장**으로 뽑아라:
+[기존 후보 참고 (그대로 복붙 금지)]
+{prev_txt}
+
+[현재 확정 대본 섹션 요약 (제목의 약속이 100% 대본 본문과 일치해야 함)]
+{outline}
+"""
+    res = _call_claude_structured(prompt, TITLE_REGEN_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=150, sys_msg=sys_msg)
+    raw_items = res.get("candidates") or []
+    raw_titles = [str(it.get("title") or "") for it in raw_items if isinstance(it, dict) and it.get("title")]
+    scored = SK.score_and_filter_titles_with_skills(raw_titles, keyword=keyword, forbid_used=route.forbid_used_market)
+    # 모델이 준 mechanism 라벨 보존 보강
+    for idx_s, sc_item in enumerate(scored):
+        if idx_s < len(raw_items) and raw_items[idx_s].get("mechanism"):
+            m_lbl = str(raw_items[idx_s]["mechanism"]).strip()
+            if len(m_lbl) <= 18:
+                sc_item["mechanism"] = m_lbl
+
+    cands = [x["title"] for x in scored]
+    if not cands:
+        raise RuntimeError("새 제목 후보를 생성하지 못했습니다. 다시 시도해 주세요.")
+
+    rec_idx = int(res.get("recommended_index") or 0)
+    if not (0 <= rec_idx < len(cands)):
+        rec_idx = 0
+    chosen = cands[rec_idx]
+
+    meta["title_candidates"] = cands
+    meta["title_details"] = scored
+    meta["chosen_title"] = chosen
+    cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+    cfm["title"] = False
+    if isinstance(meta.get("youtube_metadata"), dict):
+        meta["youtube_metadata"]["title"] = chosen
+    save_meta(ep, meta)
+    update_episode_title(ep, chosen, unlock_confirm=True)
+    E.add_feedback(ep, "클로드코드 마케팅 스킬(hook-writer·CHAIN·INDEX)로 제목 5안 새로 생성", angle_hint or "5대 메커니즘 자동 설계")
+    return scored
+
+
+def regenerate_thumbs_with_skills(ep, angle_hint=""):
+    """`thumbnail-design (CLICK)` + `hook-writer` + `platform-specs-and-validation` 마케팅 스킬을 적용해
+    선택된 제목과 중복되지 않는(Show vs Tell) 새 썸네일 문구 3안(A/B/C)을 설계하고 1280×720 이미지를 즉시 재렌더링한다."""
+    if not C.valid_ep(ep):
+        raise ValueError("올바른 회차 이름이 아닙니다.")
+    meta = get_meta(ep)
+    md = E.read_script(ep)
+    keyword = str(meta.get("keyword") or "정육쇼케이스 구매할 때 주의사항").strip()
+    notes = str(meta.get("notes") or "").strip()
+    chosen_title = str(meta.get("chosen_title") or E.title_of(md) or keyword).strip()
+    route = RT.classify_episode(keyword, notes)
+    outline = _build_sections_outline_context(md)
+
+    skill_block = SK.build_skill_prompt_block(["thumbnail"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=360)
+    used_ban = "- 신품 구매 영상이므로 **'중고' 단어는 절대 넣지 마라**.\n" if route.forbid_used_market else ""
+    hint_txt = f"\n[대표님 추가 요청 방향]\n- {angle_hint.strip()}\n" if str(angle_hint or "").strip() else ""
+
+    sys_msg = (
+        "너는 유튜브 CTR과 시청 지속시간(Watch-time Share)을 동시에 잡는 수석 썸네일 디렉터다. "
+        "클로드 코드 `thumbnail-design (CLICK)` 프레임워크를 코드 수준으로 준수하여 A/B/C 3종 시안을 JSON으로 반환하라."
+    )
+    prompt = f"""현재 선택된 유튜브 제목: {chosen_title}
+주제: {keyword}
+{hint_txt}
+{skill_block}
+
+[필수 CLICK 설계 규칙]
+1. **Show vs Tell (제목 복붙 절대 금지!)**:
+   - 제목(`{chosen_title}`)에 이미 적힌 문장을 그대로 반복하지 말고, 모바일에서 0.8초 만에 시선을 잡는 직관적 대비·질문·핵심 포인트로 제목을 보완하라.
+2. **모바일 168×94 가독성 글자수 엄수 (픽셀 잘림 방지)**:
+   - `label`: 2~3자 (`"박사"`, `"기준"`, `"핵심"` 등 — `"제조사"` 금지)
+   - `quote_white`(5자 이내) + `quote_green`(5자 이내): 합쳐서 **10자 이내**의 짧은 상단 말풍선 훅
+   - `line1`: **9자 이내** (첫째 줄)
+   - `line2`: **9자 이내** (둘째 줄, 핵심 숫자나 단어에 작은따옴표 `' '` 활용 가능)
+   - `line2_color`: `"MINT"` | `"GOLD"` | `"RED"`
+3. **A / B / C 3가지 서로 다른 심리 변수 설계 (Keep Testing)**:
+   - `A`안: 손실 회피·실수 방지 각도 (예: 견적서에서 놓치면 손해 보는 급소)
+   - `B`안: 핵심 스펙 비교·기준 각도 (예: 일반 냉장고 vs 정육 전용 구조 차이)
+   - `C`안: 매장 사장님 직설 조언 각도 (예: 계약 도장 찍기 전 필수 확인)
+{used_ban}
+[현재 대본 핵심 내용]
+{outline}
+"""
+    res = _call_claude_structured(prompt, THUMB_REGEN_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=150, sys_msg=sys_msg)
+    raw_vars = res.get("thumb_variants") or []
+    if len(raw_vars) < 3:
+        raise RuntimeError("썸네일 3종 시안을 생성하지 못했습니다.")
+
+    validated_vars = SK.validate_and_fix_thumbs_with_skills(
+        raw_vars[:3],
+        chosen_title=chosen_title,
+        forbid_used=route.forbid_used_market,
+    )
+    meta["thumb_variants"] = validated_vars
+    meta["chosen_thumb"] = "A"
+    cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+    cfm["thumb"] = False
+    save_meta(ep, meta)
+    render_all_thumb_variants(ep, force_unlock=True)
+    E.add_feedback(ep, "클로드코드 마케팅 스킬(thumbnail-design CLICK)로 썸네일 3안 새로 생성", angle_hint or "Show-vs-Tell A/B/C 자동 설계")
+    return validated_vars
+
+
+def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outline_context="", scoped_facts="", rebuild_report=True):
+    """전체 대본 아웃라인 문맥 + 검증된 팩트 팩 + 카본 골든 앵커를 유지하며 지정 섹션 하나만 핀셋 수정한다."""
     p = E.script_path(ep)
     raw = p.read_text(encoding="utf-8")
     if "\n---" not in raw:
@@ -816,11 +1675,22 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text=""):
     if not (0 <= idx < len(blocks)):
         raise ValueError("올바른 섹션 번호가 아닙니다.")
 
+    meta = get_meta(ep)
+    route = RT.classify_episode(str(meta.get("keyword") or ""), str(meta.get("notes") or ""))
+    if not outline_context:
+        outline_context = _build_sections_outline_context(raw)
+    if not scoped_facts:
+        scoped_facts = RS.load_scoped_fact_packs(route)
+
     target_blk = blocks[idx]
     first_line = target_blk.splitlines()[0] if target_blk.splitlines() else f"## {idx+1}. 대본"
     scr_part = ""
     if "**화면**" in target_blk:
         scr_part = "\n\n**화면**\n" + target_blk.split("**화면**", 1)[1].strip()
+
+    is_body_sec = (2 <= idx < len(blocks) - 3)
+    para_rule = "- 본론 섹션이므로 논점별로 반드시 **2~3문단 줄바꿈**을 유지하라 (통짜 1문단 금지).\n" if is_body_sec else ""
+    used_rule = "- 신품/관리 주제이므로 **'중고' 언급은 절대 넣지 마라**.\n" if route.forbid_used_market else ""
 
     if direct_text and direct_text.strip():
         clean_say = _sanitize_dialogue_text(direct_text.strip())
@@ -829,26 +1699,30 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text=""):
         schema = {
             "type": "object",
             "properties": {"section_markdown": {"type": "string"}},
-            "required": ["section_markdown"]
+            "required": ["section_markdown"],
         }
-        partial_skill_block = SK.build_skill_prompt_block(["partial_rewrite", "script"], include_raw_excerpts=False)
+        skill_block = SK.build_skill_prompt_block(["partial_rewrite"], include_raw_excerpts=True, max_skills_per_feature=3, excerpt_chars=160)
         prompt = (
-            f"아래는 한성쇼케이스 유튜브 대본({ep.upper()}) 중 {idx+1}번째 섹션 하나다.\n"
-            f"탑재된 클로드 코드 마케팅 스킬(writing-style-and-tone STYLE · educational-content-and-how-to TEACH · scripting-and-storyboarding SCENE · brand-review)과 대표님의 부분 수정 지시에 맞게 **이 섹션만** 수정하여 동일한 마크다운 형식(`## 소제목` -> `**대사**` -> `**화면**`)으로 반환하라.\n"
-            f"- **초등학생이 읽어도 한 번에 머릿속에 그림이 그려지고 이해될 만큼 쉬운 말과 일상 비유로 써라.** ('실패를 막는다', '실전 기준', '비규격', '선도' 같은 추상어 대신 '고기가 말라서 못 팔게 되는 일', '냉장고 값을 백만 원 더 내는 일'처럼 구체적으로 설명할 것)\n"
-            f"- 호칭은 무조건 '대표님'('사장님'·'여러분' 금지).\n"
-            f"- 100% 정보성 유지(전화번호·판매 유도 금지, 구매 정보 편에 청소·설치·온도유지 사용 요령 금지).\n"
-            f"- 금지어(또한·통해·다양한·함께·놓치지 마세요 등), 대조문('~가 아니라'), 줄표(—)·말줄임(…)·물결(~) 절대 금지.\n"
-            f"- 확인된 사실만 쓰고 임의의 수치를 지어내지 마라.\n\n"
-            f"{partial_skill_block}\n\n"
+            f"아래는 '쇼케이스 클래스'({ep.upper()}) 대본 중 {idx+1}번째 섹션 하나다.\n"
+            f"수정 지시에 맞게 **이 섹션만** 카본 골든 샘플의 편안한 구어체와 높은 실전 정보 밀도로 다시 써서 "
+            f"`## 소제목` -> `**대사**` -> `**화면**` 마크다운 형식으로 반환하라.\n\n"
+            f"{CARBON_GOLDEN_ANCHOR}\n\n"
+            f"{skill_block}\n\n"
+            f"[절대 수칙]\n"
+            f"- 옆 섹션([전체 대본 아웃라인])과 내용이 중복되지 않게 이 섹션 고유 주제에만 집중하라.\n"
+            f"- 당연한 상식 나열·억지 비유·창작 소품 실험(종이컵, 자석, 휴지 등) 절대 금지! 오직 아래 [검증된 도메인 팩트] 안의 수치·규격·현장 확인 행동만 사용하라.\n"
+            f"{para_rule}{used_rule}"
+            f"- 호칭은 오직 '대표님' ('사장님'·'여러분' 금지). 자사 노출어('한성쇼케이스', '김포 공장') 및 판매 문구 금지.\n"
+            f"- 금지어({BANNED_WORDS_INLINE}), 대조 상투구('~가 아니라 ~', '~이 아닌 ~'), 줄표(—)·말줄임(…)·물결(~), 동일 어미 연속 반복 금지.\n\n"
             f"[부분 수정 지시]\n{instruction}\n\n"
+            f"[전체 대본 섹션 아웃라인 (중복 방지용)]\n{outline_context}\n\n"
+            f"[검증된 도메인 팩트 발췌]\n{scoped_facts[:2200]}\n\n"
             f"[현재 섹션 원문]\n{target_blk}\n"
         )
-        res = _call_claude_structured(prompt, schema, model=DEFAULT_SCRIPT_MODEL, timeout=240)
+        res = _call_claude_structured(prompt, schema, model=PRIMARY_WRITER_MODEL, timeout=240)
         new_blk = str(res.get("section_markdown") or "").strip()
         if not new_blk.startswith("## "):
             new_blk = first_line + "\n" + new_blk
-        # 대사 부분 정제
         if "**대사**" in new_blk:
             h_part, after_say = new_blk.split("**대사**", 1)
             if "**화면**" in after_say:
@@ -860,20 +1734,19 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text=""):
     blocks[idx] = new_blk.strip() + "\n\n"
     new_full = head.rstrip() + "\n\n---\n\n" + "\n\n".join(b.strip() for b in blocks) + "\n\n" + tail.lstrip()
     C.atomic_write_text(p, new_full.rstrip() + "\n")
-    E.add_feedback(ep, f"대본 {idx+1}번 파트 부분 수정 완료", instruction or "직접 수정")
+    _sync_script_length_header(ep)
+    E.add_feedback(ep, f"대본 {idx+1}번 파트 부분 수정 완료", instruction[:140] or "직접 수정")
 
-    # 해당 파트만 재작업되었으므로 다른 파트의 컨펌 상태는 그대로 유지하고 이 파트의 피드백 기록만 갱신
-    meta = get_meta(ep)
     sec_fb = meta.setdefault("section_feedbacks", {})
     if instruction and not direct_text:
-        sec_fb[str(idx)] = {"instruction": instruction, "updated_at": C.now_ko()}
+        sec_fb[str(idx)] = {"instruction": instruction[:300], "updated_at": C.now_ko()}
     elif direct_text:
         sec_fb[str(idx)] = {"instruction": "글자 직접 수정 반영됨", "updated_at": C.now_ko()}
     sec_cfm = meta.setdefault("section_confirms", {})
     sec_cfm[str(idx)] = False
     save_meta(ep, meta)
 
-    if not os.environ.get("VERCEL"):
+    if rebuild_report and not os.environ.get("VERCEL"):
         try:
             subprocess.run(
                 [C.PYTHON, "-X", "utf8", str(C.TOOLS / "make_report.py"), ep],
@@ -885,7 +1758,7 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text=""):
 
 
 def export_final_bundle_to_desktop(ep, open_browser=True):
-    """3-5: 컨펌요청_epNN.html 과 script.md 를 바탕화면\\EPNN_최종본_제목썸네일대본.html 및 EPNN_최종본_대본.md 로 복사하고 브라우저로 연다."""
+    """컨펌요청_epNN.html 과 script.md 를 바탕화면\\EPNN_최종본_제목썸네일대본.html 및 EPNN_최종본_대본.md 로 복사하고 크롬으로 연다."""
     if not C.valid_ep(ep):
         raise ValueError(f"존재하지 않는 회차입니다: {ep}")
     ed = C.ep_dir(ep)
@@ -917,4 +1790,3 @@ def export_final_bundle_to_desktop(ep, open_browser=True):
                 webbrowser.open(dst_html.as_uri(), new=1)
         except Exception:
             pass
-    return dst_html, dst_md

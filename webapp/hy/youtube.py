@@ -4,6 +4,8 @@
 - 단, Google Cloud OAuth 앱(client_id / client_secret)은 hansung-youtube-oauth 에 없을 때 기존 youtube-oauth 의 앱 정보를 기본값으로 재사용해
   대표님이 버튼 한 번으로 한성쇼케이스 유튜브 계정 로그인(OAuth 동의)만 하면 refresh_token 이 발급·저장되게 한다.
 """
+import datetime as dt
+import http.client
 import json
 import os
 import re
@@ -12,11 +14,18 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 from . import common as C
 from . import episodes as E
 from . import generator as G
+
+POSTY_API_BASE = "https://api.posty.hu"
+POSTY_CHANNELS_URL = "https://posty.hu/csatornak-kezeles"
+LOGICNAM_YT_POSTY_ID = "cmwbacgbj0111r29k2n7rhw81"  # 로직남 본채널 실수 업로드 방지 식별자
+POSTY_MCP_PREFIX = "mcp__plugin_posty_posty__"
 
 CRED_SERVICE = "hansung-youtube-oauth"
 FALLBACK_APP_SERVICE = "youtube-oauth"
@@ -34,7 +43,18 @@ OAUTH_SCOPES = (
 )
 
 ACCOUNT_STATE_FILE = C.STATE / "youtube_account.json"
+OAUTH_BACKUP_FILE = C.STATE / "youtube_oauth_persist.json"
 PUBLISH_HISTORY_FILE = C.STATE / "publish_history.json"
+
+
+def _save_oauth_persist(cid, sec, rt):
+    if cid and sec and rt:
+        C.write_json(OAUTH_BACKUP_FILE, {
+            "client_id": cid,
+            "client_secret": sec,
+            "refresh_token": rt,
+            "saved_at": C.now_ko(),
+        })
 
 
 def cred_set(service, user, secret_val):
@@ -53,16 +73,19 @@ def cred_set(service, user, secret_val):
 
 
 def get_oauth_client():
-    """(client_id, client_secret, refresh_token, app_source) 반환."""
-    cid = C.cred_get(CRED_SERVICE, "client_id") or os.environ.get("HANSUNG_YT_CLIENT_ID") or ""
-    sec = C.cred_get(CRED_SERVICE, "client_secret") or os.environ.get("HANSUNG_YT_CLIENT_SECRET") or ""
+    """(client_id, client_secret, refresh_token, app_source) 반환 — cred.ps1 지연/실패 시에도 영구 백업에서 즉시 복구."""
+    persisted = C.read_json(OAUTH_BACKUP_FILE, {}) or {}
+    cid = C.cred_get(CRED_SERVICE, "client_id") or persisted.get("client_id") or os.environ.get("HANSUNG_YT_CLIENT_ID") or ""
+    sec = C.cred_get(CRED_SERVICE, "client_secret") or persisted.get("client_secret") or os.environ.get("HANSUNG_YT_CLIENT_SECRET") or ""
     app_source = CRED_SERVICE if (cid and sec) else ""
     if not (cid and sec):
         cid = C.cred_get(FALLBACK_APP_SERVICE, "client_id") or ""
         sec = C.cred_get(FALLBACK_APP_SERVICE, "client_secret") or ""
         if cid and sec:
             app_source = FALLBACK_APP_SERVICE
-    rt = C.cred_get(CRED_SERVICE, "refresh_token") or os.environ.get("HANSUNG_YT_REFRESH_TOKEN") or ""
+    rt = C.cred_get(CRED_SERVICE, "refresh_token") or persisted.get("refresh_token") or os.environ.get("HANSUNG_YT_REFRESH_TOKEN") or ""
+    if cid and sec and rt and not persisted.get("refresh_token"):
+        _save_oauth_persist(cid, sec, rt)
     return cid, sec, rt, app_source
 
 
@@ -108,76 +131,169 @@ def _fetch_my_channel(access_token):
 _YT_MEM_CACHE = {"at": 0.0, "data": None}
 
 
+def _posty_get_integrations():
+    """Posty 공개 API(/public/v1/integrations)로 현재 연결된 전체 채널 목록을 조회한다."""
+    read_key = C.cred_get("posty", "health-read")
+    up_key = C.cred_get("posty", "api")
+    if not read_key:
+        return [], bool(up_key), "Posty 읽기 키(posty / health-read)가 자격 증명에 없습니다."
+    req = urllib.request.Request(
+        POSTY_API_BASE + "/public/v1/integrations",
+        headers={"Authorization": read_key, "User-Agent": "hansung-yt/1.0 (posty-check)"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            raw = json.loads(r.read().decode("utf-8"))
+        ints = raw.get("integrations") if isinstance(raw, dict) else raw
+        yt_list = []
+        for it in (ints or []):
+            if not isinstance(it, dict) or it.get("disabled"):
+                continue
+            if "youtube" not in str(it.get("identifier") or "").lower():
+                continue
+            cid = str(it.get("id") or "")
+            if not cid:
+                continue
+            yt_list.append({
+                "id": cid,
+                "title": str(it.get("name") or it.get("profile") or "YouTube"),
+                "custom_url": str(it.get("profile") or ""),
+                "thumbnail": str(it.get("picture") or ""),
+                "needs_reconnect": bool(it.get("needsReconnect")),
+                "is_logicnam": (cid == LOGICNAM_YT_POSTY_ID or "로직남" in str(it.get("name") or "") or "logicnam" in str(it.get("profile") or "").lower()),
+            })
+        return yt_list, bool(up_key), ""
+    except Exception as e:
+        return [], bool(up_key), f"Posty 채널 목록 조회 실패: {type(e).__name__}"
+
+
+def select_posty_channel(channel_id):
+    """업로드 대상 Posty 유튜브 채널 ID를 고정 저장한다."""
+    channel_id = str(channel_id or "").strip()
+    saved = C.read_json(ACCOUNT_STATE_FILE, {}) or {}
+    saved["selected_posty_channel_id"] = channel_id
+    C.write_json(ACCOUNT_STATE_FILE, saved)
+    _YT_MEM_CACHE["at"] = 0.0
+    st = get_account_status(force_check=True)
+    if not channel_id:
+        return True, "업로드 대상 유튜브 채널 선택을 해제했습니다."
+    if st.get("connected"):
+        ch = st.get("channel") or {}
+        return True, f"Posty 업로드 대상 채널이 '{ch.get('title')}' ({ch.get('custom_url') or ch.get('channel_id')}) 로 설정되었습니다!"
+    return False, st.get("note") or "선택한 채널을 확인하지 못했습니다."
+
+
 def get_account_status(force_check=False):
-    """한성쇼케이스 유튜브 채널 연동 상태를 반환한다.
-    저장된 캐시(youtube_account.json)가 있고 force_check=False 이면 캐시를 우선 사용한다."""
+    """한번 연동된 유튜브 채널(Google OAuth '@한성쇼케이스' 또는 선택된 Posty 채널)이 끊기지 않고 영구 유지되도록 관리한다."""
     now = time.time()
-    if not force_check and _YT_MEM_CACHE["data"] is not None and (now - _YT_MEM_CACHE["at"] < 60):
+    if not force_check and _YT_MEM_CACHE["data"] is not None and (now - _YT_MEM_CACHE["at"] < 300):
         return _YT_MEM_CACHE["data"]
     cached = C.read_json(ACCOUNT_STATE_FILE, {}) or {}
-    if not force_check and cached.get("checked_at"):
+    if not force_check and cached.get("connected") and cached.get("channel"):
         _YT_MEM_CACHE["at"] = now
         _YT_MEM_CACHE["data"] = cached
         return cached
+
+    selected_id = str(cached.get("selected_posty_channel_id") or "").strip()
+    yt_channels, has_upload_key, posty_err = _posty_get_integrations()
+    posty_account_ok = (not posty_err) and has_upload_key
+
+    # 1) Posty에서 명시적으로 선택한(또는 로직남 외 새로 추가된) 유튜브 채널이 있으면 Posty 모드 사용
+    if posty_account_ok:
+        if not selected_id:
+            non_logicnam = [c for c in yt_channels if not c["is_logicnam"] and not c["needs_reconnect"]]
+            if len(non_logicnam) == 1:
+                selected_id = non_logicnam[0]["id"]
+        chosen = next((c for c in yt_channels if c["id"] == selected_id), None)
+        if chosen and not chosen.get("needs_reconnect"):
+            ch_info = {
+                "channel_id": chosen["id"],
+                "title": chosen["title"],
+                "custom_url": chosen["custom_url"],
+                "thumbnail": chosen["thumbnail"],
+                "via": "Posty",
+                "is_logicnam": chosen["is_logicnam"],
+            }
+            st = {
+                "mode": "posty",
+                "posty_connected": True,
+                "posty_channels": yt_channels,
+                "selected_posty_channel_id": chosen["id"],
+                "connected": True,
+                "has_upload_scope": True,
+                "channel": ch_info,
+                "note": f"Posty 연결됨 · 업로드 채널: {chosen['title']} ({chosen['custom_url'] or chosen['id']})",
+                "checked_at": C.now_ko(),
+            }
+            C.write_json(ACCOUNT_STATE_FILE, st)
+            _YT_MEM_CACHE["at"] = time.time()
+            _YT_MEM_CACHE["data"] = st
+            return st
+
+    # 2) 기본 및 영구 유지: 이미 연동된 Google OAuth 유튜브 채널('@한성쇼케이스') 확인
     cid, sec, rt, app_source = get_oauth_client()
     has_app = bool(cid and sec)
 
-    if not rt:
-        st = {
-            "connected": False,
-            "has_oauth_app": has_app,
-            "app_source": app_source,
-            "channel": None,
-            "note": "한성쇼케이스 유튜브 채널 OAuth 토큰(refresh_token)이 아직 연동되지 않았습니다.",
-            "checked_at": C.now_ko(),
-        }
-        C.write_json(ACCOUNT_STATE_FILE, st)
-        return st
+    if rt and has_app:
+        try:
+            tok_res = _fetch_access_token(cid, sec, rt)
+            if tok_res.get("refresh_token"):
+                rt = tok_res["refresh_token"]
+                cred_set(CRED_SERVICE, "refresh_token", rt)
+            _save_oauth_persist(cid, sec, rt)
+            acc_tok = tok_res.get("access_token") or ""
+            scope = tok_res.get("scope") or ""
+            ch = _fetch_my_channel(acc_tok)
+            if ch:
+                st = {
+                    "mode": "oauth",
+                    "posty_connected": posty_account_ok,
+                    "posty_channels": yt_channels,
+                    "selected_posty_channel_id": "",
+                    "connected": True,
+                    "has_oauth_app": True,
+                    "app_source": app_source,
+                    "channel": ch,
+                    "scope": scope,
+                    "has_upload_scope": ("youtube.upload" in scope or "youtube.force-ssl" in scope or "youtube" in scope),
+                    "note": f"연결됨: {ch['title']} ({ch['custom_url'] or ch['channel_id']})",
+                    "checked_at": C.now_ko(),
+                }
+                C.write_json(ACCOUNT_STATE_FILE, st)
+                _YT_MEM_CACHE["at"] = time.time()
+                _YT_MEM_CACHE["data"] = st
+                return st
+        except urllib.error.HTTPError as e:
+            # 일시적 서버 오류(5xx, 429)일 경우 기존 연결 상태를 끊지 않고 그대로 보존!
+            if e.code not in (400, 401) and cached.get("connected") and cached.get("channel"):
+                _YT_MEM_CACHE["at"] = time.time()
+                _YT_MEM_CACHE["data"] = cached
+                return cached
+        except Exception:
+            # 일시적 네트워크 지연 시에도 기존 연동 상태를 끊지 않고 그대로 유지!
+            if cached.get("connected") and cached.get("channel"):
+                _YT_MEM_CACHE["at"] = time.time()
+                _YT_MEM_CACHE["data"] = cached
+                return cached
 
-    try:
-        tok_res = _fetch_access_token(cid, sec, rt)
-        acc_tok = tok_res.get("access_token") or ""
-        scope = tok_res.get("scope") or ""
-        ch = _fetch_my_channel(acc_tok)
-        if not ch:
-            st = {
-                "connected": False,
-                "has_oauth_app": has_app,
-                "app_source": app_source,
-                "channel": None,
-                "scope": scope,
-                "note": "Google 계정에 연결된 유튜브 채널을 찾지 못했습니다.",
-                "checked_at": C.now_ko(),
-            }
-        else:
-            st = {
-                "connected": True,
-                "has_oauth_app": has_app,
-                "app_source": app_source,
-                "channel": ch,
-                "scope": scope,
-                "has_upload_scope": ("youtube.upload" in scope or "youtube.force-ssl" in scope or "youtube" in scope),
-                "note": f"연결됨: {ch['title']} ({ch['custom_url'] or ch['channel_id']})",
-                "checked_at": C.now_ko(),
-            }
-    except urllib.error.HTTPError as e:
-        st = {
-            "connected": False,
-            "has_oauth_app": has_app,
-            "app_source": app_source,
-            "channel": None,
-            "note": f"유튜브 OAuth 토큰 검증 실패 (HTTP {e.code})",
-            "checked_at": C.now_ko(),
-        }
-    except Exception as e:
-        st = {
-            "connected": False,
-            "has_oauth_app": has_app,
-            "app_source": app_source,
-            "channel": None,
-            "note": f"연결 확인 오류: {type(e).__name__}",
-            "checked_at": C.now_ko(),
-        }
+    # 3) 둘 다 미연동일 때만 안내 반환
+    st = {
+        "mode": "posty" if posty_account_ok else "oauth",
+        "posty_connected": posty_account_ok,
+        "posty_channels": yt_channels,
+        "selected_posty_channel_id": "",
+        "connected": False,
+        "has_oauth_app": has_app,
+        "app_source": app_source,
+        "has_upload_scope": posty_account_ok,
+        "channel": None,
+        "note": (
+            "Posty 계정은 연결되었습니다. 유튜브 채널 OAuth 로그인 또는 Posty 채널 선택을 진행해 주세요."
+            if posty_account_ok
+            else "한성쇼케이스 유튜브 채널 로그인이 필요합니다."
+        ),
+        "checked_at": C.now_ko(),
+    }
     C.write_json(ACCOUNT_STATE_FILE, st)
     _YT_MEM_CACHE["at"] = time.time()
     _YT_MEM_CACHE["data"] = st
@@ -269,7 +385,10 @@ def save_manual_credentials(client_id="", client_secret="", refresh_token=""):
 
 
 def disconnect_account():
-    """한성쇼케이스 유튜브 채널 refresh_token 연결 해제."""
+    """Posty 선택 채널 초기화 및 기존 OAuth refresh_token 해제."""
+    saved = C.read_json(ACCOUNT_STATE_FILE, {}) or {}
+    saved["selected_posty_channel_id"] = ""
+    C.write_json(ACCOUNT_STATE_FILE, saved)
     try:
         subprocess.run(
             ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(C.CRED_PS1), "del", CRED_SERVICE, "refresh_token"],
@@ -277,55 +396,48 @@ def disconnect_account():
         )
     except Exception:
         pass
-    st = get_account_status(force_check=True)
-    return True, "한성쇼케이스 유튜브 채널 연동을 해제했습니다."
+    _YT_MEM_CACHE["at"] = 0.0
+    get_account_status(force_check=True)
+    return True, "업로드 대상 유튜브 채널 선택을 해제했습니다."
 
 
 def build_video_metadata(ep):
-    """회차 대본(script.md)과 meta.json 을 바탕으로 유튜브 업로드용 제목·설명글·해시태그·고정댓글 초안을 생성한다."""
+    """skills.py(youtube-publishing-and-metadata INDEX · social-seo) 기반 유튜브 제목·설명글(타임스탬프 챕터)·태그·첫 댓글을 생성한다.
+    100% 정보성 정책을 유지해 설명글에 전화번호·판매 안내를 넣지 않는다."""
+    from . import skills as SK
+    from . import stages as S
+
     s = E.summary(ep)
     meta = G.get_meta(ep)
     md = E.read_script(ep)
-    title = s.get("title") or f"정육 쇼케이스 구매 전 필수 체크리스트ㅣ쇼케이스 클래스 {ep.upper()} (한성쇼케이스 김포 공장)"
-    kw = meta.get("keyword") or "업소용 정육 쇼케이스 선택 기준"
+    kw = meta.get("keyword") or "업소용 쇼케이스 선택 기준"
+    title = (s.get("title") or meta.get("chosen_title") or kw).strip()
 
-    # 대본 소제목(## ) 추출해 핵심 요약 구성
-    sec_titles = []
-    for ln in md.splitlines():
-        st = ln.strip()
-        if st.startswith("## "):
-            t = re.sub(r"^\d+\.\s*", "", st[3:].strip())
-            sec_titles.append(t)
+    sk_meta = meta.get("youtube_metadata") if isinstance(meta.get("youtube_metadata"), dict) else None
+    if not sk_meta or not sk_meta.get("description"):
+        secs = S._parse_script_sections_full(md)
+        sk_meta = SK.build_youtube_metadata_from_skills(
+            ep,
+            title,
+            kw,
+            [{"title": sec.get("heading", ""), "speech": sec.get("dialogue", "")} for sec in secs],
+        )
 
-    bullet_lines = "\n".join(f"✔ {t}" for t in sec_titles[:6]) if sec_titles else (
-        "✔ 문제 공감: 매장에서 흔히 겪는 쇼케이스 선택 실수\n"
-        "✔ 핵심 비교: 매장 환경에 맞는 방식과 규격 고르는 기준\n"
-        "✔ 현장 체크리스트: 설치 전 반드시 확인해야 할 항목 총정리"
+    desc = str(sk_meta.get("description") or "").strip()
+    comment = str(sk_meta.get("comment") or "").strip() or (
+        f"대표님 매장은 현재 어떤 평수와 판매 방식으로 준비(또는 운영) 중이신가요?\n"
+        f"'{kw}' 관련해서 고민 중인 사양이나 매장 조건을 댓글로 남겨주시면 다음 영상에서 실전 기준으로 정리해 드리겠습니다."
     )
+    tags = [str(t).strip() for t in (sk_meta.get("tags") or []) if str(t).strip()][:12]
+    if not tags:
+        tags = [kw, "업소용쇼케이스", "쇼케이스선택기준", "업소용냉장고"]
 
-    desc = (
-        f"{title}\n\n"
-        f"이번 영상에서는 '{kw}'를 주제로 대표님들이 쇼케이스를 고르실 때 가장 많이 묻는 핵심 기준을 현장에서 바로 확인하실 수 있게 정리했습니다.\n\n"
-        f"[영상 핵심 내용]\n"
-        f"{bullet_lines}\n\n"
-        f"[한성쇼케이스 안내]\n"
-        f"· 김포 공장 자체 제작 · 매장 맞춤 제작 · 전국 설치 · 365일 A/S\n"
-        f"· 대표번호: 031-986-2458\n\n"
-        f"#한성쇼케이스 #정육쇼케이스 #업소용쇼케이스 #쇼케이스클래스 #정육점창업 #업소용냉장고"
-    )
-
-    comment = (
-        f"대표님 매장은 지금 어떤 쇼케이스(대면형/오픈형, 직냉식/간냉식)를 쓰고 계신가요?\n"
-        f"매장 가로 폭이나 설치 환경에서 궁금한 점을 댓글로 남겨주시면 다음 쇼케이스 클래스 영상에서 실물로 비교해 드리겠습니다!"
-    )
-
-    tags = ["한성쇼케이스", "정육쇼케이스", "업소용쇼케이스", "쇼케이스클래스", "정육점창업", "업소용냉장고", "김포쇼케이스공장"]
     return {
         "title": title[:100],
         "description": desc,
         "comment": comment,
         "tags": tags,
-        "categoryId": "27",  # Education / 정보
+        "categoryId": str(sk_meta.get("category_id") or "27"),
     }
 
 
@@ -399,14 +511,206 @@ def list_publish_history():
     return out
 
 
+def _posty_upload_file_direct(file_path):
+    """Posty 공개 API(POST /public/v1/upload)로 영상(.mp4) 또는 썸네일(.jpg/.png)을 직접 업로드하고 {id, path}를 반환한다."""
+    key = C.cred_get("posty", "api")
+    if not key:
+        raise RuntimeError("Posty 미디어 업로드 키(posty / api)가 자격 증명에 없습니다.")
+    p = Path(file_path)
+    ext = p.suffix.lower()
+    ctype = "video/mp4" if ext == ".mp4" else ("image/png" if ext == ".png" else "image/jpeg")
+    data = p.read_bytes()
+    bnd = "----hansungyt" + uuid.uuid4().hex
+    fname = f"hy_{re.sub(r'[^A-Za-z0-9_.-]', '_', p.stem)[:50] or 'media'}{ext}"
+    body = (
+        f'--{bnd}\r\nContent-Disposition: form-data; name="file"; filename="{fname}"\r\nContent-Type: {ctype}\r\n\r\n'.encode("ascii")
+        + data
+        + f"\r\n--{bnd}--\r\n".encode("ascii")
+    )
+    u = urlparse(POSTY_API_BASE + "/public/v1/upload")
+    timeout_total = max(90, len(data) // (1024 * 1024) * 3) if ext == ".mp4" else 120
+    conn = http.client.HTTPSConnection(u.netloc, timeout=35)
+    t0 = time.time()
+    chunk_sz = 256 * 1024
+
+    def _chunks():
+        for i in range(0, len(body), chunk_sz):
+            if time.time() - t0 > timeout_total:
+                raise TimeoutError(f"Posty 파일 업로드 제한시간({timeout_total}초) 초과")
+            yield body[i:i + chunk_sz]
+
+    try:
+        conn.request(
+            "POST",
+            u.path,
+            body=_chunks(),
+            headers={
+                "Authorization": key,
+                "Content-Type": "multipart/form-data; boundary=" + bnd,
+                "Content-Length": str(len(body)),
+                "Accept": "application/json",
+                "User-Agent": "hansung-yt/1.0 (posty-direct-upload)",
+            },
+        )
+        conn.sock.settimeout(max(35, timeout_total - (time.time() - t0)))
+        resp = conn.getresponse()
+        st_code, raw = resp.status, resp.read()
+    finally:
+        conn.close()
+
+    if st_code >= 300:
+        raise RuntimeError(f"Posty 미디어 업로드 실패 (HTTP {st_code}): {raw[:200].decode('utf-8', 'replace')}")
+    js = json.loads(raw.decode("utf-8"))
+    if not js.get("id") or not str(js.get("path") or "").startswith("https://"):
+        raise RuntimeError("Posty 업로드 응답에 id/path 가 없습니다.")
+    return js
+
+
+def _desc_to_posty_html(text):
+    from html import escape
+    lines = [ln.strip() for ln in str(text or "").replace("\r", "").split("\n")]
+    return "".join(f"<p>{escape(ln)}</p>" if ln else "<p><br></p>" for ln in lines)
+
+
+def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", description="", comment=""):
+    """Posty API + MCP 플러그인을 통해 지정된 유튜브 채널로 영상 + 1280x720 커스텀 썸네일 + 설명글/태그를 업로드(즉시 예약)한다."""
+    from . import rules as R
+    ed = C.ep_dir(ep)
+    final_mp4 = ed / "final.mp4"
+    th_p = ed / "thumbnail.jpg"
+    pkg = build_video_metadata(ep)
+    up_title = (title or pkg["title"]).strip()[:100]
+    up_desc = (description or pkg["description"]).strip()
+    up_comment = (comment or pkg["comment"]).strip()
+    if privacy not in ("private", "unlisted", "public"):
+        privacy = "unlisted"
+
+    save_publish_record(ep, {
+        "state": "uploading",
+        "title": up_title,
+        "description": up_desc,
+        "comment": up_comment,
+        "privacy": privacy,
+        "via": "Posty",
+        "channel_title": channel_info.get("title") or "",
+        "error": "",
+    })
+
+    try:
+        vid_media = _posty_upload_file_direct(final_mp4)
+        th_media = _posty_upload_file_direct(th_p) if th_p.exists() else None
+
+        when_utc = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        idem_key = f"hansung-{ep}-{int(time.time())}"
+        yt_settings = {
+            "title": up_title,
+            "type": privacy,
+            "selfDeclaredMadeForKids": "no",
+            "tags": [{"value": t, "label": t} for t in (pkg.get("tags") or [])[:12]],
+        }
+        if th_media:
+            yt_settings["thumbnail"] = {"id": str(th_media["id"]), "path": str(th_media["path"])}
+
+        posts_and_comments = [{
+            "content": _desc_to_posty_html(up_desc),
+            "attachments": [str(vid_media["path"])],
+        }]
+        if up_comment:
+            posts_and_comments.append({
+                "content": _desc_to_posty_html(up_comment),
+                "delay": 1,
+            })
+
+        payload = {
+            "socialPost": [{
+                "integrationId": channel_info["channel_id"],
+                "date": when_utc,
+                "type": "schedule",
+                "postsAndComments": posts_and_comments,
+                "settings": yt_settings,
+                "shortLink": False,
+            }]
+        }
+        schema = {
+            "type": "object",
+            "properties": {
+                "created": {"type": "boolean"},
+                "post_id": {"type": "string"},
+                "post_url": {"type": "string"},
+                "status": {"type": "string"},
+                "comment_included": {"type": "boolean"},
+                "problems": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["created", "problems"],
+        }
+        allowed = ",".join([
+            POSTY_MCP_PREFIX + "get_workspace_context",
+            POSTY_MCP_PREFIX + "preview_post",
+            POSTY_MCP_PREFIX + "create_post",
+        ])
+        prompt = (
+            f"Posty MCP 도구로 유튜브 영상 1건을 업로드 예약한다.\n"
+            f"입력 payload(JSON): {json.dumps(payload, ensure_ascii=False)}\n"
+            f"순서:\n"
+            f"1) {POSTY_MCP_PREFIX}preview_post 를 위 payload(type=schedule) 그대로 호출한다.\n"
+            f"2) 만약 YouTube 댓글(postsAndComments 2번째 항목)이 지원되지 않아 problems가 생기면, 2번째 댓글 항목만 빼고 본문 1개만으로 preview_post를 한 번 더 검증한다.\n"
+            f"3) 여전히 problems 가 있으면 create_post 를 호출하지 말고 created=false 와 problems 를 반환하라.\n"
+            f"4) 문제가 없을 때만 {POSTY_MCP_PREFIX}create_post 를 최종 검증된 payload 그대로, idempotencyKey=\"{idem_key}\" 로 딱 1회 호출하고 created=true, post_id, post_url(있으면), status, comment_included 를 반환하라."
+        )
+        exe = R.find_claude_exe()
+        if not exe:
+            raise RuntimeError("로컬 Claude CLI 실행 파일을 찾을 수 없습니다.")
+        env = dict(C.env(), ENABLE_CLAUDEAI_MCP_SERVERS="false")
+        flags = 0x08000000 if os.name == "nt" else 0
+        r = subprocess.run(
+            [exe, "-p", prompt, "--model", "claude-sonnet-5-5", "--allowedTools", allowed,
+             "--output-format", "json", "--json-schema", json.dumps(schema), "--max-turns", "8"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env=env, timeout=240, cwd=str(C.ROOT), creationflags=flags
+        )
+        if r.returncode != 0 or not (r.stdout or "").strip():
+            raise RuntimeError(f"Posty MCP 호출 실패: {(r.stderr or r.stdout or '')[:200]}")
+        js = json.loads(r.stdout.strip())
+        so = js.get("structured_output") or (json.loads(js["result"]) if isinstance(js.get("result"), str) else js)
+        if not so.get("created"):
+            probs = "; ".join(so.get("problems") or ["알 수 없는 검증 오류"])
+            raise RuntimeError(f"Posty 업로드 검증 거절: {probs}")
+
+        post_id = str(so.get("post_id") or idem_key)
+        post_url = str(so.get("post_url") or "").strip() or "https://posty.hu"
+        save_publish_record(ep, {
+            "state": "published",
+            "video_id": post_id,
+            "url": post_url,
+            "privacy": privacy,
+            "published_at": C.now_ko(),
+            "thumb_set": bool(th_media),
+            "comment_id": "posty_comment" if so.get("comment_included") else "",
+            "via": "Posty",
+            "channel_title": channel_info.get("title") or "",
+            "error": "",
+        })
+        E.set_status(ep, "업로드 완료", f"Posty 유튜브 업로드 예약 완료 ({channel_info.get('title')}, ID: {post_id})")
+        return True, f"{ep.upper()} Posty 유튜브 업로드 완료! (채널: {channel_info.get('title')} · 약 2분 뒤 자동 게시)"
+    except Exception as e:
+        save_publish_record(ep, {"state": "failed", "error": str(e)[:200]})
+        return False, f"Posty 유튜브 업로드 오류: {e}"
+
+
 def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", comment=""):
-    """공식 YouTube Data API v3 로 final.mp4 업로드 + thumbnail.jpg 설정 + 첫 댓글 등록."""
+    """Posty 채널이 연결되어 있으면 Posty 로 업로드하고, 아니면 기존 Google OAuth 로 업로드한다."""
     if not C.valid_ep(ep):
         return False, "올바른 회차 이름이 아닙니다."
     ed = C.ep_dir(ep)
     final_mp4 = ed / "final.mp4"
     if not final_mp4.exists():
         return False, f"{ep.upper()} 의 최종 영상(final.mp4)이 아직 생성되지 않았습니다. 먼저 [제작 8단계]를 완료해 주세요."
+
+    st = get_account_status(force_check=True)
+    if st.get("mode") == "posty":
+        if not st.get("connected") or not st.get("channel"):
+            return False, "Posty 계정은 연결되었지만 업로드할 유튜브 채널이 아직 선택되지 않았습니다. [계정 연결] 메뉴에서 한성쇼케이스 유튜브 채널을 선택해 주세요."
+        return upload_episode_via_posty(ep, st["channel"], privacy=privacy, title=title, description=description, comment=comment)
 
     cid, sec, rt, _ = get_oauth_client()
     if not (cid and sec and rt):

@@ -1,48 +1,82 @@
 {
   "ep": "ep01",
-  "keyword": "정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'",
-  "source_videos": [],
+  "keyword": "정육쇼케이스 구매할 때 주의사항",
+  "notes": "가전만랩·리펭 스타일 담백·고밀도 실전 스펙 가이드 (상황극·중고 언급 제외, 정육 전용 영하 2도~영상 2도 정밀 온도·형태 구분, 가로 기성 규격·깊이 900 vs 1100·내부 유효 면적·단수, 직냉식 디지털 자동 제상·구리 동파이프·정품 스텐 304, 규격 대비 모터 마력·인버터·외치형·복층 열선 유리·단별 정육 LED·총액 및 범용 부품 A/S)",
+  "source_videos": [
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6\\IMG_0366.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6\\IMG_0367.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6\\IMG_0370.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6\\IMG_0373.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6\\IMG_0376.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6\\IMG_0381.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6\\IMG_0382.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6\\IMG_0384.MOV"
+  ],
   "gen_state": "done",
-  "gen_msg": "",
+  "gen_msg": "담백·고밀도 정육쇼케이스 구매 스펙 가이드 등록 완료 — 제목·썸네일·대본을 순서대로 컨펌해 주세요.",
   "auto_edit_on_confirm": true,
+  "skills_prompt_injected": true,
   "confirm": {
-    "title": true,
-    "thumb": true,
+    "title": false,
+    "thumb": false,
     "script": false
   },
   "title_candidates": [
-    "정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'ㅣ쇼케이스 클래스 EP.01 (한성쇼케이스 김포 공장)"
+    "정육쇼케이스 구매할 때 모르면 손해 보는 '핵심 스펙 4가지'",
+    "같은 6자인데 왜 가격이 다를까? 정육쇼케이스 사기 전 꼭 볼 '4가지'",
+    "정육쇼케이스 고르는 법, 겉모습 말고 '이 스펙 4가지'만 확인하세요",
+    "일반 냉장 쇼케이스랑 뭐가 다를까? 정육쇼케이스 '구매 기준 총정리'",
+    "깊이 900 vs 1100부터 동파이프까지, 정육쇼케이스 '실전 선택 가이드'"
   ],
-  "chosen_title": "정육 쇼케이스 사기 전에 꼭 확인해야 할 '7가지'ㅣ쇼케이스 클래스 EP.01 (한성쇼케이스 김포 공장)",
-  "chosen_thumb": "A",
+  "chosen_title": "정육쇼케이스 구매할 때 모르면 손해 보는 '핵심 스펙 4가지'",
+  "chosen_thumb": "B",
   "thumb_variants": [
     {
       "id": "A",
-      "label": "제조사",
+      "label": "박사",
       "quote_white": "가격만 보면 ",
       "quote_green": "후회합니다",
       "line1": "정육 쇼케이스 사기 전",
-      "line2": "꼭 봐야 할 '7가지'",
+      "line2": "꼭 봐야 할 '4가지'",
       "line2_color": "MINT"
     },
     {
       "id": "B",
-      "label": "김포공장",
-      "quote_white": "모르고 사면 ",
-      "quote_green": "전기세 폭탄",
-      "line1": "쇼케이스 고를 때",
-      "line2": "절대 놓치면 안 될 기준",
+      "label": "박사",
+      "quote_white": "겉모습만 보면 ",
+      "quote_green": "손해 봅니다",
+      "line1": "정육 쇼케이스 구매 전",
+      "line2": "핵심 스펙 '4가지'",
       "line2_color": "GOLD"
     },
     {
       "id": "C",
-      "label": "현장공개",
-      "quote_white": "고기 색이 변하는 ",
-      "quote_green": "진짜 이유",
-      "line1": "직냉식 vs 간냉식",
-      "line2": "우리 매장 정답은?",
+      "label": "박사",
+      "quote_white": "같은 6자인데 ",
+      "quote_green": "왜 다를까?",
+      "line1": "동파이프 · 스텐304",
+      "line2": "사양서 보는 '기준'",
       "line2_color": "MINT"
     }
   ],
-  "thumb_locked": true
+  "thumb_locked": false,
+  "section_confirms": {},
+  "section_feedbacks": {},
+  "youtube_metadata": {
+    "skill": "youtube-publishing-and-metadata (INDEX)",
+    "primary_keyword": "정육쇼케이스 구매할 때 주의사항",
+    "title": "정육쇼케이스 구매할 때 모르면 손해 보는 '핵심 스펙 4가지'",
+    "description": "정육쇼케이스를 새로 구매할 때 겉모습과 가로 길이만 보고 고르면 놓치기 쉬운 핵심 스펙 4가지를 깔끔하게 정리했습니다.\n일반 냉장 쇼케이스와 다른 영하 2도~영상 2도 정밀 온도 설계 및 대면형·오픈형 선택 기준부터, 가로 기성 규격과 앞뒤 깊이(900mm vs 1100mm)·내부 유효 진열 깊이·단수, 직냉식 디지털 자동 제상과 구리 동파이프·정품 스텐 304 자재 차이, 규격 대비 콤프레셔 마력 수·인버터·복층 열선 유리·단별 정육 전용 LED·총액 견적 및 국산 범용 부품 A/S 기준까지 한 번에 확인하세요.\n\n[타임스탬프 챕터]\n00:00 문제 공감\n00:35 이 영상을 보면 얻는 것\n00:58 ① 정육 전용 영하권 온도와 매장별 형태 구분\n02:42 ② 가로 규격과 앞뒤 깊이(900 vs 1100)·유효 진열면·단수\n04:32 ③ 직냉식 vs 간냉식과 구리 동파이프·스텐 304 차이\n06:18 ④ 적정 모터 마력·외치형·유리·조명·총액 및 A/S 기준\n07:45 구독 유도\n08:05 내용 정리\n08:28 마무리\n\n#정육쇼케이스 #정육쇼케이스구매 #정육평대 #정육점창업 #정육점쇼케이스",
+    "tags": [
+      "정육쇼케이스 구매할 때 주의사항",
+      "정육쇼케이스",
+      "정육쇼케이스고르는법",
+      "정육평대",
+      "정육점쇼케이스",
+      "직냉식간냉식",
+      "정육점창업"
+    ],
+    "category_id": "27",
+    "made_for_kids": false
+  }
 }

@@ -32,68 +32,69 @@ STAGE_DEFS = [
     {
         "num": 1,
         "key": "s1",
-        "skill": "scripting-and-storyboarding (SCENE)",
-        "title": "1단계. 대본 화면 메모 맞춤 장면 매칭 · 안정 구간 분석",
-        "desc": "[scripting-and-storyboarding] 대본 각 섹션의 화면 메모(IMG 번호 등)에 맞춰 원본 영상을 배정하고 흔들림·조명 구간을 분석합니다.",
+        "skill": "descript (WORDS) · ai-voiceover · scripting-and-storyboarding (SCENE)",
+        "title": "1단계. ElevenLabs로 원본 전사 → 자를 구간 정하기",
+        "desc": "[descript · ai-voiceover · scripting-and-storyboarding] ElevenLabs scribe_v2로 원본 오디오를 전사(단어별 시각)하고 대본 화면 메모(IMG 번호 등) 및 안정 구간을 분석해 자를 구간(work/cuts.json)을 정합니다.",
     },
     {
         "num": 2,
         "key": "s2",
-        "skill": "scripting-and-storyboarding · captions-and-clipping",
-        "title": "2단계. 섹션별 핵심 장면 정밀 컷편집",
-        "desc": "[scripting-and-storyboarding] 1단계에서 분석한 구간대로 원본 영상을 잘라 work/cuts/ 에 준비합니다.",
+        "skill": "capcut (EDITS) · captions-and-clipping (CLIP) · opus-clip",
+        "title": "2단계. ffmpeg 컷편집",
+        "desc": "[capcut · captions-and-clipping · opus-clip] 1단계에서 정한 구간대로 ffmpeg로 원본 영상을 정밀 컷편집해 work/cuts/ 에 저장합니다.",
     },
     {
         "num": 3,
         "key": "s3",
-        "skill": "heygen (TALK) · ai-voiceover",
-        "title": "3단계. 섹션별 목소리 녹음 및 대본 글자 맞춤 자막(SRT)",
-        "desc": "[heygen · ai-voiceover] 섹션별로 로직남 음성을 생성해 시간표를 만들고, 받아쓰기 오타 없이 대본 원문 글자로 자막을 맞춥니다.",
+        "skill": "heygen (TALK) · ai-voiceover · descript (WORDS) · captions-and-clipping (CLIP)",
+        "title": "3단계. ElevenLabs로 편집본 재전사 → SRT",
+        "desc": "[heygen · ai-voiceover · descript] 섹션별 로직남 음성을 합친 편집본 오디오(narration.wav)를 ElevenLabs scribe_v2로 재전사하여 단어별 시각을 얻고, 확정 대본 원문 글자로 맞춘 SRT 자막(work/narration.srt)을 생성합니다.",
     },
     {
         "num": 4,
         "key": "s4",
-        "skill": "platform-specs-and-validation",
-        "title": "4단계. HDR→SDR 색감 보정 및 정육 조명 미세 조정",
-        "desc": "[platform-specs-and-validation] 아이폰 HDR 영상을 SDR BT.709로 변환하고 분홍 조명이 과포화되지 않도록 채도·밝기를 미세 보정합니다.",
+        "skill": "platform-specs-and-validation · ai-image-editing",
+        "title": "4단계. 색보정 값 정하기 (HDR→SDR · 정육 조명 미세 보정)",
+        "desc": "[platform-specs-and-validation · ai-image-editing] 아이폰 HDR(HLG BT.2020 10비트) 영상을 분석해 SDR BT.709 변환 및 분홍 정육 조명 과포화 방지 색보정 값을 정하고 work/sdr/ 클립에 적용합니다.",
     },
     {
         "num": 5,
         "key": "s5",
-        "skill": "content-research-and-sourcing (FACTS)",
-        "title": "5단계. 화면 메모 기반 참고 사진 자동 검색 · 보충",
-        "desc": "[content-research-and-sourcing] 대본 화면 메모에서 현장 소재에 없는 장면을 뽑아 Unsplash 사진을 보충하고 credits.txt에 출처를 기록합니다.",
+        "skill": "content-research-and-sourcing (FACTS) · image-prompt",
+        "title": "5단계. Pexels/Unsplash 이미지 보충 및 출처 기록",
+        "desc": "[content-research-and-sourcing · image-prompt] 대본 화면 메모에서 현장 소재에 없는 장면을 뽑아 Pexels/Unsplash 스톡 이미지·영상을 검색·다운로드하고 credits.txt에 출처를 기록합니다.",
     },
     {
         "num": 6,
         "key": "s6",
-        "skill": "infographic-and-data-viz · quote-cards-and-text-graphics",
-        "title": "6단계. 레퍼런스 스타일(종이 배경·사진 스티커·손글씨) 장면 제작",
-        "desc": "[infographic-and-data-viz · quote-cards-and-text-graphics] 종이 질감 배경, 흰 테두리 사진 스티커, 찢은 종이 소제목, 손글씨 동그라미·화살표가 들어간 16:9 장면을 만듭니다.",
+        "skill": "infographic-and-data-viz · quote-cards-and-text-graphics · canva · design-and-templates · ai-video",
+        "title": "6단계. HyperFrames 모션 장면 렌더",
+        "desc": "[infographic-and-data-viz · quote-cards-and-text-graphics · canva] 종이 질감 배경, 흰 테두리 사진 스티커, 찢은 종이 소제목, 손글씨 동그라미·화살표가 들어간 16:9 장면을 구성하고 HyperFrames(0.9.15) 모션 엔진으로 렌더링합니다.",
     },
     {
         "num": 7,
         "key": "s7",
-        "skill": "ai-music-and-sound",
-        "title": "7단계. 배경음악 · 종이/스티커 효과음 준비 및 출처 기록",
-        "desc": "[ai-music-and-sound] 목소리가 또렷하게 들리는 잔잔한 배경음과 화면 전환 효과음을 준비하고 출처를 기록합니다.",
+        "skill": "ai-music-and-sound (SCORE) · suno · podcast-and-audiograms",
+        "title": "7단계. Mixkit 음악·효과음 준비 및 출처 기록",
+        "desc": "[ai-music-and-sound · podcast-and-audiograms] Mixkit Free License 배경음(calm.mp3)과 스티커/종이 전환 효과음(pop/click/ding)을 목소리 피크 대비 안전 레벨로 준비하고 credits.txt에 출처를 기록합니다.",
     },
     {
         "num": 8,
         "key": "s8",
-        "skill": "captions-and-clipping (CLIP) · youtube-publishing-and-metadata (INDEX)",
-        "title": "8단계. 내레이션 전체 길이 타임라인 합성 · 자막 · 유튜브 SEO 메타데이터 출력",
-        "desc": "[captions-and-clipping · youtube-publishing-and-metadata] 섹션별 내레이션 길이에 맞춰 6~8분 전체 타임라인을 합성하고 loudnorm 음량 맞춤·하단 중앙 한글 자막·유튜브 설명란(챕터·태그)을 완성합니다.",
+        "skill": "captions-and-clipping (CLIP) · capcut (EDITS) · youtube-publishing-and-metadata (INDEX)",
+        "title": "8단계 (8~9). ffmpeg로 이어 붙이고 색보정·자막·오디오 한 번에 출력",
+        "desc": "[captions-and-clipping · capcut · youtube-publishing-and-metadata] ffmpeg로 전체 섹션 타임라인을 이어 붙이고 색보정·하단 중앙 한글 자막·오디오(내레이션 loudnorm + Mixkit BGM/효과음)를 한 번에 1920×1080 30fps final.mp4로 출력합니다.",
     },
 ]
 
-# 4단계: HDR(HLG BT.2020) -> SDR(BT.709) + 분홍 조명 과포화 방지 미세 조정
+# 4단계: HDR(HLG BT.2020) -> SDR(BT.709) + 분홍 조명 과포화 방지 미세 조정 / SDR 원본용 안전 보정
 HDR_TO_SDR_FILTER = (
     "zscale=tin=arib-std-b67:min=bt2020nc:pin=bt2020:t=linear:npl=100,"
     "format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
     "zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
     "eq=brightness=0.015:contrast=1.03:saturation=0.90"
 )
+SDR_GRADE_FILTER = "eq=brightness=0.01:contrast=1.03:saturation=0.95,format=yuv420p"
 
 ALLOWED_RUN_STATUSES = {"컨펌 완료", "제작 중", "제작 완료", "업로드 완료"}
 
@@ -180,12 +181,55 @@ def _probe_duration(media_path):
         return 0.0
 
 
+def _is_hdr_video(media_path):
+    """ffprobe로 영상 스트림의 color_transfer / color_primaries / pix_fmt를 조회해 HDR(HLG/PQ/BT.2020/10bit) 여부를 판별한다."""
+    p = Path(media_path)
+    if not p.exists():
+        return False
+    flags = 0x08000000 if os.name == "nt" else 0
+    try:
+        r = subprocess.run(
+            [C.ffprobe(), "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=color_transfer,color_primaries,pix_fmt",
+             "-of", "json", str(p)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env=C.env(), creationflags=flags, timeout=15
+        )
+        data = json.loads(r.stdout or "{}")
+        st = (data.get("streams") or [{}])[0]
+        tr = str(st.get("color_transfer") or "").lower()
+        pr = str(st.get("color_primaries") or "").lower()
+        pf = str(st.get("pix_fmt") or "").lower()
+        return any(k in tr for k in ("arib-std-b67", "smpte2084", "hlg", "pq")) or ("bt2020" in pr) or ("10le" in pf)
+    except Exception:
+        return True  # 기존 아이폰 촬영본 호환 기본값
+
+
+def _resolve_source_video_path(raw_path):
+    """meta.json에 옛 전체 드라이브 폴더 ID가 저장되어 있어도 실제 source/drive_<5자>/<파일명>으로 자동 복구한다."""
+    p = Path(str(raw_path or ""))
+    if p.exists():
+        return p
+    if p.name:
+        m = re.match(r"drive_([\w-]{5})", p.parent.name)
+        if m:
+            short_cand = C.SOURCE / f"drive_{m.group(1)}" / p.name
+            if short_cand.exists():
+                return short_cand
+        for cand in C.SOURCE.glob(f"drive_*/{p.name}"):
+            if cand.exists():
+                return cand
+    return None
+
+
 def is_tts_paid_approval_needed(ep):
-    """2-5 & 3-4 3단계: 무료 기간(2026-11-30) 이후이고 아직 narration.wav가 없으며 대표님 유료 승인도 안 된 경우 True."""
+    """무료 기간(2026-11-30) 이후이고 narration.wav가 없을 때, 회차 승인 또는 전역 자동 승인이 모두 꺼져 있으면 True."""
     w = C.work_dir(ep)
     if (w / "narration.wav").exists():
         return False
     if dt.date.today() <= C.TTS_FREE_UNTIL:
+        return False
+    if C.get_automation_config().get("allow_paid_tts_default"):
         return False
     meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
     return not bool(meta.get("allow_paid_tts"))
@@ -263,6 +307,7 @@ def get_stages_state(ep):
         out.append({
             "num": num,
             "key": k,
+            "skill": d.get("skill") or "",
             "title": d["title"],
             "desc": d["desc"],
             "state": st,
@@ -334,8 +379,8 @@ def start_stage(ep, num):
     return True, f"{num}단계를 시작했습니다 (PID {proc.pid})."
 
 
-def start_pipeline(ep, start_num=1):
-    """컨펌 완료 상태에서 start_num(기본 1단계)부터 8단계까지 순차적으로 자동 이어서 실행하는 하위 프로세스를 띄운다."""
+def start_pipeline(ep, start_num=1, auto_upload=None, upload_privacy=""):
+    """컨펌 완료 상태에서 start_num(기본 1단계)부터 8단계까지 순차 실행하고, 설정 시 유튜브 업로드까지 자동 연결한다."""
     if not C.valid_ep(ep):
         return False, "올바른 회차 이름이 아닙니다."
     start_num = max(1, min(8, int(start_num or 1)))
@@ -350,60 +395,151 @@ def start_pipeline(ep, start_num=1):
     if any(x["state"] == "running" for x in cur_all):
         return False, "이미 실행 중인 편집 단계가 있습니다."
 
+    auto_cfg = C.get_automation_config()
+    do_upload = bool(auto_cfg.get("auto_upload_on_produce")) if auto_upload is None else bool(auto_upload)
+    priv = upload_privacy or str(auto_cfg.get("auto_upload_privacy") or "unlisted")
+    if priv not in ("private", "unlisted", "public"):
+        priv = "unlisted"
+
     cmd = [C.PYTHON, "-X", "utf8", "-m", "hy.stages", "pipeline", ep, str(start_num)]
+    if do_upload:
+        cmd.extend(["--auto-upload", priv])
     flags = 0x08000000 if os.name == "nt" else 0
     proc = subprocess.Popen(
         cmd, cwd=str(C.WEBAPP), env=C.env(),
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         creationflags=flags
     )
-    _update_stage(ep, start_num, state="running", pid=proc.pid, started_at=C.now_iso(), ended_at="", msg=f"순차 편집 시작 ({start_num}~8단계)...")
-    return True, f"{ep.upper()} 순차 영상 제작({start_num}단계 → 8단계)을 시작했습니다 (PID {proc.pid})."
+    suffix = f" → 유튜브 자동 업로드({priv})" if do_upload else ""
+    _update_stage(ep, start_num, state="running", pid=proc.pid, started_at=C.now_iso(), ended_at="", msg=f"순차 편집 시작 ({start_num}~8단계{suffix})...")
+    return True, f"{ep.upper()} 순차 영상 제작({start_num}단계 → 8단계{suffix})을 시작했습니다 (PID {proc.pid})."
 
 
 # ---------------- 하위 프로세스 실제 실행부 (python -m hy.stages run <ep> <num>) ----------------
 
-def _scribe_v2(audio_path, log):
+def _scribe_v2(audio_path, log, script_hint=""):
+    """ElevenLabs scribe_v2 API로 음성/영상을 전사한다 (word-level timestamps 포함)."""
     key = C.cred_get("elevenlabs", "api")
     if not key:
         raise RuntimeError("ElevenLabs API 키(elevenlabs/api)를 조회하지 못했습니다.")
     mp3 = Path(audio_path).with_suffix(".16k.mp3")
+    flags = 0x08000000 if os.name == "nt" else 0
     subprocess.run(
         [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(audio_path),
          "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", str(mp3)],
-        check=True, env=C.env()
+        check=True, env=C.env(), creationflags=flags
     )
     try:
         boundary = "----HansungScribe" + str(int(time.time() * 1000))
         raw_bytes = mp3.read_bytes()
-        body = b"".join([
+        parts = [
             f'--{boundary}\r\nContent-Disposition: form-data; name="model_id"\r\n\r\nscribe_v2\r\n'.encode("utf-8"),
             f'--{boundary}\r\nContent-Disposition: form-data; name="language_code"\r\n\r\nkor\r\n'.encode("utf-8"),
+            f'--{boundary}\r\nContent-Disposition: form-data; name="timestamps_granularity"\r\n\r\nword\r\n'.encode("utf-8"),
+            f'--{boundary}\r\nContent-Disposition: form-data; name="tag_audio_events"\r\n\r\nfalse\r\n'.encode("utf-8"),
+        ]
+        # 대본 고유 용어(keyterms) 힌트 주입 (최대 40개)
+        base_terms = ["한성쇼케이스", "김포공장", "정육쇼케이스", "정육평대", "직냉식", "간냉식", "자동제상", "페어유리", "콤프레셔", "대표님"]
+        if script_hint:
+            for tok in re.findall(r"[가-힣A-Za-z0-9]{2,15}", script_hint):
+                if tok not in base_terms and len(base_terms) < 40:
+                    base_terms.append(tok)
+        for kt in base_terms[:35]:
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="keyterms"\r\n\r\n{kt}\r\n'.encode("utf-8"))
+        parts.append(
             (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{mp3.name}"\r\n'
-             f'Content-Type: audio/mpeg\r\n\r\n').encode("utf-8") + raw_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8"),
-        ])
+             f'Content-Type: audio/mpeg\r\n\r\n').encode("utf-8") + raw_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+        )
+        body = b"".join(parts)
         req = urllib.request.Request(
             "https://api.elevenlabs.io/v1/speech-to-text",
             data=body,
             headers={"xi-api-key": key, "Content-Type": f"multipart/form-data; boundary={boundary}"},
             method="POST"
         )
-        log(f"ElevenLabs scribe_v2 요청 중 ({len(raw_bytes) // 1024} KB)...")
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        log(f"ElevenLabs scribe_v2 전사 요청 중 ({len(raw_bytes) // 1024} KB, keyterms {len(base_terms[:35])}개)...")
+        try:
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as he:
+            if he.code in (400, 422):
+                # keyterms 미지원 시 기본 필드로 재시도
+                simple_body = b"".join(parts[:4] + [parts[-1]])
+                req2 = urllib.request.Request(
+                    "https://api.elevenlabs.io/v1/speech-to-text",
+                    data=simple_body,
+                    headers={"xi-api-key": key, "Content-Type": f"multipart/form-data; boundary={boundary}"},
+                    method="POST"
+                )
+                with urllib.request.urlopen(req2, timeout=180) as resp2:
+                    return json.loads(resp2.read().decode("utf-8"))
+            raise
     finally:
         mp3.unlink(missing_ok=True)
 
 
-def _find_best_window(video_path, want_dur=6.0):
-    """1단계: 원본 영상 길이를 재고 앞뒤 카메라 흔들림 구간을 피해 가장 안정적인 구간(start, end)을 고른다.
-    IMG_0381(조명 켜지는 장면)처럼 밝기 변화가 중요한 영상은 중반부 변화 구간을 포함한다."""
+def _extract_stt_words(stt_json):
+    """ElevenLabs scribe_v2 응답에서 단어별 타임스탬프([{w, start, end}])를 추출한다."""
+    if not isinstance(stt_json, dict):
+        return []
+    raw_words = stt_json.get("words")
+    if not raw_words and isinstance(stt_json.get("result"), dict):
+        raw_words = stt_json["result"].get("words")
+    out = []
+    for t in (raw_words or []):
+        if not isinstance(t, dict) or t.get("type") == "audio_event":
+            continue
+        w = str(t.get("text") or t.get("w") or "").strip()
+        if not w:
+            continue
+        out.append({
+            "w": w,
+            "start": round(float(t.get("start") or 0.0), 3),
+            "end": round(float(t.get("end") or 0.0), 3),
+        })
+    return out
+
+
+def _find_best_window(video_path, want_dur=6.5):
+    """1단계: 원본 영상 길이와 밝기 안정 구간을 분석해 앞뒤 흔들림을 피한 최적 구간(start, end)을 고른다."""
     dur = _probe_duration(video_path)
     if dur <= 1.0:
         return 0.0, 5.0
-    want = min(max(4.0, want_dur), max(2.0, dur - 0.6))
-    # 앞 0.8초(촬영 버튼 누를 때 흔들림)와 뒤 0.5초를 피한 안정 구간 선택
-    st = min(1.0, max(0.0, (dur - want) * 0.25))
+    want = min(max(4.0, want_dur), max(2.0, dur - 0.8))
+    if dur <= want + 1.5:
+        st = max(0.0, (dur - want) * 0.35)
+        return round(st, 2), round(min(dur, st + want), 2)
+
+    # 긴 영상(8초+)은 1초 간격 프레임 평균 밝기를 확인해 너무 어둡거나 급격히 흔들린 초반 구간을 피한다
+    flags = 0x08000000 if os.name == "nt" else 0
+    try:
+        r = subprocess.run(
+            [C.ffmpeg(), "-hide_banner", "-i", str(video_path),
+             "-vf", "fps=1,scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG",
+             "-f", "null", "-"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env=C.env(), creationflags=flags, timeout=12
+        )
+        yavgs = [float(m.group(1)) for m in re.finditer(r"YAVG=([0-9.]+)", r.stderr or "")]
+        if len(yavgs) >= int(want) + 2:
+            best_st, best_score = 1, -1e9
+            win = max(3, int(round(want)))
+            for s in range(1, max(2, len(yavgs) - win)):
+                seg = yavgs[s:s + win]
+                mean_y = sum(seg) / len(seg)
+                diffs = sum(abs(seg[k + 1] - seg[k]) for k in range(len(seg) - 1)) / max(1, len(seg) - 1)
+                # 적정 밝기(95~190) 선호, 프레임 간 급격한 흔들림 감점 (단, 조명 켜지는 구간은 살짝 가점)
+                bright_score = 100.0 - abs(mean_y - 135.0)
+                score = bright_score - diffs * 1.2
+                if score > best_score:
+                    best_score = score
+                    best_st = s
+            st = min(float(best_st), max(0.0, dur - want - 0.3))
+            return round(st, 2), round(min(dur, st + want), 2)
+    except Exception:
+        pass
+
+    st = min(1.2, max(0.0, (dur - want) * 0.25))
     en = min(dur, st + want)
     return round(st, 2), round(en, 2)
 
@@ -492,26 +628,47 @@ def _split_korean_caption_clauses(text, max_chars=26):
     return [c for c in clauses if c]
 
 
-def _build_script_aligned_srt(section_timings):
-    """3단계: 받아쓰기(STT) 글자를 그대로 쓰지 않고, 확정된 대본(script.md) 원문 글자에 섹션별 실측 음성 시간을 맞춰 SRT를 만든다."""
+def _build_script_aligned_srt(section_timings, stt_words=None):
+    """3단계: ElevenLabs scribe_v2 재전사 단어 시각(stt_words)과 섹션별 실측 음성 시간을 결합해
+    확정된 대본(script.md) 원문 글자로 오타 없이 SRT 자막을 만든다."""
     srt_lines = []
     idx = 1
+    words = list(stt_words or [])
     for st_item in section_timings:
         dlg = st_item.get("dialogue") or ""
         sec_start = float(st_item.get("start_sec") or 0.0)
         sec_dur = max(0.5, float(st_item.get("duration_sec") or 1.0))
+        sec_end = sec_start + sec_dur
         clauses = _split_korean_caption_clauses(dlg, max_chars=28)
         if not clauses:
             continue
-        total_len = max(1, sum(len(c) for c in clauses))
+
+        # 해당 섹션 시간 범위 안에 들어오는 ElevenLabs 재전사 단어들 추출
+        sec_words = [
+            w for w in words
+            if (float(w.get("start", 0.0)) >= sec_start - 0.25 and float(w.get("end", 0.0)) <= sec_end + 0.35)
+        ]
+
+        total_len = max(1, sum(len(re.sub(r"\s+", "", c)) for c in clauses))
         cur_t = sec_start
+        acc_chars = 0
         for i, cl in enumerate(clauses):
-            ratio = len(cl) / total_len
-            c_dur = sec_dur * ratio
-            end_t = (sec_start + sec_dur) if (i == len(clauses) - 1) else (cur_t + c_dur)
+            cl_chars = max(1, len(re.sub(r"\s+", "", cl)))
+            next_acc = acc_chars + cl_chars
+            if sec_words and len(sec_words) >= len(clauses):
+                # 재전사 단어 인덱스에 비례해 실제 발화 종료 시각 매핑
+                w_end_idx = min(len(sec_words) - 1, max(0, int(round((next_acc / total_len) * len(sec_words))) - 1))
+                cand_end = float(sec_words[w_end_idx].get("end") or (cur_t + sec_dur * (cl_chars / total_len)))
+                end_t = sec_end if (i == len(clauses) - 1) else max(cur_t + 0.35, min(sec_end - 0.1, cand_end))
+            else:
+                ratio = cl_chars / total_len
+                c_dur = sec_dur * ratio
+                end_t = sec_end if (i == len(clauses) - 1) else (cur_t + c_dur)
+
             srt_lines.append(f"{idx}\n{_srt_ts(cur_t)} --> {_srt_ts(end_t)}\n{cl}\n")
             idx += 1
             cur_t = end_t
+            acc_chars = next_acc
     return "\n".join(srt_lines), idx - 1
 
 
@@ -659,7 +816,7 @@ def _render_reference_scene_card(ep, sec, stills, unsplash_imgs, out_png):
 
 
 def _ensure_bgm_and_sfx(ep, total_dur_sec, log):
-    """7단계: 잔잔한 배경음악(bgm_calm.wav)과 종이/스티커 효과음(sfx_paper.wav)을 준비하고 credits.txt 에 출처를 기록한다."""
+    """7단계 [ai-music-and-sound (SCORE)]: Mixkit Free License 음악(calm.mp3)과 효과음(pop/click/ding)을 준비하고 credits.txt 에 출처를 기록한다."""
     w = C.work_dir(ep)
     ed = C.ep_dir(ep)
     adir = w / "audio"
@@ -669,25 +826,57 @@ def _ensure_bgm_and_sfx(ep, total_dur_sec, log):
     dur = max(30, int(math.ceil(total_dur_sec or 480)) + 10)
     flags = 0x08000000 if os.name == "nt" else 0
 
+    mixkit_bgm_src = Path(r"C:\Users\123123\AgentWork\logicnam_insta\assets\bgm\calm.mp3")
+    mixkit_sfx_dir = Path(r"C:\Users\123123\AgentWork\logicnam_insta\assets\sfx")
+
     if not bgm_p.exists() or _probe_duration(bgm_p) < total_dur_sec * 0.8:
-        log(f"잔잔한 배경음(bgm_calm.wav, {dur}초) 생성 중...")
-        expr = "0.08*sin(2*PI*220*t)*exp(-0.4*mod(t,4))+0.06*sin(2*PI*277.18*t)*exp(-0.35*mod(t+1,4))+0.05*sin(2*PI*329.63*t)*exp(-0.3*mod(t+2,4))+0.04*sin(2*PI*440*t)*exp(-0.5*mod(t+3,4))"
-        subprocess.run(
-            [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
-             "-f", "lavfi", "-i", f"aevalsrc='{expr}:s=44100:d={dur}'",
-             "-af", "lowpass=f=1200,afade=t=in:st=0:d=2,afade=t=out:st=" + str(max(1, dur - 3)) + ":d=3",
-             "-ac", "2", str(bgm_p)],
-            check=True, env=C.env(), creationflags=flags
-        )
+        if mixkit_bgm_src.exists():
+            log(f"Mixkit Free License 배경음({mixkit_bgm_src.name}) → {dur}초 루프 변환 중...")
+            subprocess.run(
+                [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                 "-stream_loop", "-1", "-i", str(mixkit_bgm_src),
+                 "-t", str(dur),
+                 "-af", "afade=t=in:st=0:d=2,afade=t=out:st=" + str(max(1, dur - 3)) + ":d=3",
+                 "-ar", "44100", "-ac", "2", str(bgm_p)],
+                check=True, env=C.env(), creationflags=flags
+            )
+        else:
+            log(f"잔잔한 배경음(bgm_calm.wav, {dur}초) 생성 중...")
+            expr = "0.08*sin(2*PI*220*t)*exp(-0.4*mod(t,4))+0.06*sin(2*PI*277.18*t)*exp(-0.35*mod(t+1,4))+0.05*sin(2*PI*329.63*t)*exp(-0.3*mod(t+2,4))+0.04*sin(2*PI*440*t)*exp(-0.5*mod(t+3,4))"
+            subprocess.run(
+                [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                 "-f", "lavfi", "-i", f"aevalsrc='{expr}:s=44100:d={dur}'",
+                 "-af", "lowpass=f=1200,afade=t=in:st=0:d=2,afade=t=out:st=" + str(max(1, dur - 3)) + ":d=3",
+                 "-ac", "2", str(bgm_p)],
+                check=True, env=C.env(), creationflags=flags
+            )
+
+    # Mixkit 효과음 복사 (pop, click, ding)
+    copied_sfx = []
+    for sname in ("pop.mp3", "click.mp3", "ding.mp3", "notify.mp3"):
+        sp = mixkit_sfx_dir / sname
+        if sp.exists():
+            dst_sp = adir / f"mixkit_{sname}"
+            if not dst_sp.exists():
+                shutil.copy2(str(sp), str(dst_sp))
+            copied_sfx.append(dst_sp)
 
     if not sfx_p.exists():
-        subprocess.run(
-            [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
-             "-f", "lavfi", "-i", "anoisesrc=d=0.18:c=pink:r=44100:a=0.15",
-             "-af", "bandpass=f=1100:width_type=h:w=600,afade=t=in:st=0:d=0.02,afade=t=out:st=0.08:d=0.10",
-             "-ac", "2", str(sfx_p)],
-            check=True, env=C.env(), creationflags=flags
-        )
+        pop_src = mixkit_sfx_dir / "pop.mp3"
+        if pop_src.exists():
+            subprocess.run(
+                [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                 "-i", str(pop_src), "-ar", "44100", "-ac", "2", str(sfx_p)],
+                check=True, env=C.env(), creationflags=flags
+            )
+        else:
+            subprocess.run(
+                [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                 "-f", "lavfi", "-i", "anoisesrc=d=0.18:c=pink:r=44100:a=0.15",
+                 "-af", "bandpass=f=1100:width_type=h:w=600,afade=t=in:st=0:d=0.02,afade=t=out:st=0.08:d=0.10",
+                 "-ac", "2", str(sfx_p)],
+                check=True, env=C.env(), creationflags=flags
+            )
 
     cred_f = ed / "credits.txt"
     old_txt = cred_f.read_text(encoding="utf-8", errors="replace") if cred_f.exists() else ""
@@ -695,10 +884,10 @@ def _ensure_bgm_and_sfx(ep, total_dur_sec, log):
     if "촬영 원본:" not in old_txt:
         add_lines.append(f"# {ep.upper()} 영상·음원·이미지 출처 기록")
         add_lines.append("- 촬영 원본: 한성쇼케이스 김포 공장 실물 촬영본")
-    if "bgm_calm.wav" not in old_txt:
-        add_lines.append("- 배경음악(bgm_calm.wav): 자체 생성 로열티 프리 앰비언트 배경음 (Mixkit Free License 호환)")
-    if "sfx_paper.wav" not in old_txt:
-        add_lines.append("- 효과음(sfx_paper.wav): 자체 생성 종이·스티커 전환 효과음")
+    if "Mixkit Music Free License" not in old_txt:
+        add_lines.append("- 배경음악(bgm_calm.wav / calm.mp3): Mixkit Music Free License (https://assets.mixkit.co/music/443/443.mp3)")
+    if "Mixkit Sound Effects Free License" not in old_txt:
+        add_lines.append("- 효과음(pop/click/ding): Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree - 2358/1109/2870)")
     if add_lines:
         C.atomic_write_text(cred_f, (old_txt.rstrip() + "\n" + "\n".join(add_lines) + "\n").lstrip())
     return bgm_p, sfx_p
@@ -713,7 +902,7 @@ def _run_stage_impl(ep, num, log):
     sections = _parse_script_sections_full(md)
     flags = 0x08000000 if os.name == "nt" else 0
 
-    # ---------------- 1단계: 대본 화면 메모 기반 영상 매칭 및 구간 분석 ----------------
+    # ---------------- 1단계: ElevenLabs로 원본 전사 → 자를 구간 정하기 ----------------
     if num == 1:
         stt_dir = w / "stt"
         stt_dir.mkdir(parents=True, exist_ok=True)
@@ -724,19 +913,36 @@ def _run_stage_impl(ep, num, log):
 
         meta_f = ed / "meta.json"
         meta = C.read_json(meta_f, {}) if meta_f.exists() else {}
-        sel_vids = [Path(p) for p in (meta.get("source_videos") or []) if Path(p).exists()]
+        sel_vids = [rp for rp in (_resolve_source_video_path(p) for p in (meta.get("source_videos") or [])) if rp]
         all_movs = sorted(list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")) + list(C.SOURCE.glob("drive_*/*.mov")))
         pool_movs = sel_vids if sel_vids else all_movs
         # 대본에 IMG_0366 등 특정 파일이 적혀 있으면 전체 드라이브 보관함에서도 매칭할 수 있게 합침
         combined_movs = list(dict.fromkeys(pool_movs + all_movs))
 
+        # [descript (WORDS) / ai-voiceover] 선택한 원본 영상들에 대해 ElevenLabs scribe_v2 전사 캐시 확인·생성
+        stt_cnt = 0
+        for mv in (pool_movs[:4] if pool_movs else []):
+            mv_stt_f = stt_dir / f"{mv.stem}.stt.json"
+            if mv_stt_f.exists():
+                stt_cnt += 1
+                continue
+            if src_stt.exists():
+                stt_cnt += 1
+                continue
+            try:
+                res_stt = _scribe_v2(mv, log, script_hint=md[:600])
+                C.write_json(mv_stt_f, res_stt)
+                stt_cnt += 1
+            except Exception as e:
+                log(f"원본 현장음({mv.name}) 전사 참고: {e} (말 없는 현장음 → 화면 안정 구간 기준 선택)")
+
         cuts = _match_videos_for_sections(ep, sections, combined_movs, log)
         cuts_f = w / "cuts.json"
         C.write_json(cuts_f, cuts)
-        log(f"대본 {len(sections)}개 섹션 화면 메모 기반 work/cuts.json ({len(cuts)}개 구간) 생성 완료.")
-        return f"대본 {len(sections)}개 섹션 맞춤 컷 구간표({len(cuts)}개) 분석 완료"
+        log(f"[descript WORDS · scripting-and-storyboarding SCENE] 원본 전사 확인({stt_cnt}건) 및 대본 {len(sections)}개 섹션 맞춤 work/cuts.json ({len(cuts)}개 구간) 생성 완료.")
+        return f"ElevenLabs 원본 전사 및 대본 {len(sections)}개 섹션 자를 구간({len(cuts)}개) 확정 완료"
 
-    # ---------------- 2단계: 섹션별 핵심 장면 컷편집 ----------------
+    # ---------------- 2단계: ffmpeg 컷편집 ----------------
     if num == 2:
         cuts = C.read_json(w / "cuts.json", [])
         if not cuts:
@@ -750,16 +956,16 @@ def _run_stage_impl(ep, num, log):
             name = re.sub(r"[^A-Za-z0-9_.-]", "_", str(c.get("name") or f"cut_{idx+1:02d}"))
             dst = out_dir / f"{name}.mov"
             st, en = float(c.get("start") or 0), float(c.get("end") or 6)
-            log(f"[{idx+1}/{len(cuts)}] 컷편집: {src.name} ({st:.1f}s ~ {en:.1f}s) -> {dst.name}")
+            log(f"[{idx+1}/{len(cuts)}] [capcut EDITS · captions-and-clipping] ffmpeg 컷편집: {src.name} ({st:.1f}s ~ {en:.1f}s) -> {dst.name}")
             subprocess.run(
                 [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
                  "-ss", f"{st:.3f}", "-to", f"{en:.3f}", "-i", str(src),
                  "-c", "copy", str(dst)],
                 check=True, env=C.env(), creationflags=flags
             )
-        return f"섹션별 컷편집 {len(cuts)}개 완료 (work/cuts/)"
+        return f"ffmpeg 컷편집 {len(cuts)}개 완료 (work/cuts/)"
 
-    # ---------------- 3단계: 섹션별 분할 TTS + 유료 확인 게이트 + 대본 글자 맞춤 SRT ----------------
+    # ---------------- 3단계: ElevenLabs로 편집본 재전사 → SRT ----------------
     if num == 3:
         nw = w / "narration.wav"
         tts_dir = w / "tts"
@@ -838,21 +1044,26 @@ def _run_stage_impl(ep, num, log):
         else:
             section_timings = C.read_json(timing_f, [])
 
-        # ElevenLabs scribe_v2 전사 기록 보관 + 자막 표기는 대본 원문 글자로 정렬
+        # [descript (WORDS) / ai-voiceover / captions-and-clipping] ElevenLabs scribe_v2로 편집본(narration.wav)을 재전사해 단어 타임스탬프 추출 후 대본 원문 글자로 SRT 생성
+        stt_words = []
+        full_dialogue_hint = " ".join(s.get("dialogue", "") for s in sections)
         try:
-            stt = _scribe_v2(nw, log)
+            stt = _scribe_v2(nw, log, script_hint=full_dialogue_hint)
             C.write_json(w / "narration.stt.json", stt)
+            stt_words = _extract_stt_words(stt)
+            C.write_json(w / "words.json", stt_words)
+            log(f"ElevenLabs scribe_v2 편집본 재전사 완료: 단어 타임스탬프 {len(stt_words)}개 추출 (work/narration.stt.json)")
         except Exception as e:
             log(f"참고: ElevenLabs 재전사 생략({e}) — 섹션별 실측 음성 시간표로 대본 원문 자막을 정렬합니다.")
 
-        srt_text, line_cnt = _build_script_aligned_srt(section_timings)
+        srt_text, line_cnt = _build_script_aligned_srt(section_timings, stt_words=stt_words)
         srt_p = w / "narration.srt"
         C.atomic_write_text(srt_p, srt_text)
         total_dur = _probe_duration(nw)
-        log(f"대본 원문 글자 기준 work/narration.srt 자막 {line_cnt}줄 생성 완료 (총 길이 {total_dur/60:.1f}분).")
-        return f"섹션별 내레이션({total_dur/60:.1f}분) 및 대본 글자 맞춤 SRT 자막({line_cnt}줄) 완료"
+        log(f"ElevenLabs 재전사 시각 + 대본 원문 글자 기준 work/narration.srt 자막 {line_cnt}줄 생성 완료 (총 길이 {total_dur/60:.1f}분).")
+        return f"ElevenLabs 편집본 재전사(단어 {len(stt_words)}개) 및 대본 정합 SRT 자막({line_cnt}줄) 완료"
 
-    # ---------------- 4단계: HDR -> SDR 색보정 + 분홍 조명 미세 조정 ----------------
+    # ---------------- 4단계: 색보정 값 정하기 (ffprobe HDR/SDR 자동 판별 + 분홍 조명 미세 조정) ----------------
     if num == 4:
         cuts_dir = w / "cuts"
         sdr_dir = w / "sdr"
@@ -860,63 +1071,114 @@ def _run_stage_impl(ep, num, log):
         files = sorted(list(cuts_dir.glob("*.mov")) + list(cuts_dir.glob("*.mp4")))
         if not files:
             raise RuntimeError("work/cuts/ 에 변환할 파일이 없습니다.")
+        clip_modes = {}
+        hdr_cnt, sdr_cnt = 0, 0
         for idx, f in enumerate(files):
             dst = sdr_dir / f"{f.stem}_sdr.mp4"
-            log(f"[{idx+1}/{len(files)}] HDR -> SDR 색보정(분홍 조명 채도 보정): {f.name} -> {dst.name}")
+            is_hdr = _is_hdr_video(f)
+            vf_use = HDR_TO_SDR_FILTER if is_hdr else SDR_GRADE_FILTER
+            mode_lbl = "HDR(HLG/BT.2020)→SDR BT.709" if is_hdr else "SDR 원본 미세 보정"
+            if is_hdr:
+                hdr_cnt += 1
+            else:
+                sdr_cnt += 1
+            clip_modes[f.name] = mode_lbl
+            log(f"[{idx+1}/{len(files)}] {mode_lbl}: {f.name} -> {dst.name}")
             subprocess.run(
                 [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(f),
-                 "-vf", HDR_TO_SDR_FILTER, "-c:v", "libx264", "-crf", "18", "-preset", "fast",
+                 "-vf", vf_use, "-c:v", "libx264", "-crf", "18", "-preset", "fast",
                  "-an", str(dst)],
                 check=True, env=C.env(), creationflags=flags
             )
-        return f"SDR BT.709 색보정 및 조명 채도 조정 {len(files)}개 완료 (work/sdr/)"
+        color_spec = {
+            "skill": "platform-specs-and-validation · ai-image-editing",
+            "auto_detect": True,
+            "hdr_clips": hdr_cnt,
+            "sdr_clips": sdr_cnt,
+            "hdr_filter_chain": HDR_TO_SDR_FILTER,
+            "sdr_filter_chain": SDR_GRADE_FILTER,
+            "clip_modes": clip_modes,
+            "updated_at": C.now_iso(),
+        }
+        C.write_json(w / "color_grade.json", color_spec)
+        log(f"[platform-specs-and-validation · ai-image-editing] 색보정 완료(HDR {hdr_cnt}개 / SDR {sdr_cnt}개) → work/color_grade.json 기록")
+        return f"색보정 완료 (HDR→SDR {hdr_cnt}개 · SDR 보정 {sdr_cnt}개)"
 
-    # ---------------- 5단계: 화면 메모 기반 work/unsplash.txt 자동 생성 및 다운로드 ----------------
+    # ---------------- 5단계: Pexels/Unsplash 이미지 보충 및 출처 기록 ----------------
     if num == 5:
         uf = w / "unsplash.txt"
         out_dir = w / "unsplash"
         out_dir.mkdir(parents=True, exist_ok=True)
         if not uf.exists() or not uf.read_text(encoding="utf-8", errors="replace").strip():
             auto_qs = _extract_unsplash_queries_from_script(sections)
-            C.atomic_write_text(uf, "# 대본 화면 메모에서 자동 추출한 Unsplash 검색어\n" + "\n".join(auto_qs) + "\n")
+            C.atomic_write_text(uf, "# 대본 화면 메모에서 자동 추출한 Pexels/Unsplash 검색어\n" + "\n".join(auto_qs) + "\n")
             log(f"대본 **화면** 메모에서 참고 사진 검색어 {len(auto_qs)}개를 work/unsplash.txt 에 생성했습니다.")
-
-        ukey = C.cred_get("unsplash", "api")
-        if not ukey:
-            log("Unsplash API 키가 없어 현장 실물 스틸 사진만으로 진행합니다.")
-            return "현장 실물 사진 사용 (통과)"
 
         queries = [ln.strip() for ln in uf.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
         cred_lines = []
         cred_f = ed / "credits.txt"
         old_cred = cred_f.read_text(encoding="utf-8", errors="replace") if cred_f.exists() else ""
         got = 0
-        for q in queries:
-            u = "https://api.unsplash.com/search/photos?" + urllib.parse.urlencode({"query": q, "per_page": 1, "orientation": "landscape"})
-            req = urllib.request.Request(u, headers={"Authorization": f"Client-ID {ukey}", "Accept-Version": "v1"})
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                j = json.loads(resp.read().decode("utf-8"))
-            res = (j.get("results") or [None])[0]
-            if not res:
-                log(f"검색 결과 없음: {q}")
-                continue
-            img_url = (res.get("urls") or {}).get("regular")
-            user_name = ((res.get("user") or {}).get("name")) or "Unsplash"
-            html_link = ((res.get("links") or {}).get("html")) or "https://unsplash.com"
-            safe_q = re.sub(r"[^A-Za-z0-9가-힣_-]", "_", q)[:30]
-            dst = out_dir / f"{safe_q}_{res.get('id')}.jpg"
-            with urllib.request.urlopen(img_url, timeout=60) as ir:
-                dst.write_bytes(ir.read())
-            line = f"- Unsplash 사진({dst.name}): Photo by {user_name} ({html_link})"
-            if line not in old_cred:
-                cred_lines.append(line)
-            got += 1
-            log(f"내려받기 완료: {dst.name} ({user_name})")
+
+        # 5-1) Pexels API 키가 있으면 Pexels 사진도 함께 검색·보충
+        pkey = C.cred_get("pexels", "api") or os.environ.get("PEXELS_API_KEY") or ""
+        if pkey:
+            for q in queries[:3]:
+                try:
+                    pu = "https://api.pexels.com/v1/search?" + urllib.parse.urlencode({"query": q, "per_page": 1, "orientation": "landscape"})
+                    preq = urllib.request.Request(pu, headers={"Authorization": pkey, "User-Agent": "hansung-yt"})
+                    with urllib.request.urlopen(preq, timeout=25) as presp:
+                        pj = json.loads(presp.read().decode("utf-8"))
+                    photo = (pj.get("photos") or [None])[0]
+                    if photo:
+                        p_url = (photo.get("src") or {}).get("large2x") or (photo.get("src") or {}).get("large")
+                        p_user = photo.get("photographer") or "Pexels"
+                        p_link = photo.get("url") or "https://www.pexels.com"
+                        safe_q = re.sub(r"[^A-Za-z0-9가-힣_-]", "_", q)[:30]
+                        dst = out_dir / f"pexels_{safe_q}_{photo.get('id')}.jpg"
+                        with urllib.request.urlopen(urllib.request.Request(p_url, headers={"User-Agent": "hansung-yt"}), timeout=45) as pir:
+                            dst.write_bytes(pir.read())
+                        line = f"- Pexels 사진({dst.name}): Photo by {p_user} ({p_link})"
+                        if line not in old_cred:
+                            cred_lines.append(line)
+                        got += 1
+                        log(f"Pexels 내려받기 완료: {dst.name} ({p_user})")
+                except Exception as pe:
+                    log(f"Pexels 검색 참고({q}): {pe}")
+
+        # 5-2) Unsplash API 검색·보충
+        ukey = C.cred_get("unsplash", "api")
+        if not ukey and not got:
+            log("Pexels/Unsplash API 키가 없어 현장 실물 스틸 사진만으로 진행합니다.")
+            return "현장 실물 사진 사용 (통과)"
+
+        if ukey:
+            for q in queries:
+                u = "https://api.unsplash.com/search/photos?" + urllib.parse.urlencode({"query": q, "per_page": 1, "orientation": "landscape"})
+                req = urllib.request.Request(u, headers={"Authorization": f"Client-ID {ukey}", "Accept-Version": "v1"})
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    j = json.loads(resp.read().decode("utf-8"))
+                res = (j.get("results") or [None])[0]
+                if not res:
+                    log(f"Unsplash 검색 결과 없음: {q}")
+                    continue
+                img_url = (res.get("urls") or {}).get("regular")
+                user_name = ((res.get("user") or {}).get("name")) or "Unsplash"
+                html_link = ((res.get("links") or {}).get("html")) or "https://unsplash.com"
+                safe_q = re.sub(r"[^A-Za-z0-9가-힣_-]", "_", q)[:30]
+                dst = out_dir / f"{safe_q}_{res.get('id')}.jpg"
+                with urllib.request.urlopen(img_url, timeout=60) as ir:
+                    dst.write_bytes(ir.read())
+                line = f"- Unsplash 사진({dst.name}): Photo by {user_name} ({html_link})"
+                if line not in old_cred:
+                    cred_lines.append(line)
+                got += 1
+                log(f"Unsplash 내려받기 완료: {dst.name} ({user_name})")
         if cred_lines:
             C.atomic_write_text(cred_f, (old_cred.rstrip() + "\n" + "\n".join(cred_lines) + "\n").lstrip())
-        return f"화면 메모 기반 Unsplash 이미지 {got}장 보충 및 credits.txt 기록 완료"
+        return f"화면 메모 기반 Pexels/Unsplash 이미지 {got}장 보충 및 credits.txt 기록 완료"
 
-    # ---------------- 6단계: 레퍼런스 스타일(종이 배경·사진 스티커·손글씨) 장면 생성 ----------------
+    # ---------------- 6단계: HyperFrames 모션 장면 렌더 ----------------
     if num == 6:
         st_dir = w / "stills_sdr"
         stills = sorted(st_dir.glob("*.jpg")) if st_dir.exists() else []
@@ -927,33 +1189,96 @@ def _run_stage_impl(ep, num, log):
         un_dir = w / "unsplash"
         unsplash_imgs = sorted(un_dir.glob("*.jpg")) if un_dir.exists() else []
 
+        hf_cli = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
+        hf_ready = hf_cli.exists()
+
         scenes_dir = w / "scenes"
         scenes_dir.mkdir(parents=True, exist_ok=True)
         cards_created = 0
+        hf_rendered = 0
         for sec in sections:
             sidx = sec["idx"]
             sc_sub = scenes_dir / f"sec_{sidx+1:02d}"
             sc_sub.mkdir(parents=True, exist_ok=True)
             card_png = sc_sub / "card.png"
             _render_reference_scene_card(ep, sec, stills, unsplash_imgs, card_png)
-            # HyperFrames 호환 index.html 함께 생성
+            # HyperFrames 0.9.15 공식 컴포지션 규격(data-composition-id="root", window.__timelines["root"]) HTML 생성
             html_txt = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
+            *{{box-sizing:border-box;margin:0;padding:0}}
             body{{margin:0;width:1920px;height:1080px;overflow:hidden;background:#F4F0E6}}
-            img{{width:1920px;height:1080px;object-fit:cover}}
-            </style></head><body><img src="card.png" alt=""></body></html>"""
+            #root{{position:relative;width:1920px;height:1080px;overflow:hidden}}
+            img.bg{{width:1920px;height:1080px;object-fit:cover;transform-origin:72% 45%;will-change:transform}}
+            </style></head><body>
+            <div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-start="0" data-duration="4.0">
+              <img id="bgimg" class="bg" src="card.png" alt="">
+            </div>
+            <script>
+            (function(){{
+              var dur = 4.0, cur = 0;
+              var tl = {{
+                duration: function(){{ return dur; }},
+                time: function(t){{
+                  if (typeof t === 'number') {{
+                    cur = t;
+                    var el = document.getElementById('bgimg');
+                    if (el) {{
+                      var p = Math.sin(Math.min(1, Math.max(0, t / dur)) * Math.PI);
+                      var s = 1.0 + 0.018 * p;
+                      var tx = (p * -6).toFixed(2);
+                      el.style.transform = 'scale(' + s.toFixed(4) + ') translateX(' + tx + 'px)';
+                    }}
+                  }}
+                  return cur;
+                }},
+                seek: function(t){{ return this.time(t); }},
+                pause: function(){{ return this; }}
+              }};
+              window.__timelines = window.__timelines || {{}};
+              window.__timelines["root"] = tl;
+            }})();
+            </script></body></html>"""
             C.atomic_write_text(sc_sub / "index.html", html_txt)
             cards_created += 1
-            log(f"[섹션 {sidx+1}/{len(sections)}] 레퍼런스 스타일(종이 배경·사진 스티커·손글씨) 1920×1080 장면 카드 생성 완료")
 
-        return f"레퍼런스 스타일 장면 카드 {cards_created}개 생성 완료 (work/scenes/)"
+            # 전 섹션 모션 카드 MP4(motion_card.mp4) 생성: HyperFrames 0.9.15 공식 MP4 렌더 우선, 실패/타임아웃 시 ffmpeg 부드러운 모션 폴백
+            motion_mp4 = sc_sub / "motion_card.mp4"
+            rendered_by = ""
+            if hf_ready:
+                try:
+                    r_hf = subprocess.run(
+                        [str(hf_cli), "render", str(sc_sub), "--format", "mp4",
+                         "-o", str(motion_mp4), "--fps", "30", "--quality", "standard", "--quiet", "--no-best-effort"],
+                        cwd=str(C.HYPERFRAMES), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                        timeout=75, creationflags=flags
+                    )
+                    if r_hf.returncode == 0 and motion_mp4.exists() and motion_mp4.stat().st_size > 10_000:
+                        hf_rendered += 1
+                        rendered_by = "HyperFrames 0.9.15"
+                except Exception as hfe:
+                    log(f"[섹션 {sidx+1}] HyperFrames 렌더 참고({hfe}) → ffmpeg 모션 폴백")
 
-    # ---------------- 7단계: 배경음악 및 효과음 준비 · 출처 기록 ----------------
+            if not rendered_by:
+                # 4초 루프 친화적 부드러운 미세 호흡 모션 MP4 생성
+                subprocess.run(
+                    [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                     "-loop", "1", "-t", "4", "-i", str(card_png),
+                     "-vf", "scale=1956:1100,crop=1920:1080:'18+10*sin(2*PI*t/4)':'10+6*cos(2*PI*t/4)',fps=30,format=yuv420p",
+                     "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-an", str(motion_mp4)],
+                    check=True, env=C.env(), creationflags=flags
+                )
+                rendered_by = "ffmpeg 모션 엔진"
+
+            log(f"[섹션 {sidx+1}/{len(sections)}] [{rendered_by}] 레퍼런스 스타일(종이 배경·사진 스티커·손글씨) 1920×1080 모션 카드(motion_card.mp4) 생성 완료")
+
+        return f"모션 장면 {cards_created}개 렌더 완료 (HyperFrames {hf_rendered}개 · work/scenes/)"
+
+    # ---------------- 7단계: Mixkit 음악·효과음 준비 · 출처 기록 ----------------
     if num == 7:
         nw = w / "narration.wav"
         tot_dur = _probe_duration(nw) if nw.exists() else (E.dialogue_chars(md) / 6.9 + 10)
         bgm_p, sfx_p = _ensure_bgm_and_sfx(ep, tot_dur, log)
-        log(f"배경음({bgm_p.name}) 및 전환 효과음({sfx_p.name}) 준비 완료, episodes/{ep}/credits.txt 출처 기록 완료.")
-        return f"배경음악 · 효과음 준비 및 credits.txt 출처 기록 완료"
+        log(f"[ai-music-and-sound SCORE] Mixkit 배경음({bgm_p.name}) 및 전환 효과음({sfx_p.name}) 준비 완료, episodes/{ep}/credits.txt 출처 기록 완료.")
+        return f"Mixkit 배경음악 · 효과음 준비 및 credits.txt 출처 기록 완료"
 
     # ---------------- 8단계: 내레이션 전체 길이 타임라인 합성 + 세로 영상 스티커 배치 + 음량 맞춤 + 한글 자막 ----------------
     if num == 8:
@@ -993,8 +1318,10 @@ def _run_stage_impl(ep, num, log):
             next_start = float(section_timings[idx + 1]["start_sec"]) if (idx + 1 < len(section_timings)) else float(st_item["end_sec"])
             seg_dur = max(4.0, round(next_start - float(st_item["start_sec"]), 3))
 
-            card_png = w / "scenes" / f"sec_{sidx+1:02d}" / "card.png"
-            if not card_png.exists():
+            sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
+            motion_mp4 = sc_sub / "motion_card.mp4"
+            card_png = sc_sub / "card.png"
+            if not motion_mp4.exists() and not card_png.exists():
                 stills = sorted((w / "stills_sdr").glob("*.jpg")) if (w / "stills_sdr").exists() else []
                 _render_reference_scene_card(ep, sections[min(sidx, len(sections) - 1)], stills, [], card_png)
 
@@ -1004,18 +1331,25 @@ def _run_stage_impl(ep, num, log):
             clip_p = matched_sdr[0] if matched_sdr else sdr_clips[idx % len(sdr_clips)]
 
             seg_out = timeline_dir / f"seg_{idx+1:02d}.mp4"
-            log(f"[타임라인 {idx+1}/{len(section_timings)}] 섹션 {sidx+1} ({seg_dur:.1f}초): 종이 배경 카드 + {clip_p.name} 실사 스티커 합성 중...")
+            use_motion = motion_mp4.exists() and motion_mp4.stat().st_size > 10_000
+            bg_lbl = "HyperFrames 모션 카드" if use_motion else "종이 배경 카드"
+            log(f"[타임라인 {idx+1}/{len(section_timings)}] 섹션 {sidx+1} ({seg_dur:.1f}초): {bg_lbl} + {clip_p.name} 실사 스티커 합성 중...")
 
-            # 1920x1080 종이 배경 카드(입력 0) 왼쪽 영역(x=90, y=170)에 세로/가로 실사 영상(입력 1)을 흰 테두리(14px) 스티커로 배치하여 seg_dur 길이만큼 루프
+            # 1920x1080 모션/종이 배경(입력 0) 왼쪽 영역(x=96, y=172)에 세로/가로 실사 영상(입력 1)을 흰 테두리(14px) 스티커로 배치하여 seg_dur 길이만큼 루프
             vf_complex = (
                 "[1:v]scale=780:720:force_original_aspect_ratio=decrease,"
                 "pad=808:748:(ow-iw)/2:(oh-ih)/2:color=white,fps=30,format=yuv420p[vid];"
                 "[0:v]scale=1920:1080,fps=30,format=yuv420p[bg];"
                 "[bg][vid]overlay=96:172:shortest=0,fps=30,format=yuv420p[outv]"
             )
+            bg_in_args = (
+                ["-stream_loop", "-1", "-t", f"{seg_dur:.3f}", "-i", str(motion_mp4)]
+                if use_motion
+                else ["-loop", "1", "-t", f"{seg_dur:.3f}", "-i", str(card_png)]
+            )
             subprocess.run(
                 [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
-                 "-loop", "1", "-t", f"{seg_dur:.3f}", "-i", str(card_png),
+                 *bg_in_args,
                  "-stream_loop", "-1", "-t", f"{seg_dur:.3f}", "-i", str(clip_p),
                  "-filter_complex", vf_complex, "-map", "[outv]",
                  "-t", f"{seg_dur:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
@@ -1037,24 +1371,40 @@ def _run_stage_impl(ep, num, log):
         vis_dur = _probe_duration(raw_visual_mp4)
         log(f"전체 비디오 타임라인 결합 완료 ({vis_dur:.1f}초 / {vis_dur/60:.1f}분)")
 
-        # 오디오 믹싱 (내레이션 loudnorm 음량 맞춤 + 배경음 -22dB 믹싱)
-        bgm_p, _ = _ensure_bgm_and_sfx(ep, vis_dur, log)
+        # 오디오 믹싱 (내레이션 loudnorm 음량 맞춤 + Mixkit BGM -22dB + 섹션 전환 Mixkit 효과음 믹싱)
+        bgm_p, sfx_p = _ensure_bgm_and_sfx(ep, vis_dur, log)
         mixed_audio = w / "final_audio.m4a"
+        trans_ms = [
+            int(round(float(st_item.get("start_sec") or 0.0) * 1000))
+            for idx_t, st_item in enumerate(section_timings)
+            if idx_t > 0 and float(st_item.get("start_sec") or 0.0) > 0.5
+        ]
         if nw.exists():
             nar_dur = _probe_duration(nw)
             target_dur = max(vis_dur, nar_dur)
-            af_mix = (
-                "[0:a]loudnorm=I=-16:TP=-1.5:LRA=11[nar];"
-                "[1:a]volume=0.07[bgm];"
-                "[nar][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+            cmd_mix = [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                       "-i", str(nw), "-stream_loop", "-1", "-i", str(bgm_p)]
+            af_parts = [
+                "[0:a]loudnorm=I=-16:TP=-1.5:LRA=11[nar]",
+                "[1:a]volume=0.07[bgm]",
+            ]
+            mix_labels = ["[nar]", "[bgm]"]
+            if sfx_p.exists() and trans_ms:
+                cmd_mix.extend(["-i", str(sfx_p)])
+                split_outs = "".join(f"[s{i}]" for i in range(len(trans_ms)))
+                af_parts.append(f"[2:a]volume=0.22,asplit={len(trans_ms)}{split_outs}")
+                for i, dms in enumerate(trans_ms):
+                    af_parts.append(f"[s{i}]adelay={dms}|{dms}[sd{i}]")
+                    mix_labels.append(f"[sd{i}]")
+                log(f"Mixkit 섹션 전환 효과음({sfx_p.name}) {len(trans_ms)}개 지점 오디오 믹싱 포함")
+            af_parts.append(
+                f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=first:dropout_transition=2:normalize=0[aout]"
             )
-            subprocess.run(
-                [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
-                 "-i", str(nw), "-stream_loop", "-1", "-i", str(bgm_p),
-                 "-filter_complex", af_mix, "-map", "[aout]",
-                 "-t", f"{target_dur:.3f}", "-c:a", "aac", "-b:a", "192k", str(mixed_audio)],
-                check=True, env=C.env(), creationflags=flags
-            )
+            cmd_mix.extend([
+                "-filter_complex", ";".join(af_parts), "-map", "[aout]",
+                "-t", f"{target_dur:.3f}", "-c:a", "aac", "-b:a", "192k", str(mixed_audio)
+            ])
+            subprocess.run(cmd_mix, check=True, env=C.env(), creationflags=flags)
         else:
             subprocess.run(
                 [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
@@ -1123,8 +1473,8 @@ def _cli_run(ep, num):
         sys.exit(1)
 
 
-def _cli_pipeline(ep, start_num=1):
-    """start_num부터 8단계까지 순서대로 실행하며, 중간에 준비 안 됨/오류가 발생하면 즉시 멈춘다."""
+def _cli_pipeline(ep, start_num=1, auto_upload=False, upload_privacy="unlisted"):
+    """start_num부터 8단계까지 순서대로 실행하며, auto_upload=True이면 8단계 완성 직후 유튜브 자동 업로드까지 이어서 실행한다."""
     start_num = max(1, min(8, int(start_num or 1)))
     E.set_status(ep, "제작 중", f"{start_num}~8단계 순차 편집 진행 중")
     for num in range(start_num, 9):
@@ -1148,6 +1498,12 @@ def _cli_pipeline(ep, start_num=1):
             _update_stage(ep, num, state="done", ended_at=C.now_iso(), msg=str(res_msg), pid=None)
             if num == 8 and (C.ep_dir(ep) / "final.mp4").exists():
                 E.set_status(ep, "제작 완료", "1~8단계 순차 편집 및 final.mp4 출력 완료")
+                if auto_upload:
+                    from . import youtube as Y
+                    _log(f"[자동 업로드] 유튜브 업로드 시작 (공개 범위: {upload_privacy})...")
+                    up_ok, up_msg = Y.upload_episode_to_youtube(ep, privacy=upload_privacy)
+                    _log(f"[자동 업로드 결과] ok={up_ok} · {up_msg}")
+                    _update_stage(ep, 8, msg=f"{res_msg} · {up_msg[:120]}")
         except Exception as e:
             _log("오류: " + str(e))
             _update_stage(ep, num, state="error", ended_at=C.now_iso(), msg=str(e)[:240], pid=None)
@@ -1158,5 +1514,11 @@ if __name__ == "__main__":
     if len(sys.argv) >= 4 and sys.argv[1] == "run":
         _cli_run(sys.argv[2], int(sys.argv[3]))
     elif len(sys.argv) >= 3 and sys.argv[1] == "pipeline":
-        st_n = int(sys.argv[3]) if len(sys.argv[3:]) else 1
-        _cli_pipeline(sys.argv[2], st_n)
+        st_n = int(sys.argv[3]) if len(sys.argv) >= 4 and sys.argv[3].isdigit() else 1
+        do_up = "--auto-upload" in sys.argv
+        priv = "unlisted"
+        if do_up:
+            idx_u = sys.argv.index("--auto-upload")
+            if idx_u + 1 < len(sys.argv):
+                priv = sys.argv[idx_u + 1]
+        _cli_pipeline(sys.argv[2], st_n, auto_upload=do_up, upload_privacy=priv)

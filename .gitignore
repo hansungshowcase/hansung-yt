@@ -25,3 +25,7 @@ episodes/*/work/*.mp3
 episodes/*/work/stills_sdr/
 episodes/*/final.mp4
 webapp/logs/
+webapp/state/youtube_oauth_persist.json
+webapp/state/*.lock
+episodes/*/work/scenes/*/motion_card.mp4
+episodes/*/work/timeline/

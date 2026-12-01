@@ -1,0 +1,162 @@
+{
+  "ep": "ep02",
+  "keyword": "정육점 쇼케이스 선택 기준",
+  "notes": "직냉식 간냉식 차이, 쇼윙목적과 보관목적을 구분해서 선택하기, 나한테 꼭 필요한게 무엇인지 꼭 필요한 제품만 구매해야한다, 조명은 영업담당자에게 추천을 받아라, 저렴하게 구매하려면 기성 사이즈를 골라라, 가능하면 AS를 가장 먼저 체크하고 판매처를 한번쯤 가보면 도움이 된다",
+  "source_videos": [
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0366.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0367.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0370.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0373.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0376.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0381.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0382.MOV",
+    "C:\\Users\\123123\\AgentWork\\hansung_yt\\source\\drive_10uD6Im91oR7OjuZQjof0nHWGveVBzReQ\\IMG_0384.MOV"
+  ],
+  "gen_state": "done",
+  "gen_msg": "쇼케이스 박사 3단계 원고(심층 리서치→쉬운 초안→AI티 제거 윤문) · 제목 5안 · 썸네일 3종 생성 완료!",
+  "auto_edit_on_confirm": false,
+  "confirm": {
+    "title": false,
+    "thumb": false,
+    "script": false
+  },
+  "title_candidates": [
+    "정육점 쇼케이스, 진열한 고기 무게가 매일 줄어드는 이유('하루 100g')ㅣ쇼케이스 클래스 EP.02 (쇼케이스 박사)",
+    "오후만 되면 고기가 검붉어지는 숨은 원리('얼음 짤순이' 코일)ㅣ쇼케이스 클래스 EP.02 (쇼케이스 박사)",
+    "같은 6자 쇼케이스가 350만 원 vs 550만 원, 가격이 갈리는 6가지 기준('200만 원')ㅣ쇼케이스 클래스 EP.02 (쇼케이스 박사)",
+    "'직냉은 안 마른다'는 절반만 맞습니다, 자석 테스트도 마찬가지('코일 온도')ㅣ쇼케이스 클래스 EP.02 (쇼케이스 박사)",
+    "견적서에 '올 스텐'만 적혀 있다면 먼저 확인할 것('SUS304·R9')ㅣ쇼케이스 클래스 EP.02 (쇼케이스 박사)"
+  ],
+  "chosen_title": "같은 6자 쇼케이스가 350만 원 vs 550만 원, 가격이 갈리는 6가지 기준('200만 원')ㅣ쇼케이스 클래스 EP.02 (쇼케이스 박사)",
+  "chosen_thumb": "A",
+  "thumb_variants": [
+    {
+      "id": "A",
+      "label": "박사",
+      "quote_white": "같은 6자,",
+      "quote_green": "200만원",
+      "line1": "견적서 숨은 차이",
+      "line2": "'코일 온도'부터",
+      "line2_color": "GOLD"
+    },
+    {
+      "id": "B",
+      "label": "전문가",
+      "quote_white": "직냉은 안",
+      "quote_green": "마른다?",
+      "line1": "절반만 맞습니다",
+      "line2": "범인은 '코일'",
+      "line2_color": "RED"
+    },
+    {
+      "id": "C",
+      "label": "검증",
+      "quote_white": "자석으로",
+      "quote_green": "304?",
+      "line1": "올 스텐의 함정",
+      "line2": "'430'만 걸러짐",
+      "line2_color": "MINT"
+    }
+  ],
+  "rule_warnings": [],
+  "section_confirms": {
+    "0": true,
+    "1": false
+  },
+  "section_feedbacks": {
+    "1": {
+      "instruction": "김포 공장 실물로 보여준다는게 뭔소리야 대체",
+      "updated_at": "2026-11-30 17:23"
+    }
+  },
+  "applied_marketing_skills": {
+    "research": [
+      "audience-research",
+      "customer-research",
+      "keyword-research",
+      "youtube",
+      "viral-reverse-engineering",
+      "content-research-and-sourcing",
+      "competitor-analysis",
+      "competitor-profiling",
+      "content-opportunity-brief",
+      "data-and-original-research",
+      "idea-generation-and-ideation",
+      "content-pillars"
+    ],
+    "title_hook": [
+      "youtube-long-form",
+      "hook-writer",
+      "youtube-publishing-and-metadata",
+      "social-seo",
+      "ai-search-optimization",
+      "contrarian-and-opinion",
+      "experimentation-and-ab-testing",
+      "hashtag-strategy"
+    ],
+    "thumbnail": [
+      "thumbnail-design",
+      "hook-writer",
+      "brand-profile",
+      "platform-specs-and-validation",
+      "design-and-templates",
+      "experimentation-and-ab-testing"
+    ],
+    "script": [
+      "educational-content-and-how-to",
+      "scripting-and-storyboarding",
+      "writing-style-and-tone",
+      "voice-builder",
+      "brand-profile",
+      "storytelling-and-narrative",
+      "listicle-and-roundup",
+      "before-after-and-transformation",
+      "behind-the-scenes-and-founder",
+      "talking-head-and-piece-to-camera",
+      "caption-writer",
+      "draft-content",
+      "hansung-yt-daily-script"
+    ],
+    "audit": [
+      "content-audit",
+      "brand-review",
+      "platform-specs-and-validation",
+      "seo-audit",
+      "content-research-and-sourcing",
+      "writing-style-and-tone"
+    ]
+  },
+  "youtube_metadata": {
+    "skill": "youtube-publishing-and-metadata (INDEX)",
+    "primary_keyword": "정육점 쇼케이스 선택 기준",
+    "title": "같은 6자 쇼케이스가 350만 원 vs 550만 원, 가격이 갈리는 6가지 기준('200만 원')ㅣ쇼케이스 클래스 EP.02 (쇼케이스 박사)",
+    "description": "정육점 쇼케이스 선택 기준 고르실 때 제작 비용은 아끼고 고기 선도·때깔은 살리는 실전 기준을 한성쇼케이스 김포 공장 실물로 정리했습니다.\n직냉식·간냉식 차이부터 쇼윙·보관 목적 구분, 꼭 필요한 장비 선택, 기성 사이즈(4자·5자·6자·8자) 비용 절감, 정육 전용 LED 조명, 지역 A/S와 공장 실물 마감 확인까지 한 번에 확인하세요.\n\n[타임스탬프 챕터]\n00:00 문제 공감\n00:21 이 영상을 보면 얻는 것\n00:51 ① 직냉식과 간냉식, 진짜 차이는 코일 온도\n01:40 ② 보여 주는 칸과 쌓아 두는 칸\n02:23 ③ 유리 물방울은 이슬점 싸움\n03:08 ④ '스텐' 두 글자 뒤의 등급\n03:52 ⑤ 조명, CRI 90의 함정\n04:31 ⑥ 기성 사이즈, A/S, 판매처 방문\n05:21 구독 유도\n05:35 내용 정리\n05:53 마무리\n\n#정육쇼케이스 #정육평대 #정육점오픈 #쇼케이스클래스 #한성쇼케이스",
+    "chapters": [
+      "00:00 문제 공감",
+      "00:21 이 영상을 보면 얻는 것",
+      "00:51 ① 직냉식과 간냉식, 진짜 차이는 코일 온도",
+      "01:40 ② 보여 주는 칸과 쌓아 두는 칸",
+      "02:23 ③ 유리 물방울은 이슬점 싸움",
+      "03:08 ④ '스텐' 두 글자 뒤의 등급",
+      "03:52 ⑤ 조명, CRI 90의 함정",
+      "04:31 ⑥ 기성 사이즈, A/S, 판매처 방문",
+      "05:21 구독 유도",
+      "05:35 내용 정리",
+      "05:53 마무리"
+    ],
+    "tags": [
+      "정육점 쇼케이스 선택 기준",
+      "정육쇼케이스",
+      "정육평대",
+      "정육점오픈",
+      "정육점쇼케이스",
+      "직냉식간냉식",
+      "정육점조명",
+      "쇼케이스클래스",
+      "한성쇼케이스",
+      "김포공장"
+    ],
+    "category_id": "27",
+    "made_for_kids": false
+  }
+}
