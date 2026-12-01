@@ -60,9 +60,12 @@
 4. **색보정 값**: 원본은 아이폰 HDR(HLG, BT.2020 10비트) → SDR BT.709 변환 필수.
    `zscale=tin=arib-std-b67:min=bt2020nc:pin=bt2020:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p` 뒤에 밝기·채도 미세 조정(분홍 조명이 과포화되지 않게).
 5. **Pexels/Unsplash 이미지**: 소재에 없는 장면(정육점 매장, 고기 진열 등)만 보충. Unsplash 키 있음(`cred unsplash api`), Pexels 키 없음. 출처를 `episodes/epNN/credits.txt` 에 적는다.
-6. **HyperFrames 모션 장면 렌더 (`@dalbeehq` 클린 스튜디오 레퍼런스 스타일)**: `logicnam_insta/tools/hyperframes`(hyperframes 0.9.15). 레퍼런스 채널(`https://www.youtube.com/@dalbeehq/videos`) 스타일 적용 = 라이트 스튜디오(`#F5F3EE`) ↔ 다크 포커스(`#0F1115`) 섹션 교차 배경 + 우측 상단 챕터 진행 배지 + 좌측 둥근 모서리 실사 쇼케이스 영상 슬롯 + 우측 3D 원근 인포그래픽 카드(핵심 스펙 3줄 스태거드 등장 + 핵심 수치 코랄/블루 컬러 하이라이트 박스) + 최하단 미세 진행 바.
-7. **Mixkit 음악·효과음**: 잔잔한 배경음 + 깔끔한 섹션 전환 클릭/팝 효과음(전환 지점 실제 믹싱). 출처 기록.
-8. **ffmpeg 한 번에 출력**: HyperFrames 모션 카드 위에 실사 SDR 쇼케이스 클립 합성 + `@dalbeehq` 시그니처 자막(**완전 불투명 검정 박스 `BorderStyle=3` + 순백색 굵은 고딕, 1줄 16~18자 단문 호흡**) + 오디오(내레이션 `-16 LUFS` loudnorm + BGM + 전환 효과음) → 1920x1080 30fps H.264, `final.mp4`.
+6. **HyperFrames 모션 장면 렌더 (`@dalbeehq` 풀 캔버스 모션 + 실물 쇼케이스 교차 컷인)**: `logicnam_insta/tools/hyperframes`(hyperframes 0.9.15). 레퍼런스 채널(`https://www.youtube.com/@dalbeehq/videos`) 스타일을 그대로 적용하되, 소비자의 이해를 돕기 위해 각 섹션을 **멀티비트 교차 편집**으로 구성한다:
+   - **Beat A (풀 캔버스 3D 히어로 모션 카드)**: 라이트 스튜디오(`#F5F3EE`) ↔ 다크 포커스(`#0F1115`) 배경 + 중앙 대형 3D 틸트 카드 + 우측 상단 챕터 배지 + 핵심 수치 컬러 하이라이트 박스
+   - **Beat B / D (실물 쇼케이스 영상 컷인)**: 중간중간 실제 공장·매장 쇼케이스 SDR 영상이 중앙 대형 스테이지(`1528×668`)로 꽉 차게 전환되어 실물을 직관적으로 확인
+   - **Beat C (풀 캔버스 `A vs B` 비교 / 3단 체크카드)**: 직냉식 vs 간냉식, 대면형 vs 오픈형, 깊이 900 vs 1100 등을 2단 비교 다이어그램으로 명쾌하게 정리
+7. **Mixkit 음악·효과음**: 잔잔한 배경음 + 깔끔한 섹션·실물 컷인 전환 클릭/팝 효과음(전환 지점 실제 믹싱). 출처 기록.
+8. **ffmpeg 한 번에 출력**: 멀티비트 교차 타임라인(풀 캔버스 그래픽 ↔ 실물 쇼케이스 영상 컷인) + `@dalbeehq` 시그니처 자막(**완전 불투명 검정 박스 `BorderStyle=3` + 순백색 굵은 고딕, 1줄 16~18자 단문 호흡**) + 오디오(내레이션 `-16 LUFS` loudnorm + BGM + 전환 효과음) → 1920x1080 30fps H.264, `final.mp4`.
 
 ## 목소리 (로직남)
 - HeyGen 음성만 생성 API `POST https://api.heygen.com/v3/models/audio/tts`

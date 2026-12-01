@@ -772,82 +772,136 @@ def _highlight_key_specs_html(text, accent_hex="#E06C4F"):
     )
 
 
-def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename=""):
-    """6단계 [@dalbeehq 레퍼런스 스타일]:
-    - 라이트 스튜디오(#F5F3EE→#E9E4DB) / 다크 포커스(#0F1115→#181C24) 섹션 교차
-    - 좌측 상단 미니 브랜드 배지 + 우측 상단 챕터 진행 배지 (예: 03 / 09 · 온도·형태 구분)
-    - 좌측 깔끔한 둥근 모서리 실사 쇼케이스 영상 프레임 슬롯
-    - 우측 3D 원근 틸트 인포그래픽 스펙 카드 + 핵심 포인트 3개 스태거드 등장 + 수치 컬러 하이라이트 박스 스윕
-    - 하단 얇은 진행률 바 + 검정 박스 자막 안전 여백 확보
+def _extract_comparison_pair(sec):
+    """섹션 내용에 대조 비교 구조(A vs B)가 있으면 (제목A, 내용A, 제목B, 내용B)를 반환하고 없으면 None을 반환한다."""
+    txt = f"{sec.get('heading','')} {' '.join(sec.get('visuals') or [])} {sec.get('dialogue','')}"
+    pairs = [
+        ("일반 쇼케이스", "정육 전용 쇼케이스", ("일반 쇼케이스", "영상 2~8도 강풍 냉각 · 생고기 건조·흑변 위험", "정육 전용 쇼케이스", "영하 2도~영상 2도 정밀 제어 · 편차 2도 이내")),
+        ("대면형", "오픈", ("유리 대면형", "직접 썰어 주는 매장 · 냉기 유지·전기요금 유리", "오픈 평대 · 세미다단", "포장육·양념육 셀프 진열 · 접근성 우수")),
+        ("900", "1100", ("깊이 900mm (표준형)", "상가 출입문 통과 용이 · 소형 매장·좁은 통로 추천", "깊이 1100mm (유럽형)", "대용량 진열 유리 · 반입 전 문 폭·유리 분해 필수 확인")),
+        ("직냉식", "간냉식", ("직냉식 (비포장 생고기)", "바람 없이 수분·선도 유지 · 디지털 자동 제상 필수 확인", "간냉식 (포장육·양념육)", "성에 없음·관리 편리 · 랩 포장 매장이나 미세 기류형 추천")),
+        ("알루미늄", "동파이프", ("알루미늄 파이프 · 430 스텐", "염분·핏물 습기에 부식 취약 · 가스 누설·녹 발생 위험", "구리 동파이프 · 정품 스텐 304", "높은 열전도율·강한 내부식성 · 장기 수명·위생 유지")),
+        ("내장형", "외치", ("기계 내장형 (일체형)", "별도 배관 공사비 없음 · 실내 열기·소음 유입", "외치 분리형 (실외기)", "배관비 30~70만 원 추가 · 10평 안팎 매장 쾌적하게 유지")),
+        ("웻에이징", "드라이에이징", ("웻에이징 (진공 숙성)", "수율 손실 최소 · 대중적 원가·회전율 유리", "드라이에이징 (건조 숙성)", "깊은 풍미·프리미엄 단가 · 정밀 온습도·수율 계산 필수")),
+    ]
+    for k1, k2, res in pairs:
+        if k1 in txt and k2 in txt:
+            return res
+    return None
+
+
+def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename="", mode="hero"):
+    """6단계 [@dalbeehq 레퍼런스 스타일 — 풀 캔버스 모션 그래픽]:
+    - mode='hero': 풀 1920x1080 스튜디오 배경 + 중앙 대형 3D 원근 틸트 히어로 카드 (챕터 도입·핵심 질문/수치 강조)
+    - mode='compare': 풀 1920x1080 스튜디오 배경 + A vs B 2단 비교 다이어그램 또는 3단 스펙 체크카드 (스태거드 등장 + 컬러 하이라이트 박스)
+    - 실제 쇼케이스 영상은 8단계에서 이 모션 그래픽 장면들 사이사이에 대형 실물 컷인(broll_stage)으로 교차 삽입된다!
     """
     import html as _h
     sidx = int(sec.get("idx") or 0)
-    is_dark = (sidx % 2 == 1)
+    # 섹션별 라이트/다크 교차 + compare 모드는 시각적 리듬을 위해 미묘한 대비 유지
+    is_dark = (sidx % 2 == 1) if mode == "hero" else (sidx % 2 == 0)
     heading_raw = str(sec.get("heading") or f"파트 {sidx+1}").strip()
     heading_short = re.sub(r"^\d+\.\s*", "", heading_raw).strip()
     step_str = f"{sidx + 1:02d} / {max(1, int(total_secs)):02d}"
     pct = int(round(((sidx + 1) / max(1, int(total_secs))) * 100))
     pts = _extract_dalbee_spec_points(sec)
+    cmp_pair = _extract_comparison_pair(sec) if mode == "compare" else None
 
     if is_dark:
-        bg_css = "radial-gradient(circle at 22% 20%, #1c222e 0%, #0e1015 72%)"
-        card_bg = "#191d26"
+        bg_css = "radial-gradient(circle at 22% 20%, #1d2330 0%, #0d0f14 75%)"
+        card_bg = "#171b24"
         card_bd = "#2b3242"
-        txt_main = "#f4f6fa"
-        txt_sub = "#a8b2c5"
-        pill_bg = "#202531"
+        txt_main = "#f5f7fb"
+        txt_sub = "#a6b0c4"
+        pill_bg = "#1f2430"
         pill_bd = "#333c50"
-        slot_bg = "#13161d"
-        slot_bd = "#2d3546"
         accent = "#E06C4F"
+        accent2 = "#3B82F6"
         accent_soft = "rgba(224, 108, 79, 0.16)"
-        pt_bg = "#141820"
+        accent2_soft = "rgba(59, 130, 246, 0.16)"
+        pt_bg = "#12161e"
+        shadow_a = "0.55"
     else:
-        bg_css = "radial-gradient(circle at 22% 18%, #fbfaf7 0%, #ebe7de 75%)"
+        bg_css = "radial-gradient(circle at 22% 18%, #fcfbf8 0%, #eae5dc 78%)"
         card_bg = "#ffffff"
-        card_bd = "#ded9ce"
-        txt_main = "#14171f"
+        card_bd = "#dcd7cc"
+        txt_main = "#13161e"
         txt_sub = "#555d6e"
         pill_bg = "#ffffff"
         pill_bd = "#d8d3c8"
-        slot_bg = "#ffffff"
-        slot_bd = "#d8d3c8"
         accent = "#2563EB"
+        accent2 = "#E06C4F"
         accent_soft = "rgba(37, 99, 235, 0.11)"
+        accent2_soft = "rgba(224, 108, 79, 0.13)"
         pt_bg = "#f7f5f0"
+        shadow_a = "0.14"
 
     font_uri = ""
-    f_p = C.FONT_DIR / "GmarketSansBold.woff"
-    if not f_p.exists():
-        f_p = C.WEBAPP / "fonts" / "GmarketSansBold.woff"
-    if f_p.exists():
-        font_uri = f_p.resolve().as_uri()
 
-    pts_html = []
-    for i, ptxt in enumerate(pts):
-        hl_txt = _highlight_key_specs_html(ptxt, accent_hex=accent)
-        pts_html.append(
-            f'<div class="pt-item" id="pt_{i}">'
-            f'<div class="pt-num">{i+1:02d}</div>'
-            f'<div class="pt-txt">{hl_txt}</div>'
-            f'</div>'
-        )
-
-    inset_html = (
-        f'<div class="inset-wrap" id="inset_card">'
-        f'<img src="{_h.escape(still_filename)}" alt="">'
-        f'<div class="inset-cap">실물 체크 포인트</div>'
-        f'</div>'
-        if still_filename
-        else ""
-    )
+    if mode == "hero":
+        # Beat A: @dalbeehq 풀 캔버스 중앙 대형 3D 원근 히어로 카드
+        main_inner = f"""
+        <div class="hero-stage">
+          <div class="hero-card" id="main_card">
+            <div class="kicker"><span class="kicker-bar"></span><span>CHAPTER {sidx + 1:02d} · KEY INSIGHT</span></div>
+            <div class="hero-title">{_h.escape(_smart_trim(heading_short, 44))}</div>
+            <div class="hero-pills">
+              <div class="hpill" id="pt_0"><span class="hnum">01</span><span class="htxt">{_highlight_key_specs_html(pts[0], accent)}</span></div>
+              <div class="hpill" id="pt_1"><span class="hnum">02</span><span class="htxt">{_highlight_key_specs_html(pts[1], accent)}</span></div>
+            </div>
+          </div>
+        </div>
+        """
+    elif cmp_pair:
+        # Beat C (비교형): @dalbeehq 풀 캔버스 2단 A vs B 비교 다이어그램
+        tA, dA, tB, dB = cmp_pair
+        main_inner = f"""
+        <div class="cmp-stage">
+          <div class="cmp-head" id="main_card">
+            <span class="kicker"><span class="kicker-bar"></span><span>SPEC COMPARISON</span></span>
+            <span class="cmp-sub">{_h.escape(_smart_trim(heading_short, 38))}</span>
+          </div>
+          <div class="cmp-grid">
+            <div class="cmp-col left-col" id="pt_0">
+              <div class="col-tag" style="background:{accent2_soft};color:{accent2}">OPTION A</div>
+              <div class="col-title">{_h.escape(tA)}</div>
+              <div class="col-desc">{_highlight_key_specs_html(dA, accent2)}</div>
+            </div>
+            <div class="vs-badge" id="pt_2">VS</div>
+            <div class="cmp-col right-col" id="pt_1" style="border-color:{accent}">
+              <div class="col-tag" style="background:{accent_soft};color:{accent}">OPTION B</div>
+              <div class="col-title">{_h.escape(tB)}</div>
+              <div class="col-desc">{_highlight_key_specs_html(dB, accent)}</div>
+            </div>
+          </div>
+        </div>
+        """
+    else:
+        # Beat C (3단 체크형): @dalbeehq 풀 캔버스 3칼럼 스펙 체크 카드
+        cols = []
+        for i, ptxt in enumerate(pts[:3]):
+            cols.append(
+                f'<div class="tri-card" id="pt_{i}">'
+                f'<div class="tri-num">{i+1:02d}</div>'
+                f'<div class="tri-txt">{_highlight_key_specs_html(ptxt, accent)}</div>'
+                f'</div>'
+            )
+        main_inner = f"""
+        <div class="cmp-stage">
+          <div class="cmp-head" id="main_card">
+            <span class="kicker"><span class="kicker-bar"></span><span>3-POINT CHECKLIST</span></span>
+            <span class="cmp-sub">{_h.escape(_smart_trim(heading_short, 38))}</span>
+          </div>
+          <div class="tri-grid">{"".join(cols)}</div>
+        </div>
+        """
 
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
     {f"@font-face {{ font-family:'GmarketBold'; src:url('{font_uri}') format('woff'); font-weight:700; }}" if font_uri else ""}
     *{{box-sizing:border-box;margin:0;padding:0}}
     body{{margin:0;width:1920px;height:1080px;overflow:hidden;background:{bg_css};font-family:'Malgun Gothic','Pretendard','GmarketBold',sans-serif;color:{txt_main}}}
     #root{{position:relative;width:1920px;height:1080px;overflow:hidden}}
-    .topbar{{position:absolute;top:40px;left:84px;right:84px;display:flex;align-items:center;justify-content:space-between;z-index:5}}
+    .topbar{{position:absolute;top:40px;left:88px;right:88px;display:flex;align-items:center;justify-content:space-between;z-index:5}}
     .brand-pill{{display:inline-flex;align-items:center;gap:12px;background:{pill_bg};border:1.5px solid {pill_bd};border-radius:999px;padding:10px 22px;box-shadow:0 8px 24px rgba(0,0,0,0.08)}}
     .brand-dot{{width:14px;height:14px;border-radius:50%;background:{accent}}}
     .brand-txt{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:22px;font-weight:800;letter-spacing:-0.4px;color:{txt_main}}}
@@ -855,48 +909,44 @@ def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename=""):
     .chap-num{{font-family:'GmarketBold',sans-serif;font-size:20px;font-weight:900;color:#fff;background:{accent};padding:4px 12px;border-radius:8px}}
     .chap-txt{{font-size:23px;font-weight:800;color:{txt_main};max-width:680px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 
-    /* 좌측 실사 쇼케이스 영상 프레임 슬롯 (하단 자막과 겹치지 않게 y=126..836, 710px 높이) */
-    .vid-slot{{position:absolute;left:84px;top:126px;width:828px;height:710px;border-radius:26px;background:{slot_bg};border:2px solid {slot_bd};box-shadow:0 26px 60px rgba(0,0,0,{'0.48' if is_dark else '0.14'});overflow:hidden}}
-    .vid-slot-badge{{position:absolute;top:18px;left:22px;font-size:16px;font-weight:800;color:{txt_sub};letter-spacing:0.4px}}
+    .kicker{{display:inline-flex;align-items:center;gap:12px;font-size:21px;font-weight:900;color:{accent};letter-spacing:0.6px}}
+    .kicker-bar{{width:34px;height:6px;border-radius:99px;background:{accent}}}
+    .hl{{display:inline-block;padding:2px 11px;margin:0 3px;border:2.5px solid {accent};border-radius:10px;background:{accent_soft};font-weight:900}}
 
-    /* 우측 @dalbeehq 스타일 3D 원근 인포그래픽 스펙 카드 (하단 자막 안전 여백 확보) */
-    .stage-3d{{position:absolute;left:954px;top:126px;width:882px;height:710px;perspective:1400px}}
-    .spec-card{{width:100%;height:100%;background:{card_bg};border:2px solid {card_bd};border-radius:28px;padding:38px 42px;box-shadow:0 30px 70px rgba(0,0,0,{'0.52' if is_dark else '0.14'});display:flex;flex-direction:column;justify-content:center;gap:14px;transform-origin:center center;will-change:transform,opacity}}
-    .kicker{{display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:900;color:{accent};letter-spacing:0.3px;margin-bottom:10px}}
-    .kicker-bar{{width:28px;height:5px;border-radius:99px;background:{accent}}}
-    .sec-h{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:36px;line-height:1.3;font-weight:900;color:{txt_main};letter-spacing:-0.8px;word-break:keep-all}}
-    .pts-wrap{{display:flex;flex-direction:column;gap:18px;margin-top:22px}}
-    .pt-item{{display:flex;align-items:center;gap:18px;background:{pt_bg};border:1.5px solid {card_bd};border-radius:18px;padding:20px 24px;will-change:transform,opacity}}
-    .pt-num{{flex:none;width:44px;height:44px;border-radius:12px;background:{accent_soft};color:{accent};font-family:'GmarketBold',sans-serif;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center}}
-    .pt-txt{{font-size:25px;line-height:1.45;font-weight:700;color:{txt_main};word-break:keep-all}}
-    .hl{{display:inline-block;padding:1px 9px;margin:0 2px;border:2.5px solid {accent};border-radius:8px;background:{accent_soft};font-weight:900;transition:none}}
-    .inset-wrap{{display:none}}
+    /* Beat A: 풀 캔버스 중앙 대형 3D 원근 히어로 카드 (y=140..826, 하단 자막 완전 분리) */
+    .hero-stage{{position:absolute;left:180px;right:180px;top:148px;height:668px;perspective:1600px;display:flex;align-items:center;justify-content:center}}
+    .hero-card{{width:100%;height:100%;background:{card_bg};border:2px solid {card_bd};border-radius:32px;padding:56px 68px;box-shadow:0 36px 84px rgba(0,0,0,{shadow_a});display:flex;flex-direction:column;justify-content:center;gap:30px;will-change:transform,opacity}}
+    .hero-title{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:52px;line-height:1.28;font-weight:900;color:{txt_main};letter-spacing:-1px;word-break:keep-all}}
+    .hero-pills{{display:flex;flex-direction:column;gap:18px;margin-top:8px}}
+    .hpill{{display:flex;align-items:center;gap:20px;background:{pt_bg};border:1.5px solid {card_bd};border-radius:20px;padding:22px 28px;will-change:transform,opacity}}
+    .hnum{{flex:none;width:48px;height:48px;border-radius:14px;background:{accent_soft};color:{accent};font-family:'GmarketBold',sans-serif;font-size:22px;font-weight:900;display:flex;align-items:center;justify-content:center}}
+    .htxt{{font-size:30px;line-height:1.4;font-weight:700;color:{txt_main};word-break:keep-all}}
 
-    /* 최하단 미세 진행률 트랙 (자막 아래 깔끔하게 배치) */
+    /* Beat C: 풀 캔버스 비교(A vs B) 및 3단 체크카드 (y=138..832) */
+    .cmp-stage{{position:absolute;left:110px;right:110px;top:140px;height:686px;display:flex;flex-direction:column;justify-content:center;gap:26px}}
+    .cmp-head{{display:flex;align-items:center;justify-content:space-between;background:{card_bg};border:1.5px solid {card_bd};border-radius:20px;padding:20px 32px;box-shadow:0 16px 38px rgba(0,0,0,{shadow_a})}}
+    .cmp-sub{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:30px;font-weight:900;color:{txt_main}}}
+    .cmp-grid{{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:48px;flex:1;perspective:1500px}}
+    .cmp-col{{background:{card_bg};border:2.5px solid {card_bd};border-radius:30px;padding:46px 44px;box-shadow:0 28px 66px rgba(0,0,0,{shadow_a});display:flex;flex-direction:column;justify-content:center;gap:22px;will-change:transform,opacity}}
+    .col-tag{{display:inline-flex;align-self:flex-start;padding:7px 18px;border-radius:999px;font-family:'GmarketBold',sans-serif;font-size:20px;font-weight:900;letter-spacing:0.5px}}
+    .col-title{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:44px;line-height:1.25;font-weight:900;color:{txt_main};word-break:keep-all}}
+    .col-desc{{font-size:30px;line-height:1.55;font-weight:700;color:{txt_sub};word-break:keep-all}}
+    .vs-badge{{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:86px;height:86px;border-radius:50%;background:{accent};color:#fff;font-family:'GmarketBold',sans-serif;font-size:32px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 16px 40px rgba(0,0,0,0.35);z-index:4}}
+
+    .tri-grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;flex:1;perspective:1500px}}
+    .tri-card{{background:{card_bg};border:2px solid {card_bd};border-radius:28px;padding:40px 34px;box-shadow:0 24px 56px rgba(0,0,0,{shadow_a});display:flex;flex-direction:column;justify-content:center;gap:24px;will-change:transform,opacity}}
+    .tri-num{{width:64px;height:64px;border-radius:18px;background:{accent};color:#fff;font-family:'GmarketBold',sans-serif;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center}}
+    .tri-txt{{font-size:30px;line-height:1.48;font-weight:800;color:{txt_main};word-break:keep-all}}
+
     .prog-track{{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(128,128,128,0.18)}}
     .prog-fill{{height:100%;width:{pct}%;background:{accent}}}
     </style></head><body>
     <div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-start="0" data-duration="4.0">
-      <div class="topbar" id="topbar">
+      <div class="topbar">
         <div class="brand-pill"><span class="brand-dot"></span><span class="brand-txt">쇼케이스 실전 가이드</span></div>
         <div class="chap-pill"><span class="chap-num">{_h.escape(step_str)}</span><span class="chap-txt">{_h.escape(_smart_trim(heading_short, 28))}</span></div>
       </div>
-
-      <div class="vid-slot">
-        <div class="vid-slot-badge">LIVE SHOWCASE CLIP</div>
-      </div>
-
-      <div class="stage-3d">
-        <div class="spec-card" id="spec_card">
-          <div>
-            <div class="kicker"><span class="kicker-bar"></span><span>KEY SPEC CHECK</span></div>
-            <div class="sec-h">{_h.escape(_smart_trim(heading_short, 34))}</div>
-            <div class="pts-wrap">{"".join(pts_html)}</div>
-          </div>
-          {inset_html}
-        </div>
-      </div>
-
+      {main_inner}
       <div class="prog-track"><div class="prog-fill"></div></div>
     </div>
     <script>
@@ -909,30 +959,26 @@ def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename=""):
         time: function(t){{
           if (typeof t === 'number') {{
             cur = t;
-            var card = document.getElementById('spec_card');
+            var card = document.getElementById('main_card');
             if (card) {{
               var enter = easeOutCubic(t / 0.55);
-              var floatWave = Math.sin(clamp((t - 0.55) / 3.45) * Math.PI * 2);
-              var rotY = -2.6 + floatWave * 0.65;
-              var ty = (1 - enter) * 26 + floatWave * 3.0;
+              var wave = Math.sin(clamp((t - 0.55) / 3.45) * Math.PI * 2);
+              var rotY = {'-2.2 + wave * 0.7' if mode == 'hero' else '0'};
+              var ty = (1 - enter) * 28 + wave * 3.0;
               card.style.opacity = (0.15 + 0.85 * enter).toFixed(3);
               card.style.transform = 'translateY(' + ty.toFixed(2) + 'px) rotateY(' + rotY.toFixed(2) + 'deg)';
             }}
             for (var i = 0; i < 3; i++) {{
               var pEl = document.getElementById('pt_' + i);
               if (pEl) {{
-                var st = 0.35 + i * 0.28;
-                var pr = easeOutCubic((t - st) / 0.42);
-                var tx = (1 - pr) * 24;
+                var st = 0.30 + i * 0.25;
+                var pr = easeOutCubic((t - st) / 0.45);
+                var ty2 = (1 - pr) * 24;
                 pEl.style.opacity = pr.toFixed(3);
-                pEl.style.transform = 'translateX(' + tx.toFixed(2) + 'px)';
+                pEl.style.transform = (pEl.className === 'vs-badge')
+                  ? 'translate(-50%,-50%) scale(' + (0.6 + 0.4 * pr).toFixed(3) + ')'
+                  : 'translateY(' + ty2.toFixed(2) + 'px)';
               }}
-            }}
-            var ins = document.getElementById('inset_card');
-            if (ins) {{
-              var ip = easeOutCubic((t - 1.1) / 0.45);
-              ins.style.opacity = ip.toFixed(3);
-              ins.style.transform = 'translateY(' + ((1 - ip) * 16).toFixed(2) + 'px)';
             }}
           }}
           return cur;
@@ -945,6 +991,85 @@ def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename=""):
       tl.time(2.2);
     }})();
     </script></body></html>"""
+
+
+def _pil_ko_font(size):
+    """Pillow에서 공백 네모(□) 깨짐 없이 선명한 한글 굵은 고딕 폰트(맑은 고딕 Bold 우선)를 로드한다."""
+    for cand in (
+        Path(r"C:\Windows\Fonts\malgunbd.ttf"),
+        Path(r"C:\Windows\Fonts\malgun.ttf"),
+        C.FONT_DIR / "GmarketSansBold.woff",
+        C.WEBAPP / "fonts" / "GmarketSansBold.woff",
+    ):
+        if cand.exists():
+            try:
+                return ImageFont.truetype(str(cand), size)
+            except Exception:
+                continue
+    return ImageFont.load_default()
+
+
+def _render_dalbee_broll_stage(ep, sec, total_secs, out_png, clip_label="실물 현장 확인"):
+    """Beat B/D [@dalbeehq 스타일 실물 쇼케이스 컷인 스테이지]:
+    중간중간 실제 쇼케이스 영상을 대형 중앙 스테이지(1528×668)에 깔끔하게 띄우기 위한 1920×1080 스튜디오 프레임."""
+    W, H = 1920, 1080
+    sidx = int(sec.get("idx") or 0)
+    is_dark = (sidx % 2 == 0)  # Hero와 반전 대비로 컷 전환 시 시각적 몰입감 강화
+
+    yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    if is_dark:
+        c_top = np.array((22, 27, 36), dtype=np.float32)
+        c_bot = np.array((12, 14, 19), dtype=np.float32)
+        card_fill = (25, 29, 38, 255)
+        card_out = (48, 56, 74, 255)
+        txt_main = (244, 246, 250, 255)
+        accent = (224, 108, 79, 255)
+    else:
+        c_top = np.array((250, 248, 244), dtype=np.float32)
+        c_bot = np.array((235, 230, 221), dtype=np.float32)
+        card_fill = (255, 255, 255, 255)
+        card_out = (216, 211, 200, 255)
+        txt_main = (20, 23, 31, 255)
+        accent = (37, 99, 235, 255)
+
+    grad = (c_top * (1.0 - yy[..., None]) + c_bot * yy[..., None])
+    cv = Image.fromarray(np.broadcast_to(grad, (H, W, 3)).clip(0, 255).astype(np.uint8)).convert("RGBA")
+    d = ImageDraw.Draw(cv)
+
+    f_pill = _pil_ko_font(23)
+    f_tag = _pil_ko_font(20)
+
+    heading_short = _smart_trim(re.sub(r"^\d+\.\s*", "", str(sec.get("heading") or f"파트 {sidx+1}")).strip(), 24)
+    step_str = f"{sidx + 1:02d} / {max(1, int(total_secs)):02d}"
+
+    # 좌측 상단: 실물 현장 영상 컷인 배지
+    d.rounded_rectangle((180, 38, 620, 94), radius=28, fill=card_fill, outline=card_out, width=2)
+    d.ellipse((202, 58, 218, 74), fill=(239, 68, 68, 255))
+    d.text((232, 54), f"실물 영상 · {_smart_trim(clip_label, 14)}", font=f_pill, fill=txt_main)
+
+    # 우측 상단: 챕터 진행 배지
+    chap_w = 620
+    d.rounded_rectangle((W - 180 - chap_w, 38, W - 180, 94), radius=16, fill=card_fill, outline=card_out, width=2)
+    d.rounded_rectangle((W - 180 - chap_w + 14, 49, W - 180 - chap_w + 124, 83), radius=8, fill=accent)
+    d.text((W - 180 - chap_w + 26, 55), step_str, font=f_tag, fill=(255, 255, 255, 255))
+    d.text((W - 180 - chap_w + 138, 54), heading_short, font=f_pill, fill=txt_main)
+
+    # 중앙 대형 쇼케이스 영상 프레임 (1560×700, y=126..826, 하단 자막과 완전 분리)
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((190, 140, 1750, 840), radius=28, fill=(0, 0, 0, 110 if is_dark else 42))
+    cv.alpha_composite(sh.filter(ImageFilter.GaussianBlur(20)))
+    d = ImageDraw.Draw(cv)
+    d.rounded_rectangle((180, 126, 1740, 826), radius=28, fill=card_fill, outline=card_out, width=3)
+
+    # 최하단 진행률 트랙
+    pct_w = int(W * ((sidx + 1) / max(1, int(total_secs))))
+    d.rectangle((0, H - 6, W, H), fill=(128, 128, 128, 60))
+    d.rectangle((0, H - 6, pct_w, H), fill=accent)
+
+    out_png = Path(out_png)
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    cv.convert("RGB").save(str(out_png), quality=92)
+    return out_png
 
 
 def _render_reference_scene_card(ep, sec, stills, unsplash_imgs, out_png, total_secs=9):
@@ -978,13 +1103,10 @@ def _render_reference_scene_card(ep, sec, stills, unsplash_imgs, out_png, total_
     cv = Image.fromarray(bg_arr).convert("RGBA")
     d = ImageDraw.Draw(cv)
 
-    font_path = str(C.FONT_DIR / "GmarketSansBold.woff")
-    if not Path(font_path).exists():
-        font_path = str(C.WEBAPP / "fonts" / "GmarketSansBold.woff")
-    f_title = ImageFont.truetype(font_path, 38)
-    f_pill = ImageFont.truetype(font_path, 24)
-    f_body = ImageFont.truetype(font_path, 25)
-    f_tag = ImageFont.truetype(font_path, 20)
+    f_title = _pil_ko_font(38)
+    f_pill = _pil_ko_font(24)
+    f_body = _pil_ko_font(25)
+    f_tag = _pil_ko_font(20)
 
     heading_short = re.sub(r"^\d+\.\s*", "", str(sec.get("heading") or f"파트 {sidx+1}")).strip()
     step_str = f"{sidx + 1:02d} / {max(1, int(total_secs)):02d}"
@@ -1438,7 +1560,30 @@ def _run_stage_impl(ep, num, log):
         scenes_dir.mkdir(parents=True, exist_ok=True)
         cards_created = 0
         hf_rendered = 0
-        pool_all = list(stills) + list(unsplash_imgs)
+        def _render_hf_or_fallback(comp_dir, out_mp4, fallback_png, label):
+            nonlocal hf_rendered
+            if hf_ready:
+                try:
+                    r_hf = subprocess.run(
+                        [str(hf_cli), "render", str(comp_dir), "--format", "mp4",
+                         "-o", str(out_mp4), "--fps", "30", "--quality", "standard", "--quiet", "--no-best-effort"],
+                        cwd=str(C.HYPERFRAMES), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                        timeout=75, creationflags=flags
+                    )
+                    if r_hf.returncode == 0 and out_mp4.exists() and out_mp4.stat().st_size > 10_000:
+                        hf_rendered += 1
+                        return f"HyperFrames 0.9.15 ({label})"
+                except Exception as hfe:
+                    log(f"HyperFrames {label} 참고({hfe}) → ffmpeg 모션 폴백")
+            subprocess.run(
+                [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                 "-loop", "1", "-t", "4", "-i", str(fallback_png),
+                 "-vf", "scale=1944:1094,crop=1920:1080:'12+6*sin(2*PI*t/4)':'7+4*cos(2*PI*t/4)',fps=30,format=yuv420p",
+                 "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-an", str(out_mp4)],
+                check=True, env=C.env(), creationflags=flags
+            )
+            return f"ffmpeg 모션 ({label})"
+
         for sec in sections:
             sidx = sec["idx"]
             sc_sub = scenes_dir / f"sec_{sidx+1:02d}"
@@ -1446,54 +1591,32 @@ def _run_stage_impl(ep, num, log):
             card_png = sc_sub / "card.png"
             _render_reference_scene_card(ep, sec, stills, unsplash_imgs, card_png, total_secs=len(sections))
 
-            # 우측 하단 인셋 이미지 로컬 복사 (HyperFrames HTML에서 상대경로로 안전 로드)
-            still_rel = ""
-            if pool_all:
-                src_st = pool_all[sidx % len(pool_all)]
-                dst_st = sc_sub / "inset.jpg"
-                try:
-                    shutil.copy2(str(src_st), str(dst_st))
-                    still_rel = "inset.jpg"
-                except Exception:
-                    still_rel = ""
+            # Beat B/D용 실물 쇼케이스 컷인 스튜디오 프레임 생성
+            broll_png = sc_sub / "broll_stage.png"
+            clip_lbl = _smart_trim(re.sub(r"^\d+\.\s*|[①-⑩]\s*", "", sec.get("heading") or "실물 쇼케이스"), 16)
+            _render_dalbee_broll_stage(ep, sec, len(sections), broll_png, clip_label=clip_lbl)
 
-            # @dalbeehq 스타일 HyperFrames 0.9.15 공식 컴포지션 HTML 생성
-            html_txt = _build_dalbee_hyperframes_html(ep, sec, len(sections), still_filename=still_rel)
-            C.atomic_write_text(sc_sub / "index.html", html_txt)
-            cards_created += 1
+            # Beat A: 풀 캔버스 3D 히어로 모션 카드 (hero.mp4)
+            hero_dir = sc_sub / "hero"
+            hero_dir.mkdir(parents=True, exist_ok=True)
+            C.atomic_write_text(hero_dir / "index.html", _build_dalbee_hyperframes_html(ep, sec, len(sections), mode="hero"))
+            hero_mp4 = sc_sub / "hero.mp4"
+            eng_a = _render_hf_or_fallback(hero_dir, hero_mp4, card_png, "풀캔버스 히어로")
 
-            # 전 섹션 모션 카드 MP4(motion_card.mp4) 생성: HyperFrames 0.9.15 공식 MP4 렌더 우선, 실패/타임아웃 시 ffmpeg 부드러운 모션 폴백
-            motion_mp4 = sc_sub / "motion_card.mp4"
-            rendered_by = ""
-            if hf_ready:
-                try:
-                    r_hf = subprocess.run(
-                        [str(hf_cli), "render", str(sc_sub), "--format", "mp4",
-                         "-o", str(motion_mp4), "--fps", "30", "--quality", "standard", "--quiet", "--no-best-effort"],
-                        cwd=str(C.HYPERFRAMES), capture_output=True, text=True, encoding="utf-8", errors="replace",
-                        timeout=75, creationflags=flags
-                    )
-                    if r_hf.returncode == 0 and motion_mp4.exists() and motion_mp4.stat().st_size > 10_000:
-                        hf_rendered += 1
-                        rendered_by = "HyperFrames 0.9.15 (@dalbeehq 모션)"
-                except Exception as hfe:
-                    log(f"[섹션 {sidx+1}] HyperFrames 렌더 참고({hfe}) → ffmpeg 모션 폴백")
+            # Beat C: 풀 캔버스 A vs B 비교 / 3단 체크카드 (compare.mp4)
+            cmp_dir = sc_sub / "compare"
+            cmp_dir.mkdir(parents=True, exist_ok=True)
+            C.atomic_write_text(cmp_dir / "index.html", _build_dalbee_hyperframes_html(ep, sec, len(sections), mode="compare"))
+            cmp_mp4 = sc_sub / "compare.mp4"
+            eng_c = _render_hf_or_fallback(cmp_dir, cmp_mp4, card_png, "풀캔버스 비교/체크")
 
-            if not rendered_by:
-                # 4초 루프 친화적 부드러운 미세 부유 모션 MP4 생성
-                subprocess.run(
-                    [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
-                     "-loop", "1", "-t", "4", "-i", str(card_png),
-                     "-vf", "scale=1944:1094,crop=1920:1080:'12+6*sin(2*PI*t/4)':'7+4*cos(2*PI*t/4)',fps=30,format=yuv420p",
-                     "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-an", str(motion_mp4)],
-                    check=True, env=C.env(), creationflags=flags
-                )
-                rendered_by = "ffmpeg 모션 엔진"
+            # 하위 호환용 motion_card.mp4 링크
+            if hero_mp4.exists():
+                shutil.copy2(str(hero_mp4), str(sc_sub / "motion_card.mp4"))
+            cards_created += 2
+            log(f"[섹션 {sidx+1}/{len(sections)}] @dalbeehq 풀캔버스 모션({eng_a} + {eng_c}) + 실물 컷인 스테이지 생성 완료")
 
-            theme_lbl = "다크 포커스" if (sidx % 2 == 1) else "라이트 스튜디오"
-            log(f"[섹션 {sidx+1}/{len(sections)}] [{rendered_by} · {theme_lbl}] @dalbeehq 스타일 1920×1080 모션 카드(motion_card.mp4) 생성 완료")
-
-        return f"@dalbeehq 스타일 모션 장면 {cards_created}개 렌더 완료 (HyperFrames {hf_rendered}개 · work/scenes/)"
+        return f"@dalbeehq 풀캔버스 모션 {cards_created}개 + 실물 컷인 프레임 렌더 완료 (HyperFrames {hf_rendered}개)"
 
     # ---------------- 7단계: Mixkit 음악·효과음 준비 · 출처 기록 ----------------
     if num == 7:
@@ -1534,52 +1657,103 @@ def _run_stage_impl(ep, num, log):
         timeline_dir.mkdir(parents=True, exist_ok=True)
         seg_files = []
 
-        # 각 섹션의 내레이션 길이에 정확히 맞춘 1920x1080 30fps 구간 영상 생성
-        # (세로 영상이 좌우 검은 띠가 되지 않도록 6단계의 1920x1080 종이 질감·사진 스티커 카드 왼쪽 위에 흰 테두리 실사 영상 스티커로 합성!)
+        # 각 섹션을 @dalbeehq 멀티비트 리듬으로 분할:
+        # [Beat A: 풀캔버스 히어로 모션] → [Beat B: 실물 쇼케이스 영상 컷인 #1] → [Beat C: 풀캔버스 A vs B 비교/체크 모션] → [Beat D: 실물 영상 컷인 #2]
+        beat_trans_ms = []
+        running_t = 0.0
         for idx, st_item in enumerate(section_timings):
             sidx = int(st_item.get("section_idx", idx))
             next_start = float(section_timings[idx + 1]["start_sec"]) if (idx + 1 < len(section_timings)) else float(st_item["end_sec"])
             seg_dur = max(4.0, round(next_start - float(st_item["start_sec"]), 3))
+            sec_obj = sections[min(sidx, len(sections) - 1)]
 
             sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
-            motion_mp4 = sc_sub / "motion_card.mp4"
+            hero_mp4 = sc_sub / "hero.mp4"
+            cmp_mp4 = sc_sub / "compare.mp4"
+            broll_png = sc_sub / "broll_stage.png"
             card_png = sc_sub / "card.png"
-            if not motion_mp4.exists() and not card_png.exists():
+            if not broll_png.exists():
+                clip_lbl = _smart_trim(re.sub(r"^\d+\.\s*|[①-⑩]\s*", "", sec_obj.get("heading") or "실물 쇼케이스"), 16)
+                _render_dalbee_broll_stage(ep, sec_obj, len(sections), broll_png, clip_label=clip_lbl)
+            if not hero_mp4.exists() and not card_png.exists():
                 stills = sorted((w / "stills_sdr").glob("*.jpg")) if (w / "stills_sdr").exists() else []
-                _render_reference_scene_card(ep, sections[min(sidx, len(sections) - 1)], stills, [], card_png)
+                _render_reference_scene_card(ep, sec_obj, stills, [], card_png, total_secs=len(sections))
 
-            # 해당 섹션에 매칭된 SDR 클립 찾기 (없으면 순환 선택)
+            # 해당 섹션에 매칭된 SDR 실사 클립 1~2개 확보 (없으면 전체 보관함에서 순환 선택)
             sec_prefix = f"sec{sidx+1:02d}_"
             matched_sdr = [p for p in sdr_clips if p.name.startswith(sec_prefix)]
-            clip_p = matched_sdr[0] if matched_sdr else sdr_clips[idx % len(sdr_clips)]
+            clip1 = matched_sdr[0] if matched_sdr else sdr_clips[idx % len(sdr_clips)]
+            clip2 = matched_sdr[1] if len(matched_sdr) >= 2 else sdr_clips[(idx + 1) % len(sdr_clips)]
 
-            seg_out = timeline_dir / f"seg_{idx+1:02d}.mp4"
-            use_motion = motion_mp4.exists() and motion_mp4.stat().st_size > 10_000
-            bg_lbl = "HyperFrames 모션 카드" if use_motion else "종이 배경 카드"
-            log(f"[타임라인 {idx+1}/{len(section_timings)}] 섹션 {sidx+1} ({seg_dur:.1f}초): {bg_lbl} + {clip_p.name} 실사 스티커 합성 중...")
+            # 섹션 길이에 따른 멀티비트 구성 (그래픽 ↔ 실물 영상 교차 리듬)
+            if seg_dur < 18.0:
+                beats = [
+                    ("hero", round(seg_dur * 0.42, 3), None),
+                    ("broll", round(seg_dur - round(seg_dur * 0.42, 3), 3), clip1),
+                ]
+            elif seg_dur < 36.0:
+                d1 = round(seg_dur * 0.26, 3)
+                d2 = round(seg_dur * 0.40, 3)
+                d3 = round(seg_dur - d1 - d2, 3)
+                beats = [
+                    ("hero", d1, None),
+                    ("broll", d2, clip1),
+                    ("compare", d3, None),
+                ]
+            else:
+                d1 = round(seg_dur * 0.20, 3)
+                d2 = round(seg_dur * 0.30, 3)
+                d3 = round(seg_dur * 0.28, 3)
+                d4 = round(seg_dur - d1 - d2 - d3, 3)
+                beats = [
+                    ("hero", d1, None),
+                    ("broll", d2, clip1),
+                    ("compare", d3, None),
+                    ("broll", d4, clip2),
+                ]
 
-            # 1920x1080 @dalbeehq 클린 스튜디오 모션 배경(입력 0) 좌측 카드 슬롯(x=102, y=144, 792x674)에 실사 SDR 클립을 좌우 빈 띠 없이 꽉 차게 중앙 크롭 합성
-            vf_complex = (
-                "[1:v]scale=792:674:force_original_aspect_ratio=increase,"
-                "crop=792:674:(iw-ow)/2:(ih-oh)*0.55,fps=30,format=yuv420p[vid];"
-                "[0:v]scale=1920:1080,fps=30,format=yuv420p[bg];"
-                "[bg][vid]overlay=102:144:shortest=0,fps=30,format=yuv420p[outv]"
-            )
-            bg_in_args = (
-                ["-stream_loop", "-1", "-t", f"{seg_dur:.3f}", "-i", str(motion_mp4)]
-                if use_motion
-                else ["-loop", "1", "-t", f"{seg_dur:.3f}", "-i", str(card_png)]
-            )
-            subprocess.run(
-                [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
-                 *bg_in_args,
-                 "-stream_loop", "-1", "-t", f"{seg_dur:.3f}", "-i", str(clip_p),
-                 "-filter_complex", vf_complex, "-map", "[outv]",
-                 "-t", f"{seg_dur:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
-                 "-an", str(seg_out)],
-                check=True, env=C.env(), creationflags=flags
-            )
-            seg_files.append(seg_out)
+            log(f"[타임라인 {idx+1}/{len(section_timings)}] 섹션 {sidx+1} ({seg_dur:.1f}초 · {len(beats)}비트 교차): @dalbeehq 풀캔버스 그래픽 ↔ 실물 쇼케이스 영상 컷인 합성 중...")
+
+            for b_i, (b_kind, b_dur, b_clip) in enumerate(beats):
+                if b_dur < 0.4:
+                    continue
+                if running_t > 0.5 and (b_i == 0 or b_kind == "broll"):
+                    beat_trans_ms.append(int(round(running_t * 1000)))
+                beat_out = timeline_dir / f"seg_{idx+1:02d}_b{b_i+1}_{b_kind}.mp4"
+
+                if b_kind in ("hero", "compare"):
+                    src_mp4 = hero_mp4 if b_kind == "hero" else (cmp_mp4 if cmp_mp4.exists() else hero_mp4)
+                    if src_mp4.exists() and src_mp4.stat().st_size > 10_000:
+                        in_args = ["-stream_loop", "-1", "-t", f"{b_dur:.3f}", "-i", str(src_mp4)]
+                    else:
+                        in_args = ["-loop", "1", "-t", f"{b_dur:.3f}", "-i", str(card_png)]
+                    subprocess.run(
+                        [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                         *in_args,
+                         "-vf", "scale=1920:1080,fps=30,format=yuv420p",
+                         "-t", f"{b_dur:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
+                         "-an", str(beat_out)],
+                        check=True, env=C.env(), creationflags=flags
+                    )
+                else:
+                    # 실물 쇼케이스 영상 컷인: 중앙 대형 스튜디오 프레임(1528×668, x=196, y=142)에 쇼케이스 실사 클립을 빈 띠 없이 꽉 차게 합성
+                    vf_broll = (
+                        "[1:v]scale=1528:668:force_original_aspect_ratio=increase,"
+                        "crop=1528:668:(iw-ow)/2:(ih-oh)*0.58,fps=30,format=yuv420p[vid];"
+                        "[0:v]scale=1920:1080,fps=30,format=yuv420p[bg];"
+                        "[bg][vid]overlay=196:142:shortest=0,fps=30,format=yuv420p[outv]"
+                    )
+                    subprocess.run(
+                        [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                         "-loop", "1", "-t", f"{b_dur:.3f}", "-i", str(broll_png),
+                         "-stream_loop", "-1", "-t", f"{b_dur:.3f}", "-i", str(b_clip),
+                         "-filter_complex", vf_broll, "-map", "[outv]",
+                         "-t", f"{b_dur:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
+                         "-an", str(beat_out)],
+                        check=True, env=C.env(), creationflags=flags
+                    )
+                seg_files.append(beat_out)
+                running_t += b_dur
 
         concat_f = w / "final_concat.txt"
         concat_f.write_text("\n".join(f"file '{str(p.resolve()).replace(chr(92), '/')}'" for p in seg_files), encoding="utf-8")
@@ -1592,16 +1766,12 @@ def _run_stage_impl(ep, num, log):
             check=True, env=C.env(), creationflags=flags
         )
         vis_dur = _probe_duration(raw_visual_mp4)
-        log(f"전체 비디오 타임라인 결합 완료 ({vis_dur:.1f}초 / {vis_dur/60:.1f}분)")
+        log(f"전체 비디오 타임라인 결합 완료 ({len(seg_files)}개 비트 컷 · {vis_dur:.1f}초 / {vis_dur/60:.1f}분)")
 
-        # 오디오 믹싱 (내레이션 loudnorm 음량 맞춤 + Mixkit BGM -22dB + 섹션 전환 Mixkit 효과음 믹싱)
+        # 오디오 믹싱 (내레이션 loudnorm 음량 맞춤 + Mixkit BGM -22dB + 섹션·실물 컷인 전환 Mixkit 효과음 믹싱)
         bgm_p, sfx_p = _ensure_bgm_and_sfx(ep, vis_dur, log)
         mixed_audio = w / "final_audio.m4a"
-        trans_ms = [
-            int(round(float(st_item.get("start_sec") or 0.0) * 1000))
-            for idx_t, st_item in enumerate(section_timings)
-            if idx_t > 0 and float(st_item.get("start_sec") or 0.0) > 0.5
-        ]
+        trans_ms = sorted(set(beat_trans_ms))[:24]
         if nw.exists():
             nar_dur = _probe_duration(nw)
             target_dur = max(vis_dur, nar_dur)
