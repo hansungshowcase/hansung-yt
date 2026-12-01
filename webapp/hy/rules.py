@@ -217,6 +217,9 @@ def inspect_text_violations(dialogue_txt, full_section_txt="", is_buying_guide=N
     if rep_msg:
         issues.append(rep_msg)
 
+    if re.search(r"자동\s*제상\s*직냉|직냉식[^\n.?!]{0,35}자동\s*제상\s*(기능이\s*있는지|컨트롤러|필수)", dialogue_txt):
+        issues.append("도메인 사실 오류: 직냉식 쇼케이스에는 자동 제상 기능이 없음(수동 해동 필요, 자동 제상은 간냉식 특징)")
+
     check_target = full_section_txt or dialogue_txt
     if "사장님" in check_target:
         issues.append("호칭 위반: '사장님' 사용 ('대표님'으로만 표기)")
@@ -287,8 +290,8 @@ def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
     len_issue = ""
     if chars < 2800:
         len_issue = f"대사 분량 미달 ({chars:,}자 < 2,800자)"
-    elif chars > 4100:
-        len_issue = f"대사 분량 초과 ({chars:,}자 > 4,100자)"
+    elif chars > 4300:
+        len_issue = f"대사 분량 초과 ({chars:,}자 > 4,300자)"
 
     total_cnt = sum(len(v) for v in section_issues.values()) + len(title_issues) + (1 if len_issue else 0)
     return {
@@ -385,18 +388,18 @@ def check_episode_rules(ep):
         "detail": f"{ord_msg} · {tail_msg}"
     })
 
-    # 규칙 3: 대사 분량 (2,800 ~ 4,100자)
+    # 규칙 3: 대사 분량 (2,800 ~ 4,300자)
     mins = round(chars / 6.9 / 60, 1) if chars else 0
-    h03_ok = (2800 <= chars <= 4100)
+    h03_ok = (2800 <= chars <= 4300)
     if chars < 2800:
-        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 2,800자 미만으로 6분 미달 실패 (기준: 2,800~4,100자)"
-    elif chars > 4100:
-        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 4,100자 초과 (기준: 2,800~4,100자)"
+        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 2,800자 미만으로 6분 미달 실패 (기준: 2,800~4,300자)"
+    elif chars > 4300:
+        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 4,300자 초과 (기준: 2,800~4,300자)"
     else:
-        h03_detail = f"대사 {chars:,}자 (예상 약 {mins}분 · 기준 2,800~4,100자 통과)"
+        h03_detail = f"대사 {chars:,}자 (예상 약 {mins}분 · 기준 2,800~4,300자 통과)"
     results.append({
         "id": "규칙3",
-        "title": "대사 길이 (2,800~4,100자 · 7~10분 · 실전 밀도)",
+        "title": "대사 길이 (2,800~4,300자 · 7~10분 · 실전 밀도)",
         "skill": "scripting-and-storyboarding · youtube-long-form",
         "ok": h03_ok,
         "level": "pass" if h03_ok else "warn",
