@@ -392,6 +392,124 @@ function copyTextById(id, label){
     toast((label||'내용')+'을 복사했습니다.');
   });
 }
+function updateSeoTagStats(){
+  var el=document.getElementById('ep_seo_tags');
+  var st=document.getElementById('seo_tag_stat');
+  if(!el||!st)return;
+  var raw=el.value||'';
+  var arr=raw.split(/[,\n]+/).map(function(x){return x.trim();}).filter(Boolean);
+  var chars=arr.join(',').length;
+  st.textContent=arr.length+'개 · '+chars+' / 500자';
+  st.style.color=(chars>480)?'#ff9d9d':'#9cc2ff';
+}
+async function liveSaveSeo(ep, silent){
+  var dEl=document.getElementById('ep_seo_desc');
+  var tEl=document.getElementById('ep_seo_tags');
+  var cEl=document.getElementById('ep_seo_comm');
+  if(!dEl||!tEl||!cEl)return null;
+  var ind=document.getElementById('seo_autosave_state');
+  if(ind){ind.textContent='⏳ 실시간 저장 중...';ind.style.color='#D4F25A';}
+  try{
+    var r=await fetch(P+'/api/ep/save_seo',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ep:ep, description:dEl.value, tags:tEl.value, comment:cEl.value})
+    });
+    var j=await r.json();
+    if(j && j.ok){
+      var now=new Date();
+      var ts=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+      if(ind){ind.textContent='✓ 실시간 자동 반영됨 ('+ts+')';ind.style.color='#8de3a8';}
+      updateSeoTagStats();
+      if(!silent) toast(j.message||'SEO 변경사항을 저장했습니다.');
+      return j;
+    }
+  }catch(e){}
+  if(ind){ind.textContent='⚠ 저장 대기 중';ind.style.color='#ff9d9d';}
+  return null;
+}
+function scheduleSeoAutoSave(ep, itemKey){
+  if(itemKey==='tags') updateSeoTagStats();
+  var ind=document.getElementById('seo_autosave_state');
+  if(ind){ind.textContent='✏ 입력 중... (자동 저장 대기)';ind.style.color='#ffe08a';}
+  clearTimeout(window._seoSaveTimer);
+  window._seoSaveTimer=setTimeout(function(){ liveSaveSeo(ep, true); }, 550);
+}
+function _syncSeoConfirmDom(cfmMap){
+  var keys=['description','tags','comment'];
+  var labels={'description':'설명란·챕터','tags':'메타태그','comment':'고정 첫 댓글'};
+  var doneCnt=0;
+  keys.forEach(function(k){
+    var ok=!!(cfmMap && cfmMap[k]);
+    if(ok) doneCnt++;
+    var btn=document.getElementById('btn_seo_cfm_'+k);
+    var box=document.getElementById('seo_box_'+k);
+    var bd=document.getElementById('seo_bd_'+k);
+    if(btn){
+      btn.setAttribute('data-confirmed', ok?'1':'0');
+      btn.className=(ok?'ok':'pri')+' sm';
+      btn.textContent=ok?('✓ '+labels[k]+' 컨펌됨'):('✓ '+labels[k]+' 컨펌');
+    }
+    if(box){
+      box.style.borderColor=ok?'#28a762':'#2c3242';
+      box.style.background=ok?'#111c16':'#12151e';
+    }
+    if(bd){
+      bd.className='bd '+(ok?'ok':'wait');
+      bd.textContent=ok?'✓ 컨펌 완료':'컨펌 대기';
+    }
+  });
+  var allOk=(doneCnt===3);
+  var topBd=document.getElementById('seo_cnt_bd');
+  if(topBd){
+    topBd.className='bd '+(allOk?'ok':'wait');
+    topBd.textContent=allOk?'✓ SEO 3/3 전체 컨펌 완료':('SEO 개별 컨펌 '+doneCnt+'/3');
+  }
+  var allBtn=document.getElementById('btn_seo_cfm_all');
+  if(allBtn){
+    allBtn.setAttribute('data-confirmed', allOk?'1':'0');
+    allBtn.className=(allOk?'ok':'pri')+' sm';
+    allBtn.textContent=allOk?'✓ SEO 3개 전체 컨펌됨':'✓ SEO 3개 한 번에 컨펌';
+  }
+}
+async function toggleSeoItemConfirm(btn, ep, itemKey){
+  var curOk=btn.getAttribute('data-confirmed')==='1';
+  var nextVal=!curOk;
+  // 입력한 최신 내용을 먼저 즉시 저장한 뒤 컨펌 반영
+  clearTimeout(window._seoSaveTimer);
+  var dEl=document.getElementById('ep_seo_desc');
+  var tEl=document.getElementById('ep_seo_tags');
+  var cEl=document.getElementById('ep_seo_comm');
+  var j=await api(P+'/api/ep/confirm_seo_item', {
+    ep:ep, item:itemKey, val:nextVal,
+    description:dEl?dEl.value:null,
+    tags:tEl?tEl.value:null,
+    comment:cEl?cEl.value:null
+  }, null);
+  if(j && j.ok && j.seo_confirms){
+    _syncSeoConfirmDom(j.seo_confirms);
+    var ind=document.getElementById('seo_autosave_state');
+    if(ind){ind.textContent='✓ 수정본 저장 및 컨펌 반영 완료';ind.style.color='#8de3a8';}
+  }
+}
+async function startOrScrollProduce(ep){
+  var sec5=document.getElementById('sec_produce_5');
+  if(window._anyStageRunning){
+    if(sec5){ sec5.scrollIntoView({behavior:'smooth', block:'start'}); }
+    else { location.href=P+'/ep/'+ep+'/produce'; }
+    return;
+  }
+  var j=await api(P+'/api/stage/run_all', {ep:ep, start_num:1}, null);
+  if(j && j.ok){
+    window._anyStageRunning=true;
+    window._prodWasRunning=true;
+    if(typeof pollProduceStatusOnce==='function') pollProduceStatusOnce();
+    if(sec5){ sec5.scrollIntoView({behavior:'smooth', block:'start'}); }
+    else { location.href=P+'/ep/'+ep+'/produce'; }
+  } else if(sec5){
+    sec5.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+}
 function fillPresetTopic(kw, notes){
   var kEl=document.getElementById('new_kw');
   var nEl=document.getElementById('new_notes');
@@ -1053,6 +1171,36 @@ def render_ep_detail(ep):
         f"</div>"
         for f in sk_ui["features"]
     )
+    seo_cfm = meta.get("seo_confirms") or {}
+    seo_desc_ok = bool(seo_cfm.get("description"))
+    seo_tags_ok = bool(seo_cfm.get("tags"))
+    seo_comm_ok = bool(seo_cfm.get("comment"))
+    seo_done_cnt = int(seo_desc_ok) + int(seo_tags_ok) + int(seo_comm_ok)
+    seo_all_ok = (seo_done_cnt == 3)
+    raw_tags_str = ", ".join(yt_meta.get("tags") or [])
+    raw_tags_chars = len(",".join(yt_meta.get("tags") or []))
+    done_stage_cnt = sum(1 for x in st_list if x["state"] == "done")
+    running_st_obj = next((x for x in st_list if x["state"] == "running"), None)
+
+    top_edit_banner = f"""
+    <div class="card" style="background:{'#1b2413' if any_stage_running else ('#122018' if s['has_final'] else '#161922')};border:2px solid {'#D4F25A' if any_stage_running else ('#28a762' if s['has_final'] else '#363d4f')};padding:14px 18px;margin-bottom:14px">
+      <div class="row" style="justify-content:space-between;gap:12px">
+        <div>
+          <div class="row" style="gap:8px">
+            <span class="bd {'mk' if any_stage_running else ('ok' if s['has_final'] else 'wait')}">{'⏳ 현재 영상 편집 중' if any_stage_running else ('✓ 영상 제작 완료' if s['has_final'] else f'영상 편집 대기 ({done_stage_cnt}/8단계)')}</span>
+            <b style="font-size:18px;color:#D4F25A">{esc(f"현재 {running_st_obj['num']}단계 진행 중: {running_st_obj['msg']}" if running_st_obj else ("완성된 영상을 시청하거나 부분 재편집할 수 있습니다." if s["has_final"] else "대본·SEO 확인 후 오른쪽 버튼으로 바로 1~8단계 영상 편집을 시작하세요!"))}</b>
+          </div>
+        </div>
+        <div class="row" style="gap:8px">
+          <button type="button" class="pri sm" style="min-height:44px;font-size:15.5px;padding:0 18px" onclick="document.getElementById('sec_produce_5').scrollIntoView({{behavior:'smooth',block:'start'}})">
+            {"🎬 실시간 편집 현황 · 로그 바로 보기 ↓" if any_stage_running else ("🎬 완성된 영상 시청 · 부분 재편집 ↓" if s["has_final"] else "🎬 ⑤ 영상 편집 보드로 이동 ↓")}
+          </button>
+          {"" if any_stage_running else f"<button type='button' class='ok sm' style='min-height:44px;font-size:15.5px;padding:0 18px' onclick=\"startOrScrollProduce('{esc(ep)}')\">🚀 1~8단계 영상 편집 바로 시작 →</button>"}
+        </div>
+      </div>
+    </div>
+    """
+
     body = f"""
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
       {render_ep_switcher(ep, "")}
@@ -1062,6 +1210,7 @@ def render_ep_detail(ep):
       </div>
     </div>
     {gen_banner}
+    {top_edit_banner}
 
     <!-- ① 유튜브 제목 -->
     <div class="card">
@@ -1169,8 +1318,8 @@ def render_ep_detail(ep):
           <button type="button" id="btn_confirm_all_script" data-confirmed="{'1' if c_script else '0'}" class="{'ok' if c_script else 'pri'} sm" style="font-size:14.5px;min-height:40px" onclick="toggleAllScriptConfirm(this,'{esc(ep)}',{auto_edit_js})">
             {"✓ 대본 전체 컨펌됨" if c_script else "✓ 전체 파트 한 번에 컨펌"}
           </button>
-          <button type="button" id="btn_produce_start" class="pri sm" style="font-size:14.5px;min-height:40px" {"disabled" if (any_stage_running or not c_script) else ""} onclick="this.disabled=true;this.textContent='⏳ 영상 제작 시작 중...';api(P+'/api/stage/run_all',{{ep:'{esc(ep)}',start_num:1}},'{PREFIX}/ep/{esc(ep)}/produce')">
-            {"⏳ 영상 제작 중... (현황 보기 →)" if any_stage_running else ("🎬 영상 제작 시작 →" if c_script else "🔒 대본 컨펌 후 제작")}
+          <button type="button" id="btn_produce_start" class="pri sm" style="font-size:14.5px;min-height:40px" {"disabled" if (not any_stage_running and not c_script) else ""} onclick="startOrScrollProduce('{esc(ep)}')">
+            {"🔄 영상 편집 진행 중! (현황 보기 ↓)" if any_stage_running else ("🎬 영상 편집 시작 / 현황 보기 ↓" if c_script else "🔒 대본 컨펌 후 제작")}
           </button>
         </div>
       </div>
@@ -1178,47 +1327,84 @@ def render_ep_detail(ep):
       <script>window._cTitle={'true' if c_title else 'false'};window._cThumb={'true' if c_thumb else 'false'};window._cScript={'true' if c_script else 'false'};window._thumbLocked={'true' if thumb_locked else 'false'};window._anyStageRunning={'true' if any_stage_running else 'false'};</script>
     </div>
 
-    <!-- ④ 유튜브 노출 최적화 SEO (설명 · 챕터별 타임라인 · 검색 메타태그 · 고정 첫 댓글) -->
-    <div class="card {'srcbox' if (c_title and c_thumb and c_script) else ''}" id="yt_seo_card">
-      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <!-- ④ 유튜브 노출 최적화 SEO (실시간 수정 자동 반영 + 3개 항목 각각 컨펌!) -->
+    <div class="card {'srcbox' if seo_all_ok else ''}" id="yt_seo_card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
         <div>
           <div class="row" style="gap:8px">
-            <b style="font-size:20px;color:#D4F25A">④ 유튜브 SEO 패키지 (설명 · 챕터 타임라인 · 메타태그 · 첫 댓글)</b>
-            <span class="bd {'ok' if (c_title and c_thumb and c_script) else 'unk'}" style="font-size:13px;padding:3px 10px">{'✓ 컨펌 완료 · 자동 작성됨' if (c_title and c_thumb and c_script) else '컨펌 완료 시 자동 작성'}</span>
-            <span class="bd unk" style="font-size:12.5px;padding:3px 9px">{esc(yt_meta.get('timing_source') or '대본 분량 추정 시각')}</span>
+            <b style="font-size:20px;color:#D4F25A">④ 유튜브 SEO 패키지 (실시간 직접 수정 · 항목별 개별 컨펌)</b>
+            <span id="seo_cnt_bd" class="bd {'ok' if seo_all_ok else 'wait'}" style="font-size:13.5px;padding:3px 10px">{'✓ SEO 3/3 전체 컨펌 완료' if seo_all_ok else f'SEO 개별 컨펌 {seo_done_cnt}/3'}</span>
+            <span id="seo_autosave_state" style="font-size:13.5px;font-weight:800;color:#8de3a8">✓ 입력 즉시 실시간 자동 저장 ON</span>
           </div>
           <div class="sk-bar">
             <span class="sk-chip">⚡ youtube-publishing-and-metadata (INDEX)</span>
             <span class="sk-chip">⚡ social-seo</span>
             <span class="sk-chip">⚡ hashtag-strategy</span>
-            <span class="sk-chip">⚡ keyword-research (메타태그 {len(yt_meta.get('tags') or [])}개 · 챕터 {len(yt_meta.get('chapters') or [])}개)</span>
+            <span class="sk-chip">⚡ {esc(yt_meta.get('timing_source') or '대본 분량 추정 시각')}</span>
           </div>
         </div>
         <div class="row" style="gap:6px">
-          <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;min-height:38px;font-size:14px" onclick="var b=this;b.disabled=true;b.textContent='⏳ 대본 분석 중...';toast('확정 대본을 분석해 유튜브 SEO 설명·챕터 타임라인·메타태그·첫 댓글을 작성 중입니다...');api(P+'/api/ep/generate_seo',{{ep:'{esc(ep)}',use_llm:true}},'reload').catch(function(){{b.disabled=false;b.textContent='⚡ 대본 분석해 SEO 다시 작성';}})">⚡ 대본 분석해 SEO 다시 작성</button>
-          <button type="button" class="pri sm" style="min-height:38px;font-size:14px" onclick="api(P+'/api/ep/save_seo',{{ep:'{esc(ep)}',description:document.getElementById('ep_seo_desc').value,tags:document.getElementById('ep_seo_tags').value,comment:document.getElementById('ep_seo_comm').value}},'reload')">💾 SEO 저장</button>
+          <button type="button" class="sm" style="background:#222c14;border:1px solid #D4F25A;color:#D4F25A;min-height:40px;font-size:14px" onclick="var b=this;b.disabled=true;b.textContent='⏳ 대본 분석 중...';toast('확정 대본을 분석해 유튜브 SEO 설명·챕터·메타태그·첫 댓글을 다시 작성 중...');api(P+'/api/ep/generate_seo',{{ep:'{esc(ep)}',use_llm:true}},'reload').catch(function(){{b.disabled=false;b.textContent='⚡ 대본 분석해 SEO 다시 작성';}})">⚡ 대본 분석해 SEO 다시 작성</button>
+          <button type="button" class="sm" style="min-height:40px;font-size:14px" onclick="liveSaveSeo('{esc(ep)}', false)">💾 전체 저장</button>
+          <button type="button" id="btn_seo_cfm_all" data-confirmed="{'1' if seo_all_ok else '0'}" class="{'ok' if seo_all_ok else 'pri'} sm" style="min-height:40px;font-size:14px" onclick="toggleSeoItemConfirm(this,'{esc(ep)}','all')">
+            {"✓ SEO 3개 전체 컨펌됨" if seo_all_ok else "✓ SEO 3개 한 번에 컨펌"}
+          </button>
         </div>
       </div>
 
-      <div class="r2" style="gap:12px">
-        <div style="flex:1.35">
-          <div class="row" style="justify-content:space-between;margin-bottom:2px">
-            <label style="font-size:14.5px;font-weight:800;color:#cfd4df">📄 유튜브 설명란 (상단 SEO 요약 + 핵심 정리 + 챕터별 타임라인 + 해시태그)</label>
-            <button type="button" class="sm" style="min-height:28px;font-size:12px;padding:0 9px" onclick="copyTextById('ep_seo_desc','유튜브 설명란')">📋 복사</button>
+      <div class="r2" style="gap:14px">
+        <!-- ④-1: 유튜브 설명란 + 챕터 타임라인 -->
+        <div id="seo_box_description" style="flex:1.35;background:{'#111c16' if seo_desc_ok else '#12151e'};border:1.5px solid {'#28a762' if seo_desc_ok else '#2c3242'};border-radius:12px;padding:12px">
+          <div class="row" style="justify-content:space-between;margin-bottom:6px">
+            <div class="row" style="gap:7px">
+              <span id="seo_bd_description" class="bd {'ok' if seo_desc_ok else 'wait'}" style="font-size:12px;padding:2px 8px">{'✓ 컨펌 완료' if seo_desc_ok else '컨펌 대기'}</span>
+              <b style="font-size:15px;color:#e5e9f2">📄 ① 유튜브 설명란 + 챕터 타임라인 + 해시태그</b>
+            </div>
+            <div class="row" style="gap:6px">
+              <button type="button" class="sm" style="min-height:32px;font-size:12.5px;padding:0 10px" onclick="copyTextById('ep_seo_desc','유튜브 설명란')">📋 복사</button>
+              <button type="button" id="btn_seo_cfm_description" data-confirmed="{'1' if seo_desc_ok else '0'}" class="{'ok' if seo_desc_ok else 'pri'} sm" style="min-height:34px;font-size:13px;padding:0 12px" onclick="toggleSeoItemConfirm(this,'{esc(ep)}','description')">
+                {"✓ 설명란·챕터 컨펌됨" if seo_desc_ok else "✓ 설명란·챕터 컨펌"}
+              </button>
+            </div>
           </div>
-          <textarea id="ep_seo_desc" style="min-height:220px;font-size:14.5px;line-height:1.65">{esc(yt_meta.get('description',''))}</textarea>
+          <textarea id="ep_seo_desc" oninput="scheduleSeoAutoSave('{esc(ep)}','description')" style="min-height:245px;font-size:14.5px;line-height:1.65;margin:0">{esc(yt_meta.get('description',''))}</textarea>
         </div>
-        <div style="flex:1">
-          <div class="row" style="justify-content:space-between;margin-bottom:2px">
-            <label style="font-size:14.5px;font-weight:800;color:#cfd4df">🏷️ 검색 메타태그 (쉼표 구분 · YouTube 500자 한도 내 자동 최적화)</label>
-            <button type="button" class="sm" style="min-height:28px;font-size:12px;padding:0 9px" onclick="copyTextById('ep_seo_tags','검색 메타태그')">📋 복사</button>
+
+        <div style="flex:1;display:flex;flex-direction:column;gap:12px">
+          <!-- ④-2: 검색 메타태그 -->
+          <div id="seo_box_tags" style="background:{'#111c16' if seo_tags_ok else '#12151e'};border:1.5px solid {'#28a762' if seo_tags_ok else '#2c3242'};border-radius:12px;padding:12px">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <div class="row" style="gap:7px">
+                <span id="seo_bd_tags" class="bd {'ok' if seo_tags_ok else 'wait'}" style="font-size:12px;padding:2px 8px">{'✓ 컨펌 완료' if seo_tags_ok else '컨펌 대기'}</span>
+                <b style="font-size:15px;color:#e5e9f2">🏷️ ② 검색 메타태그</b>
+                <span id="seo_tag_stat" style="font-size:12.5px;font-weight:800;color:#9cc2ff">{len(yt_meta.get('tags') or [])}개 · {raw_tags_chars} / 500자</span>
+              </div>
+              <div class="row" style="gap:6px">
+                <button type="button" class="sm" style="min-height:32px;font-size:12.5px;padding:0 10px" onclick="copyTextById('ep_seo_tags','검색 메타태그')">📋 복사</button>
+                <button type="button" id="btn_seo_cfm_tags" data-confirmed="{'1' if seo_tags_ok else '0'}" class="{'ok' if seo_tags_ok else 'pri'} sm" style="min-height:34px;font-size:13px;padding:0 12px" onclick="toggleSeoItemConfirm(this,'{esc(ep)}','tags')">
+                  {"✓ 메타태그 컨펌됨" if seo_tags_ok else "✓ 메타태그 컨펌"}
+                </button>
+              </div>
+            </div>
+            <textarea id="ep_seo_tags" oninput="scheduleSeoAutoSave('{esc(ep)}','tags')" style="min-height:96px;font-size:14px;line-height:1.55;margin:0" placeholder="쉼표(,)로 구분해 실시간으로 추가·삭제하세요">{esc(raw_tags_str)}</textarea>
           </div>
-          <textarea id="ep_seo_tags" style="min-height:92px;font-size:14px;line-height:1.55">{esc(', '.join(yt_meta.get('tags') or []))}</textarea>
-          <div class="row" style="justify-content:space-between;margin:8px 0 2px">
-            <label style="font-size:14.5px;font-weight:800;color:#cfd4df">💬 고정 첫 댓글 (시청자 댓글 참여 유도)</label>
-            <button type="button" class="sm" style="min-height:28px;font-size:12px;padding:0 9px" onclick="copyTextById('ep_seo_comm','고정 첫 댓글')">📋 복사</button>
+
+          <!-- ④-3: 고정 첫 댓글 -->
+          <div id="seo_box_comment" style="background:{'#111c16' if seo_comm_ok else '#12151e'};border:1.5px solid {'#28a762' if seo_comm_ok else '#2c3242'};border-radius:12px;padding:12px">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px">
+              <div class="row" style="gap:7px">
+                <span id="seo_bd_comment" class="bd {'ok' if seo_comm_ok else 'wait'}" style="font-size:12px;padding:2px 8px">{'✓ 컨펌 완료' if seo_comm_ok else '컨펌 대기'}</span>
+                <b style="font-size:15px;color:#e5e9f2">💬 ③ 고정 첫 댓글</b>
+              </div>
+              <div class="row" style="gap:6px">
+                <button type="button" class="sm" style="min-height:32px;font-size:12.5px;padding:0 10px" onclick="copyTextById('ep_seo_comm','고정 첫 댓글')">📋 복사</button>
+                <button type="button" id="btn_seo_cfm_comment" data-confirmed="{'1' if seo_comm_ok else '0'}" class="{'ok' if seo_comm_ok else 'pri'} sm" style="min-height:34px;font-size:13px;padding:0 12px" onclick="toggleSeoItemConfirm(this,'{esc(ep)}','comment')">
+                  {"✓ 고정 첫 댓글 컨펌됨" if seo_comm_ok else "✓ 고정 첫 댓글 컨펌"}
+                </button>
+              </div>
+            </div>
+            <textarea id="ep_seo_comm" oninput="scheduleSeoAutoSave('{esc(ep)}','comment')" style="min-height:96px;font-size:14px;line-height:1.55;margin:0">{esc(yt_meta.get('comment',''))}</textarea>
           </div>
-          <textarea id="ep_seo_comm" style="min-height:92px;font-size:14px;line-height:1.55">{esc(yt_meta.get('comment',''))}</textarea>
         </div>
       </div>
 
@@ -1233,8 +1419,13 @@ def render_ep_detail(ep):
         </div>
       </details>
     </div>
+
+    <!-- ⑤ 바로 아래에서 이어지는 실시간 영상 편집 · 제작 현황 & 완성 영상 시청 · 부분 재편집 -->
+    <div id="sec_produce_5" style="scroll-margin-top:20px">
+      {render_produce_inner(ep, show_switcher=False, section_prefix="⑤ ")}
+    </div>
     """
-    return page_wrap(f"{ep.upper()} 제목 · 썸네일 · 대본", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if (gen_running or any_stage_running) else 0)
+    return page_wrap(f"{ep.upper()} 제목 · 썸네일 · 대본 · 영상편집", body, nav="ep", cur_ep=ep, auto_poll_sec=3 if gen_running else 0)
 
 
 # ---------------- 3) 영상 제작 · 완성본 · 부분 재편집 화면 (/hansung/ep/<ep>/produce) ----------------
@@ -1242,6 +1433,11 @@ def render_ep_detail(ep):
 def render_produce(ep):
     if not C.valid_ep(ep):
         return page_wrap("회차 없음", f"<div class='card'>존재하지 않는 회차입니다: {esc(ep)}</div>")
+    body = render_produce_inner(ep, show_switcher=True, section_prefix="")
+    return page_wrap(f"{ep.upper()} 영상 제작 · 부분 재편집", body, nav="produce", cur_ep=ep, auto_poll_sec=0)
+
+
+def render_produce_inner(ep, show_switcher=True, section_prefix=""):
     s = E.summary(ep)
     st_list = S.get_stages_state(ep)
     any_running = any(x["state"] == "running" for x in st_list)
@@ -1374,15 +1570,18 @@ def render_produce(ep):
         else (f"✅ 8단계 전체 완료! 영상을 시청하시고 수정할 부분이 있으면 아래 [부분 재편집]을 이용해 주세요." if done_cnt == 8 else f"순서 대기 중 ({done_cnt}/8단계 완료)")
     )
 
+    switcher_html = render_ep_switcher(ep, "/produce") if show_switcher else ""
+    title_heading = f"{esc(section_prefix)}영상 편집 · 제작 실시간 현황 ({esc(ep.upper())})" if section_prefix else f"{esc(ep.upper())} · {esc(s['title'])}"
+
     body = f"""
-    {render_ep_switcher(ep, "/produce")}
+    {switcher_html}
 
     <!-- 상단 순차 제작 컨트롤 & 전체 진행률 -->
-    <div class="card">
+    <div class="card {'srcbox' if any_running else ''}">
       <div class="row" style="justify-content:space-between;gap:12px">
         <div style="flex:1">
           <div class="row" style="gap:8px">
-            <b style="font-size:21px;color:#D4F25A">{esc(ep.upper())} · {esc(s['title'])}</b>
+            <b style="font-size:21px;color:#D4F25A">{title_heading}</b>
             <span id="prod_top_status" class="bd {'mk' if any_running else ('ok' if done_cnt==8 else 'wait')}">{esc(s['status'])} · {done_cnt}/8단계 ({pct_overall}%)</span>
           </div>
           <div id="prod_live_banner" style="margin-top:6px;font-size:15px;font-weight:700;color:{'#D4F25A' if any_running else '#cfd6e4'}">{esc(banner_txt)}</div>
@@ -1594,14 +1793,18 @@ def render_produce(ep):
         var nowHasFinal = !!(d.summary && d.summary.has_final);
         if(window._prodWasRunning && !runStage && nowHasFinal){{
           window._prodWasRunning = false;
-          safeReload();
+          if(!document.activeElement || ['INPUT','TEXTAREA','SELECT'].indexOf(document.activeElement.tagName)<0){{
+            safeReload();
+          }} else {{
+            toast('🎬 영상 제작 완료! 입력을 마치신 뒤 새로고침(F5)하면 영상이 열립니다.');
+          }}
         }}
       }} catch(e) {{}}
     }}
     setInterval(pollProduceStatusOnce, 2200);
     </script>
     """
-    return page_wrap(f"{ep.upper()} 영상 제작 · 부분 재편집", body, nav="produce", cur_ep=ep, auto_poll_sec=0)
+    return body
 
 
 # ---------------- 4) 유튜브 업로드 · 내역 화면 (/hansung/history) ----------------
@@ -2425,7 +2628,37 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({
                     "ok": True,
                     "youtube_metadata": pkg,
-                    "message": f"{ep.upper()} 유튜브 SEO 설명 · 챕터 · 메타태그({len(pkg.get('tags') or [])}개)를 저장했습니다."
+                    "message": f"{ep.upper()} 유튜브 SEO 설명 · 챕터 · 메타태그({len(pkg.get('tags') or [])}개)를 실시간 저장했습니다."
+                })
+
+            if path == PREFIX + "/api/ep/confirm_seo_item":
+                ep = data.get("ep") or ""
+                item = str(data.get("item") or "all")
+                val = bool(data.get("val", True))
+                if not C.valid_ep(ep) or item not in ("description", "tags", "comment", "all"):
+                    return self._send_json({"ok": False, "error": "회차 또는 SEO 항목이 올바르지 않습니다."})
+                if any(data.get(k) is not None for k in ("description", "tags", "comment")):
+                    G.save_custom_youtube_seo(
+                        ep,
+                        description=data.get("description"),
+                        tags=data.get("tags"),
+                        comment=data.get("comment"),
+                    )
+                meta = G.get_meta(ep)
+                scfm = meta.setdefault("seo_confirms", {"description": False, "tags": False, "comment": False})
+                if item == "all":
+                    for k in ("description", "tags", "comment"):
+                        scfm[k] = val
+                else:
+                    scfm[item] = val
+                G.save_meta(ep, meta)
+                lbl_map = {"description": "설명란·챕터", "tags": "검색 메타태그", "comment": "고정 첫 댓글", "all": "SEO 3개 전체"}
+                done_cnt = sum(1 for k in ("description", "tags", "comment") if scfm.get(k))
+                return self._send_json({
+                    "ok": True,
+                    "seo_confirms": scfm,
+                    "done_cnt": done_cnt,
+                    "message": f"{lbl_map[item]} {'컨펌 완료!' if val else '컨펌 해제됨.'} (SEO {done_cnt}/3 컨펌됨)"
                 })
 
             if path == PREFIX + "/api/ep/select_title":
