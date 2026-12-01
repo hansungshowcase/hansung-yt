@@ -55,6 +55,10 @@ ENGINEERING_JARGON_WORDS = (
     "밀시트", "오스테나이트", "열전달계수", "증발온도", "엔탈피", "ΔT",
 )
 
+UNCHECKABLE_FACTORY_WORDS = (
+    "동파이프", "구리 파이프", "알루미늄 파이프", "스텐 304", "스텐 430", "SUS304", "STS304", "SUS430", "STS430",
+)
+
 CONTRAST_RE = re.compile(r"(가|이) 아니라 |이 아닌 ")
 FORBIDDEN_PUNCT = ("—", "…", "~")
 
@@ -241,6 +245,10 @@ def inspect_text_violations(dialogue_txt, full_section_txt="", is_buying_guide=N
             issues.append(f"구매 정보 편에 사용·청소·설치 요령 혼입: {', '.join(found_usage)}")
 
     if route is not None:
+        if route.intent_mode == "NEW_BUYING":
+            found_fac = [w for w in UNCHECKABLE_FACTORY_WORDS if w in dialogue_txt]
+            if found_fac:
+                issues.append(f"소비자 확인 불가 공장 내부 자재 언급(실제 구매 전 고민하는 선택지로 교체할 것): {', '.join(found_fac)}")
         if route.forbid_used_market and "중고" in dialogue_txt:
             issues.append("주제 이탈: 신품 구매·관리 편에 '중고' 언급 혼입 금지")
         if route.cross_banned:
@@ -276,11 +284,17 @@ def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
             if len(QUANT_DENSITY_RE.findall(dlg)) < 2:
                 iss.append("본론 정량 수치·규격 밀도 부족(물타기 의심 — 검증된 규격·비용·치수 기준 최소 2개 이상 포함 필요)")
 
-        if idx == len(blocks) - 3 and dlg and "한 번에 정리해 볼게요" not in dlg:
-            iss.append("구독 유도 마지막에 '그럼 오늘 내용, 한 번에 정리해 볼게요.' 브릿지 필요")
+        if idx == len(blocks) - 3 and dlg:
+            if "한 번에 정리해 볼게요" not in dlg:
+                iss.append("구독 유도 마지막에 '그럼 오늘 내용, 한 번에 정리해 볼게요.' 브릿지 필요")
+            if "가게 평수" in dlg or "매장 평수" in dlg:
+                iss.append("구독 유도에 어색한 매장 평수 댓글 요구 포함(채널 실전 정보 가치 안내로 교체할 것)")
 
         if idx == len(blocks) - 2 and dlg and len(dlg) < 320:
             iss.append(f"내용 정리 설명 부족({len(dlg)}자 < 320자 — 용어 나열식 축약 금지, 처음 보는 사람도 내용 정리만 듣고 전체 핵심과 이유가 이해되게 풀어서 정리할 것)")
+
+        if idx == len(blocks) - 1 and dlg and len(dlg) < 90:
+            iss.append(f"마무리 멘트 감동·공감 부족({len(dlg)}자 < 90자 — 건조한 한 줄 인사 대신 창업·장사 준비하는 대표님 마음에 공감하고 응원하는 따뜻한 마무리 필수)")
 
         if iss:
             section_issues[idx] = iss

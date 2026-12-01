@@ -17,9 +17,9 @@
   "auto_edit_on_confirm": false,
   "skills_prompt_injected": true,
   "confirm": {
-    "title": false,
+    "title": true,
     "thumb": true,
-    "script": false
+    "script": true
   },
   "title_candidates": [
     "정육쇼케이스 모르고 계약하면 두 번 돈 씁니다, 업자가 먼저 보라는 '4가지'",
@@ -81,7 +81,10 @@
     "2": true,
     "3": true,
     "4": true,
-    "5": true
+    "5": true,
+    "6": true,
+    "8": true,
+    "7": true
   },
   "section_feedbacks": {},
   "youtube_metadata": {

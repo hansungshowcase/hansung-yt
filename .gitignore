@@ -11,7 +11,12 @@ __pycache__/
 *.WAV
 *.mp3
 *.MP3
+!webapp/assets/bgm/*.mp3
+!webapp/assets/sfx/*.mp3
+!webapp/assets/sfx/*.wav
 *.m4a
+.env
+.env.local
 source/drive_*/
 source/stills/
 source/all_audio.wav
@@ -28,4 +33,9 @@ webapp/logs/
 webapp/state/youtube_oauth_persist.json
 webapp/state/*.lock
 episodes/*/work/scenes/*/motion_card.mp4
+episodes/*/work/scenes/
+episodes/*/work/tts/
+episodes/*/work/stt/
+episodes/*/work/audio/
+episodes/*/work/logs/
 episodes/*/work/timeline/
