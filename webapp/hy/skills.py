@@ -786,8 +786,8 @@ def build_youtube_metadata_from_skills(
         f"{hash_line}"
     )
     comment = (
-        f"대표님 매장은 현재 어떤 평수와 판매 방식으로 준비(또는 운영) 중이신가요?\n"
-        f"'{kw}' 관련해서 비교 중인 사양이나 고민되는 조건을 댓글로 남겨주시면 다음 영상에서 실전 기준으로 정리해 드리겠습니다."
+        f"'{kw}' 알아보시면서 가장 헷갈렸던 기준이나 다음 영상에서 다뤄줬으면 하는 주제가 있다면 편하게 댓글로 남겨 주세요.\n"
+        f"현장에서 바로 쓰실 수 있는 실전 기준으로 쉽게 정리해 드리겠습니다."
     )
     return {
         "skill": "youtube-publishing-and-metadata (INDEX) · social-seo · hashtag-strategy",

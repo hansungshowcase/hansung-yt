@@ -446,8 +446,8 @@ def build_video_metadata(ep):
 
     desc = str(sk_meta.get("description") or "").strip()
     comment = str(sk_meta.get("comment") or "").strip() or (
-        f"대표님 매장은 현재 어떤 평수와 판매 방식으로 준비(또는 운영) 중이신가요?\n"
-        f"'{kw}' 관련해서 고민 중인 사양이나 매장 조건을 댓글로 남겨주시면 다음 영상에서 실전 기준으로 정리해 드리겠습니다."
+        f"'{kw}' 알아보시면서 가장 헷갈렸던 기준이나 다음 영상에서 다뤄줬으면 하는 주제가 있다면 편하게 댓글로 남겨 주세요.\n"
+        f"현장에서 바로 쓰실 수 있는 실전 기준으로 쉽게 정리해 드리겠습니다."
     )
     tags = G._normalize_tags_within_limit(sk_meta.get("tags") or [], fallback_tags=[kw, "업소용 쇼케이스", "업소용 냉장고"])
     chapters = list(sk_meta.get("chapters") or [])
