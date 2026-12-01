@@ -39,9 +39,10 @@ cd hansung-yt
   - Ubuntu/Debian: `sudo apt install ffmpeg`
 - **한글 폰트 / BGM / 효과음**: `webapp/fonts/` (Pretendard · GmarketSans) 및 `webapp/assets/` (Mixkit Free License BGM/SFX)에 프로젝트 내부 번들링 완료되어 별도 복사 불필요
 
-## 같은 Wi-Fi / 사내망 다른 PC·모바일에서 접속하기
-`.env`에서 아래 한 줄만 변경한 뒤 재실행하면 같은 네트워크의 다른 PC·스마트폰에서도 접속할 수 있습니다:
-```env
-HANSUNG_HOST=0.0.0.0
-```
-접속 주소: `http://<실행PC의_내부IP>:47870/hansung`
+## 렌더 전용 PC(아래 PC)에서 돌리고 다른 PC에서 접속하기 (추천)
+렌더 전용 PC에서 **`start_render_pc.bat`** 를 더블클릭하면 자동으로:
+1. `.env`에 `HANSUNG_HOST=0.0.0.0` 설정
+2. Windows 방화벽 TCP `47870` 인바운드 규칙 자동 등록 (최초 1회)
+3. 서버 기동 후 **다른 PC(편집 PC/스마트폰)에서 바로 입력할 사내망 접속 주소(`http://<내부IP>:47870/hansung`)** 를 화면에 표시합니다.
+
+*(수동 설정 시 `.env`에 `HANSUNG_HOST=0.0.0.0`만 추가 후 재실행하면 됩니다.)*
