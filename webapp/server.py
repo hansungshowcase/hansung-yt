@@ -397,7 +397,7 @@ function updateSeoTagStats(){
   var st=document.getElementById('seo_tag_stat');
   if(!el||!st)return;
   var raw=el.value||'';
-  var arr=raw.split(/[,\n]+/).map(function(x){return x.trim();}).filter(Boolean);
+  var arr=raw.split(/[,\\r\\n]+/).map(function(x){return x.trim();}).filter(Boolean);
   var chars=arr.join(',').length;
   st.textContent=arr.length+'개 · '+chars+' / 500자';
   st.style.color=(chars>480)?'#ff9d9d':'#9cc2ff';
