@@ -497,8 +497,8 @@ function _syncScriptConfirmDom(doneCnt, totalSecs, allSecsOk){
   var allBtn=document.getElementById('btn_confirm_all_script');
   if(allBtn){
     allBtn.setAttribute('data-confirmed', allSecsOk?'1':'0');
-    allBtn.className=(allSecsOk?'ok':'pri')+' sm';
-    allBtn.textContent=allSecsOk?'전체 확정됨':'전체 파트 확정';
+    allBtn.className=(allSecsOk?'ok':'sm');
+    allBtn.textContent=allSecsOk?'✓ 전체 파트 확정됨 (해제)':'전체 파트 한 번에 확정';
   }
   window._cScript = !!allSecsOk;
   _syncProduceBtnsDom();
@@ -508,10 +508,15 @@ async function toggleSectionConfirm(btn, ep, idx, totalSecs){
   var curOk = btn.getAttribute('data-confirmed') === '1';
   var nextVal = !curOk;
   var card = document.getElementById('sec_card_'+idx);
+  var bd = document.getElementById('sec_bd_'+idx);
   btn.setAttribute('data-confirmed', nextVal ? '1' : '0');
-  btn.className = 'sec-cfm-pill' + (nextVal ? ' ok' : '');
-  btn.textContent = nextVal ? '✓ 확정' : ('파트 '+(idx+1)+' 확정');
+  btn.className = (nextVal ? 'ok' : 'pri') + ' sm';
+  btn.textContent = nextVal ? '✓ 컨펌됨 (해제)' : '✓ 이 파트 컨펌';
   if(card) card.classList.toggle('done', nextVal);
+  if(bd){
+    bd.className = 'status-chip ' + (nextVal ? 'ok' : 'wait');
+    bd.textContent = nextVal ? '✓ 컨펌 완료' : ('파트 '+(idx+1)+'/'+totalSecs);
+  }
   var allBtns = document.querySelectorAll('[id^="btn_sec_cfm_"]');
   var domDone = 0;
   allBtns.forEach(function(b){ if(b.getAttribute('data-confirmed')==='1') domDone++; });
@@ -520,13 +525,21 @@ async function toggleSectionConfirm(btn, ep, idx, totalSecs){
   var j = await api(P+'/api/ep/confirm_section', {ep:ep, section_idx:idx, val:nextVal}, null);
   if(!j || !j.ok){
     btn.setAttribute('data-confirmed', curOk ? '1' : '0');
-    btn.className = 'sec-cfm-pill' + (curOk ? ' ok' : '');
-    btn.textContent = curOk ? '✓ 확정' : ('파트 '+(idx+1)+' 확정');
+    btn.className = (curOk ? 'ok' : 'pri') + ' sm';
+    btn.textContent = curOk ? '✓ 컨펌됨 (해제)' : '✓ 이 파트 컨펌';
     if(card) card.classList.toggle('done', curOk);
+    if(bd){
+      bd.className = 'status-chip ' + (curOk ? 'ok' : 'wait');
+      bd.textContent = curOk ? '✓ 컨펌 완료' : ('파트 '+(idx+1)+'/'+totalSecs);
+    }
     return;
   }
   if(typeof j.done_cnt === 'number'){
     _syncScriptConfirmDom(j.done_cnt, j.total_secs||totalSecs, !!j.all_secs_ok);
+  }
+  if(j.started_pipeline){
+    window._prodWasRunning = true;
+    safeReload(null, true);
   }
 }
 async function toggleAllScriptConfirm(btn, ep, autoEdit){
@@ -536,14 +549,23 @@ async function toggleAllScriptConfirm(btn, ep, autoEdit){
   var totalSecs = allBtns.length;
   allBtns.forEach(function(b, i){
     b.setAttribute('data-confirmed', nextVal ? '1' : '0');
-    b.className = 'sec-cfm-pill' + (nextVal ? ' ok' : '');
-    b.textContent = nextVal ? '✓ 확정' : ('파트 '+(i+1)+' 확정');
+    b.className = (nextVal ? 'ok' : 'pri') + ' sm';
+    b.textContent = nextVal ? '✓ 컨펌됨 (해제)' : '✓ 이 파트 컨펌';
     var card = document.getElementById('sec_card_'+i);
+    var bd = document.getElementById('sec_bd_'+i);
     if(card) card.classList.toggle('done', nextVal);
+    if(bd){
+      bd.className = 'status-chip ' + (nextVal ? 'ok' : 'wait');
+      bd.textContent = nextVal ? '✓ 컨펌 완료' : ('파트 '+(i+1)+'/'+totalSecs);
+    }
   });
   _syncScriptConfirmDom(nextVal ? totalSecs : 0, totalSecs, nextVal);
   var j = await api(P+'/api/ep/confirm_part', {ep:ep, part:'script', val:nextVal, auto_edit:autoEdit}, null);
-  if(!j || !j.ok){ safeReload(); }
+  if(!j || !j.ok){ safeReload(); return; }
+  if(j.started_pipeline){
+    window._prodWasRunning = true;
+    safeReload(null, true);
+  }
 }
 function selectThumbVariant(ep, vid){
   var doUnlock = false;
@@ -1587,16 +1609,19 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         <div class="sec-card {'done' if is_sec_ok else ''}" id="sec_card_{idx}">
           <div class="sec-top">
             <div class="row" style="gap:8px">
-              <button type="button" id="btn_sec_cfm_{idx}" data-confirmed="{'1' if is_sec_ok else '0'}" class="sec-cfm-pill {'ok' if is_sec_ok else ''}" onclick="toggleSectionConfirm(this,'{esc(ep)}',{idx},{len(sec_blocks)})">
-                {'✓ 확정' if is_sec_ok else f'파트 {idx+1} 확정'}
-              </button>
+              <span id="sec_bd_{idx}" class="status-chip {'ok' if is_sec_ok else 'wait'}">{'✓ 컨펌 완료' if is_sec_ok else f'파트 {idx+1}/{len(sec_blocks)}'}</span>
               <h3 class="sec-title">{esc(first_ln)}</h3>
             </div>
-            <button type="button" class="ghost" onclick="toggleSecEdit({idx})">수정</button>
+            <div class="row" style="gap:6px">
+              <button type="button" class="sm" onclick="toggleSecEdit({idx},'ai')">💬 부분 피드백 재작업</button>
+              <button type="button" class="sm" onclick="toggleSecEdit({idx},'dir')">✏ 직접 수정</button>
+              <button type="button" id="btn_sec_cfm_{idx}" data-confirmed="{'1' if is_sec_ok else '0'}" class="{'ok' if is_sec_ok else 'pri'} sm" onclick="toggleSectionConfirm(this,'{esc(ep)}',{idx},{len(sec_blocks)})">
+                {'✓ 컨펌됨 (해제)' if is_sec_ok else '✓ 이 파트 컨펌'}
+              </button>
+            </div>
           </div>
           {last_fb_html}
-          <div>{rendered_blk}</div>
-          <div id="sec_edit_{idx}" class="sec-edit-panel">
+          <div id="sec_edit_{idx}" class="sec-edit-panel" style="margin-top:0;margin-bottom:10px">
             <div class="sec-edit-tabs">
               <button type="button" id="tab_ai_{idx}" class="sec-tab on" onclick="toggleSecEdit({idx},'ai')">AI 부분 수정</button>
               <button type="button" id="tab_dir_{idx}" class="sec-tab" onclick="toggleSecEdit({idx},'dir')">직접 고치기</button>
@@ -1605,16 +1630,17 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
             <div id="fbbox_{idx}">
               <div class="row" style="gap:8px">
                 <input type="text" id="fbinp_{idx}" placeholder="예: 가격 차이 예시를 넣어 더 쉽게 설명해줘" style="flex:1;min-height:38px;margin:0">
-                <button type="button" class="pri sm" onclick="var v=document.getElementById('fbinp_{idx}').value.trim();if(!v){{toast('수정 요청 내용을 입력해 주세요',true);return;}}this.disabled=true;this.textContent='수정 중...';toast('해당 파트만 다시 작성 중입니다...');api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},instruction:v}},'reload')">AI 수정 반영</button>
+                <button type="button" class="pri sm" onclick="var v=document.getElementById('fbinp_{idx}').value.trim();if(!v){{toast('수정 요청 내용을 입력해 주세요',true);return;}}this.disabled=true;this.textContent='수정 중...';toast('해당 파트만 다시 작성 중입니다...');api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},instruction:v}},'reload')">🔄 이 파트만 재작업</button>
               </div>
             </div>
             <div id="pfix_{idx}" style="display:none">
               <textarea id="pfix_inp_{idx}" style="min-height:110px;margin:0">{esc(cur_say_txt)}</textarea>
               <div class="row" style="justify-content:flex-end;margin-top:8px">
-                <button type="button" class="pri sm" onclick="var v=document.getElementById('pfix_inp_{idx}').value.trim();if(!v){{toast('내용을 입력해 주세요',true);return;}}api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},direct_text:v,instruction:v}},'reload')">직접 수정 저장</button>
+                <button type="button" class="pri sm" onclick="var v=document.getElementById('pfix_inp_{idx}').value.trim();if(!v){{toast('내용을 입력해 주세요',true);return;}}api(P+'/api/ep/partial_fix',{{ep:'{esc(ep)}',section_idx:{idx},direct_text:v,instruction:v}},'reload')">✓ 직접 수정 저장</button>
               </div>
             </div>
           </div>
+          <div>{rendered_blk}</div>
         </div>
         """)
 
@@ -1855,13 +1881,16 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     </div>
     """
 
-    # Auto-collapse confirmed steps (01, 02, 03) so 04 Video + Feedback fits right on the first screen!
+    # Auto-collapse confirmed steps (01, 02, 03) so current unconfirmed step (or 04 Video once 01-03 are done) sits right on screen!
     title_open = "" if c_title else "open"
     thumb_open = "" if c_thumb else "open"
     script_open = "" if c_script else "open"
-    # Only auto-scroll when specifically targeting SEO/upload (when video is already top-of-screen due to collapsed 01-03)
-    should_focus_scroll = bool(focus_anchor) and not (focus_anchor == "sec-video" and c_title and c_thumb and c_script)
-    focus_js = f"window.addEventListener('DOMContentLoaded',function(){{var t=document.getElementById('{esc(focus_anchor)}');if(t)setTimeout(function(){{t.scrollIntoView({{behavior:'smooth'}});}},80);}});" if should_focus_scroll else ""
+    # Never auto-scroll past unconfirmed 01/02/03 steps to sec-video; only scroll to sec-video if 01-03 are all confirmed or rendering/final exists
+    effective_anchor = focus_anchor
+    if focus_anchor == "sec-video" and not (c_title and c_thumb and c_script) and not any_running and not s["has_final"]:
+        effective_anchor = ""
+    should_focus_scroll = bool(effective_anchor) and not (effective_anchor == "sec-video" and c_title and c_thumb and c_script)
+    focus_js = f"window.addEventListener('DOMContentLoaded',function(){{var t=document.getElementById('{esc(effective_anchor)}');if(t)setTimeout(function(){{t.scrollIntoView({{behavior:'smooth'}});}},80);}});" if should_focus_scroll else ""
 
     all_pre_cfm = bool(c_title and c_thumb and c_script)
     script_prod_btn_html = (
@@ -1969,11 +1998,14 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         </div>
       </summary>
       <div class="step-body">
-        <div class="row" style="justify-content:space-between;margin-bottom:10px">
-          <button type="button" id="btn_font_xl" class="ghost" onclick="toggleScriptFontSize()">글자 크게</button>
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
           <div class="row" style="gap:8px">
-            <button type="button" id="btn_confirm_all_script" data-confirmed="{'1' if c_script else '0'}" class="{'ok' if c_script else 'pri'} sm" onclick="toggleAllScriptConfirm(this,'{esc(ep)}',{auto_edit_js})">
-              {"전체 확정됨" if c_script else "전체 파트 확정"}
+            <span class="muted" style="font-size:13px">아래 각 파트 우측의 <b>[✓ 이 파트 컨펌]</b>으로 부분마다 하나씩 확정하거나 피드백으로 부분 재작업할 수 있습니다.</span>
+            <button type="button" id="btn_font_xl" class="ghost" onclick="toggleScriptFontSize()">글자 크게</button>
+          </div>
+          <div class="row" style="gap:8px">
+            <button type="button" id="btn_confirm_all_script" data-confirmed="{'1' if c_script else '0'}" class="{'ok' if c_script else ''} sm" onclick="toggleAllScriptConfirm(this,'{esc(ep)}',{auto_edit_js})">
+              {"✓ 전체 파트 확정됨 (해제)" if c_script else "전체 파트 한 번에 확정"}
             </button>
             {script_prod_btn_html}
           </div>
@@ -2722,6 +2754,7 @@ class Handler(BaseHTTPRequestHandler):
                 cfm["script"] = all_secs_ok
                 G.save_meta(ep, meta)
                 auto_msg = ""
+                started_pipeline = False
                 all_ready = bool(cfm.get("title") and cfm.get("thumb") and cfm.get("script"))
                 if all_ready:
                     E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 전체 파트 컨펌 완료")
@@ -2730,6 +2763,7 @@ class Handler(BaseHTTPRequestHandler):
                     if C.get_automation_config().get("auto_edit_on_confirm", True):
                         ok_p, p_msg = S.start_pipeline(ep, 1)
                         if ok_p:
+                            started_pipeline = True
                             auto_msg += f" → {p_msg}"
                 elif not all_secs_ok and E.summary(ep)["status"] == "컨펌 완료":
                     E.set_status(ep, "컨펌 대기", f"대본 파트 {sec_idx+1} 컨펌 해제됨")
@@ -2741,6 +2775,7 @@ class Handler(BaseHTTPRequestHandler):
                     "total_secs": total_secs,
                     "all_secs_ok": all_secs_ok,
                     "all_ready": all_ready,
+                    "started_pipeline": started_pipeline,
                     "message": f"파트 {sec_idx+1} {'컨펌 완료!' if val else '컨펌 해제됨.'} (전체 {done_cnt}/{total_secs}개 파트 컨펌됨){auto_msg}"
                 })
 

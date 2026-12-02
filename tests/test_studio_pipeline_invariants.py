@@ -121,6 +121,17 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         self.assertEqual(set(picked), set(sharp_loss_titles))
         self.assertTrue(all(x["has_loss_aversion"] and not x["is_noun_ending"] and not x["ai_smells"] for x in scored))
 
+    def test_per_section_script_confirm_buttons_visible_and_no_premature_scroll(self):
+        html = SRV.render_produce("ep02")
+        self.assertIn('id="btn_sec_cfm_0"', html)
+        self.assertIn("이 파트 컨펌", html)
+        self.assertIn("💬 부분 피드백 재작업", html)
+        self.assertIn("✏ 직접 수정", html)
+        # 미확정 대본 상태에서 페이지 로드시 sec-video 로 자동 스크롤하지 않아야 함
+        meta = G.get_meta("ep02")
+        if not (meta.get("confirm") or {}).get("script"):
+            self.assertNotIn("DOMContentLoaded", html.split("window._prodWasRunning")[1].split("function startFullOrderedProduce")[0])
+
 
 if __name__ == "__main__":
     unittest.main()
