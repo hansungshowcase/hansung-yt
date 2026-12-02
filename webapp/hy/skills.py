@@ -746,6 +746,192 @@ def _extract_script_seo_tags(title: str, keyword: str, full_script_text: str) ->
     return out
 
 
+DEFAULT_PINNED_COMMENT = (
+    "👉 카카오톡 문의\n"
+    "https://pf.kakao.com/_wxlvAn/friend\n\n"
+    "👉 홈페이지 바로가기\n"
+    "https://hansungshowcase.kr/"
+)
+
+
+def _wrap_ko_sentence(sent: str, target_len: int = 38, max_len: int = 46) -> list[str]:
+    """단일 한글 문장을 의미 단위(절·쉼표) 기준으로 1~3줄로 자연스럽게 줄바꿈한다."""
+    sent = sent.strip()
+    if not sent:
+        return []
+    if len(sent) <= max_len:
+        return [sent]
+    parts = [p.strip() for p in re.split(r"(?<=,)\s+|(?<=고)\s+|(?<=며)\s+|(?<=면)\s+|(?<=지만)\s+", sent) if p.strip()]
+    lines: list[str] = []
+    buf = ""
+    for p in parts:
+        cand = (buf + " " + p).strip() if buf else p
+        if len(cand) <= max_len:
+            buf = cand
+        else:
+            if buf:
+                lines.append(buf)
+            if len(p) <= max_len:
+                buf = p
+            else:
+                words = p.split()
+                wbuf = ""
+                for wd in words:
+                    wc = (wbuf + " " + wd).strip() if wbuf else wd
+                    if len(wc) <= target_len or not wbuf:
+                        wbuf = wc
+                    else:
+                        lines.append(wbuf)
+                        wbuf = wd
+                buf = wbuf
+    if buf:
+        lines.append(buf)
+    return [ln for ln in lines if ln]
+
+
+def format_youtube_description_readable(desc: str) -> str:
+    """타임라인 챕터를 제외한 모든 유튜브 설명란 문단을 문장 완결성을 지키는 2~3줄 단위 끊어쓰기로 정돈한다."""
+    txt = str(desc or "").replace("\r\n", "\n").strip()
+    if not txt:
+        return ""
+
+    raw_lines = [ln.rstrip() for ln in txt.split("\n")]
+    out_blocks: list[str] = []
+    i = 0
+    n = len(raw_lines)
+
+    while i < n:
+        ln = raw_lines[i].strip()
+        if not ln:
+            i += 1
+            continue
+
+        # 1) [타임라인 챕터] / [타임스탬프 챕터] 블록은 유튜브 챕터 인식을 위해 줄붙임 그대로 보존
+        if re.match(r"^\[(?:타임라인|타임스탬프)[^\]]*\]$", ln):
+            chap_lines = [ln]
+            i += 1
+            while i < n:
+                cl = raw_lines[i].strip()
+                if not cl:
+                    i += 1
+                    if len(chap_lines) > 1:
+                        break
+                    continue
+                if re.match(r"^\d{1,2}:\d{2}(?::\d{2})?\s+", cl):
+                    chap_lines.append(cl)
+                    i += 1
+                else:
+                    break
+            out_blocks.append("\n".join(chap_lines))
+            continue
+
+        # 2) 단독 타임스탬프 목록
+        if re.match(r"^\d{1,2}:\d{2}(?::\d{2})?\s+", ln):
+            chap_lines = []
+            while i < n and re.match(r"^\d{1,2}:\d{2}(?::\d{2})?\s+", raw_lines[i].strip()):
+                chap_lines.append(raw_lines[i].strip())
+                i += 1
+            out_blocks.append("\n".join(chap_lines))
+            continue
+
+        # 3) 하단 해시태그 블록 (3개씩 2줄 이내로 보기 좋게 줄바꿈)
+        if ln.startswith("#") and all(tok.startswith("#") for tok in ln.split()):
+            tags: list[str] = []
+            while i < n and raw_lines[i].strip().startswith("#"):
+                tags.extend(t for t in raw_lines[i].strip().split() if t.startswith("#"))
+                i += 1
+            uniq_tags = list(dict.fromkeys(tags))
+            tag_rows = [" ".join(uniq_tags[k:k + 3]) for k in range(0, len(uniq_tags), 3)]
+            out_blocks.append("\n".join(tag_rows))
+            continue
+
+        # 4) 섹션 헤더 ([영상 핵심 정리] 등)
+        if re.match(r"^\[[^\]]+\]$", ln):
+            out_blocks.append(ln)
+            i += 1
+            continue
+
+        # 5) 체크 포인트(✔ / •) 블록: 긴 항목은 2~3줄 소단락으로, 짧은 항목은 2~3줄씩 묶어 배치
+        if ln.startswith(("✔", "✓", "•")):
+            short_group: list[str] = []
+            while i < n and raw_lines[i].strip().startswith(("✔", "✓", "•")):
+                bl = raw_lines[i].strip()
+                i += 1
+                # 이미 바로 아래에 이어지는 설명 줄(비어 있지 않고 새 기호/헤더가 아닌 줄)이 있으면 함께 수집
+                cont_lines: list[str] = []
+                while i < n:
+                    nxt = raw_lines[i].strip()
+                    if not nxt or nxt.startswith(("✔", "✓", "•", "#", "[")) or re.match(r"^\d{1,2}:\d{2}(?::\d{2})?\s+", nxt):
+                        break
+                    cont_lines.append(nxt)
+                    i += 1
+                if cont_lines:
+                    if short_group:
+                        out_blocks.append("\n".join(short_group))
+                        short_group = []
+                    wrapped_cont: list[str] = []
+                    for cl_item in cont_lines:
+                        wrapped_cont.extend(_wrap_ko_sentence(cl_item, target_len=38, max_len=46))
+                    out_blocks.append("\n".join([bl] + wrapped_cont[:2] if len(wrapped_cont) <= 2 else [bl, wrapped_cont[0], " ".join(wrapped_cont[1:])]))
+                elif ":" in bl and len(bl) > 44:
+                    head_p, body_p = bl.split(":", 1)
+                    if short_group:
+                        out_blocks.append("\n".join(short_group))
+                        short_group = []
+                    wrapped_body = _wrap_ko_sentence(body_p.strip(), target_len=36, max_len=45)
+                    if len(wrapped_body) <= 2:
+                        stanza = [head_p.strip()] + wrapped_body
+                    else:
+                        # 본문이 3줄 이상이면 2줄로 균등 분할해 총 3줄(제목 1줄 + 설명 2줄) 유지
+                        full_b = body_p.strip()
+                        mid = len(full_b) // 2
+                        sp_pos = full_b.find(" ", mid)
+                        if sp_pos == -1:
+                            sp_pos = mid
+                        stanza = [head_p.strip(), full_b[:sp_pos].strip(), full_b[sp_pos:].strip()]
+                    out_blocks.append("\n".join(stanza))
+                elif len(bl) > 48:
+                    if short_group:
+                        out_blocks.append("\n".join(short_group))
+                        short_group = []
+                    wrapped = _wrap_ko_sentence(bl, target_len=38, max_len=46)
+                    out_blocks.append("\n".join(wrapped[:3]))
+                else:
+                    short_group.append(bl)
+                    if len(short_group) == 3:
+                        out_blocks.append("\n".join(short_group))
+                        short_group = []
+            if short_group:
+                out_blocks.append("\n".join(short_group))
+            continue
+
+        # 6) 일반 설명 문단: 문장 중간이 끊기지 않게 문장 단위로 묶어 2~3줄 단락 구성
+        joined_para = []
+        while i < n:
+            cur = raw_lines[i].strip()
+            if not cur or re.match(r"^\[[^\]]+\]$", cur) or cur.startswith(("✔", "✓", "•", "#")) or re.match(r"^\d{1,2}:\d{2}(?::\d{2})?\s+", cur):
+                break
+            joined_para.append(cur)
+            i += 1
+        full_para = " ".join(joined_para)
+        sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", full_para) if s.strip()]
+        stanza_acc: list[str] = []
+        for s in sents:
+            s_lines = _wrap_ko_sentence(s, target_len=38, max_len=46)
+            if stanza_acc and len(stanza_acc) + len(s_lines) > 3:
+                out_blocks.append("\n".join(stanza_acc))
+                stanza_acc = list(s_lines[:3])
+            else:
+                stanza_acc.extend(s_lines[:3])
+            if len(stanza_acc) >= 2:
+                out_blocks.append("\n".join(stanza_acc))
+                stanza_acc = []
+        if stanza_acc:
+            out_blocks.append("\n".join(stanza_acc))
+
+    return "\n\n".join(b for b in out_blocks if b.strip()).strip()
+
+
 def build_youtube_metadata_from_skills(
     ep: str,
     title: str,
@@ -777,23 +963,22 @@ def build_youtube_metadata_from_skills(
 
     above_fold = (
         f"{clean_t}\n"
-        f"'{kw}'를 준비하시는 대표님들이 겉모습과 가격표만 보고 손해 보지 않도록, 현장에서 꼭 따져야 할 핵심 기준만 깔끔하게 정리했습니다."
+        f"'{kw}'를 준비하시는 대표님들이 겉모습과 가격표만 보고 손해 보지 않도록,\n"
+        f"현장에서 꼭 따져야 할 핵심 기준만 깔끔하게 정리했습니다."
     )
     takeaway_block = "\n".join(body_bullets[:5]) if body_bullets else f"✔ {kw} 핵심 사양과 매장별 선택 기준 총정리"
     chapter_block = "\n".join(chapters)
     hashtags = [f"#{re.sub(r'[^가-힣A-Za-z0-9]', '', t)}" for t in tags[:6] if re.sub(r'[^가-힣A-Za-z0-9]', '', t)]
     hash_line = " ".join(dict.fromkeys(hashtags))
 
-    description = (
+    raw_description = (
         f"{above_fold}\n\n"
         f"[영상 핵심 정리]\n{takeaway_block}\n\n"
         f"[타임라인 챕터]\n{chapter_block}\n\n"
         f"{hash_line}"
     )
-    comment = (
-        f"'{kw}' 알아보시면서 가장 헷갈렸던 기준이나 다음 영상에서 다뤄줬으면 하는 주제가 있다면 편하게 댓글로 남겨 주세요.\n"
-        f"현장에서 바로 쓰실 수 있는 실전 기준으로 쉽게 정리해 드리겠습니다."
-    )
+    description = format_youtube_description_readable(raw_description)
+    comment = DEFAULT_PINNED_COMMENT
     return {
         "skill": "youtube-publishing-and-metadata (INDEX) · social-seo · hashtag-strategy",
         "primary_keyword": kw,

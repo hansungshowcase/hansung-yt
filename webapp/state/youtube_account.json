@@ -1,32 +1,29 @@
 {
-  "mode": "oauth",
+  "mode": "posty",
   "posty_connected": true,
   "posty_channels": [
     {
-      "id": "cmwbacgbj0111r29k2n7rhw81",
-      "title": "로직남",
-      "custom_url": "@logicnam_ai",
-      "thumbnail": "https://media.posty.hu/eCFqrTrAmk.jpg",
+      "id": "cmx5eiii20084p88w3j269de3",
+      "title": "쇼케이스 연구소",
+      "custom_url": "@hansungshowcase",
+      "thumbnail": "https://media.posty.hu/LynSGAGEm6.jpg",
       "needs_reconnect": false,
-      "is_logicnam": true
+      "account_email": "qhdl30@gmail.com",
+      "is_logicnam": false
     }
   ],
-  "selected_posty_channel_id": "",
+  "selected_posty_channel_id": "cmx5eiii20084p88w3j269de3",
   "connected": true,
-  "has_oauth_app": true,
-  "app_source": "hansung-youtube-oauth",
-  "channel": {
-    "channel_id": "UCindc6qHWqPr2A1fyaJOHXg",
-    "title": "한성쇼케이스",
-    "custom_url": "@한성쇼케이스",
-    "description": "한성이 만드는 모든 제품은\n매장을 바꾸고,\n고객의 삶을 바꾼다.\n\n\n모두가 한성 쇼케이스를 선택하는 이유!\n\n■ 모던하고 고급스러운 디자인\n■ 국내 유일 전국 A/S 수리 가능\n■ 저소음 고성능 파워 콤프 탑재\n\n\n잘 만든 쇼케이스는 \n매장을 바꿉니다. \n\nMADE BY HANSUNG\n\n본사 사무실 : 031-986-2458\n\n",
-    "thumbnail": "https://yt3.ggpht.com/90tnfu8dZL9LLWSYhZQnr8wfxS5p7xWzZEGna7Kl8dyxIHN_D_-QcLeHn8fuOXipmPw1CFyRcQ=s240-c-k-c0x00ffffff-no-rj",
-    "subscriber_count": "21200",
-    "video_count": "182",
-    "view_count": "609052"
-  },
-  "scope": "https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.upload",
   "has_upload_scope": true,
-  "note": "연결됨: 한성쇼케이스 (@한성쇼케이스)",
-  "checked_at": "2026-12-01 20:38"
+  "channel": {
+    "channel_id": "cmx5eiii20084p88w3j269de3",
+    "title": "쇼케이스 연구소",
+    "custom_url": "@hansungshowcase",
+    "thumbnail": "https://media.posty.hu/LynSGAGEm6.jpg",
+    "account_email": "qhdl30@gmail.com",
+    "via": "Posty",
+    "is_logicnam": false
+  },
+  "note": "Posty 연결됨 · 업로드 채널: 쇼케이스 연구소 (@hansungshowcase)",
+  "checked_at": "2026-12-02 14:33"
 }

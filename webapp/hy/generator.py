@@ -44,6 +44,7 @@ _EP_LOCK = threading.Lock()
 PRIMARY_WRITER_MODEL = "gemini-4-carbon"
 STRUCTURED_CRITIC_MODEL = "gemini-4-neon"
 CLAUDE_FALLBACK_MODEL = "claude-opus-5-5"
+VIDEO_EDIT_MODEL = CLAUDE_FALLBACK_MODEL
 
 DEFAULT_SCRIPT_MODEL = PRIMARY_WRITER_MODEL
 FALLBACK_SCRIPT_MODEL = CLAUDE_FALLBACK_MODEL
@@ -569,7 +570,7 @@ def _call_claude_cli_only(prompt, sys_msg, model=CLAUDE_FALLBACK_MODEL, schema=N
         "--max-turns", "4" if schema else "2",
         "--tools", "",
         "--append-system-prompt", sys_msg,
-        "--settings", json.dumps({"env": {"CLAUDE_CODE_EFFORT_LEVEL": "high"}}),
+        "--settings", json.dumps({"hooks": {}, "env": {"CLAUDE_CODE_EFFORT_LEVEL": "high"}}),
     ]
     if schema:
         cmd.extend(["--json-schema", json.dumps(schema, ensure_ascii=False, separators=(",", ":"))])
@@ -1269,7 +1270,13 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             "chosen_title": chosen_title,
             "thumb_variants": t_vars[:3],
             "chosen_thumb": "A",
-            "confirm": {"title": False, "thumb": False, "script": False},
+            "confirm": {"title": False, "thumb": False, "script": False, "seo_desc": False, "seo_tags": False, "seo_comm": False},
+            "produce_style_overrides": {
+                "visual_engine": "hf",
+                "narration_tempo": 1.2,
+                "narration_max_gap": 0.14,
+                "narration_section_pause": 0.25,
+            },
             "applied_marketing_skills": {
                 fk: SK.FEATURE_SKILL_MAP[fk]["skills"] for fk in ("research", "title_hook", "thumbnail", "script", "audit")
             },
@@ -1312,7 +1319,10 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             auto_cfg = C.get_automation_config()
             md_done = E.read_script(ep)
             _, sec_blks = _split_blocks_for_auto(md_done)
-            meta["confirm"] = {"title": True, "thumb": True, "script": True}
+            meta["confirm"] = {
+                "title": True, "thumb": True, "script": True,
+                "seo_desc": True, "seo_tags": True, "seo_comm": True,
+            }
             meta["section_confirms"] = {str(i): True for i in range(len(sec_blks))}
             meta["auto_edit_on_confirm"] = True
             save_meta(ep, meta)
@@ -1917,8 +1927,8 @@ def generate_youtube_seo_package(ep, use_llm=True):
 {skill_block}
 
 [작성 기준]
-1. `above_fold_hook`: 유튜브 설명란 맨 위 2~3줄(더보기 접히기 전 노출 구간). 핵심 검색 키워드를 자연스럽게 포함하고 클릭한 대표님이 끝까지 볼 이유를 담백하게 요약하라.
-2. `key_takeaways`: 대본 본론에서 다룬 실제 수치·규격·비교 기준 4~5개 핵심 정리(한 줄씩 깔끔하게).
+1. `above_fold_hook`: 유튜브 설명란 맨 위 도입부. 한 덩어리로 길게 이어 쓰지 말고 1줄 35~42자 내외로 2~3줄씩 끊어서 읽기 편하게 요약하라.
+2. `key_takeaways`: 대본 본론에서 다룬 실제 수치·규격·비교 기준 4~5개 핵심 정리 (`제목: 핵심 설명` 형태로 작성하되 장황하지 않게 작성).
 3. `chapter_labels`: 아래 [0]~[{len(secs_full)-1}] 섹션 각각에 1:1 대응하는 간결하고 클릭하고 싶은 챕터 제목 {len(secs_full)}개 (시간 숫자는 쓰지 말고 제목만).
 4. `seo_tags`: 유튜브 스튜디오 메타태그 15~22개 (대표 핵심 키워드 + 2~3어절 롱테일 검색어 + 대본에 실제 나온 부품/규격/비교 키워드 조합, 쉼표 없이 배열로).
 5. `hashtags`: 설명란 하단 해시태그 5~6개 (예: `#정육쇼케이스`, 공백 없이).
@@ -1950,16 +1960,17 @@ def generate_youtube_seo_package(ep, use_llm=True):
                 hashtags = [h for h in dict.fromkeys(raw_hashes) if len(h) >= 3][:7]
                 if not hashtags:
                     hashtags = base_pkg.get("hashtags") or []
-                comment = _sanitize_seo_text(ai_res.get("pinned_comment") or "") or base_pkg["comment"]
+                comment = SK.DEFAULT_PINNED_COMMENT
 
                 takeaway_block = "\n".join(takeaways[:5]) if takeaways else f"✔ {kw} 핵심 기준 총정리"
                 chapter_block = "\n".join(chapters)
-                description = (
+                raw_description = (
                     f"{hook}\n\n"
                     f"[영상 핵심 정리]\n{takeaway_block}\n\n"
                     f"[타임라인 챕터]\n{chapter_block}\n\n"
                     f"{' '.join(hashtags)}"
                 )
+                description = SK.format_youtube_description_readable(raw_description)
                 base_pkg.update({
                     "description": description,
                     "comment": comment,
@@ -1978,7 +1989,17 @@ def generate_youtube_seo_package(ep, use_llm=True):
 
     meta = get_meta(ep)
     meta["youtube_metadata"] = base_pkg
+    if not meta.get("full_auto"):
+        cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+        cfm["seo_desc"] = False
+        cfm["seo_tags"] = False
+        cfm["seo_comm"] = False
     save_meta(ep, meta)
+    try:
+        from . import youtube as Y
+        Y.embed_seo_metadata_into_media(ep)
+    except Exception:
+        pass
     return base_pkg
 
 
@@ -1991,8 +2012,8 @@ def trigger_youtube_seo_on_confirm(ep):
     return pkg
 
 
-def save_custom_youtube_seo(ep, description="", tags="", comment=""):
-    """웹앱 화면에서 직접 수정한 유튜브 설명란(챕터 포함)·검색 태그·고정 첫 댓글을 meta.json에 저장한다."""
+def save_custom_youtube_seo(ep, description="", tags="", comment="", confirm_updates=None):
+    """웹앱 화면에서 직접 수정한 유튜브 설명란(챕터 포함)·검색 태그·고정 첫 댓글 및 SEO 컨펌 상태를 meta.json에 저장한다."""
     if not C.valid_ep(ep):
         raise ValueError(f"존재하지 않는 회차입니다: {ep}")
     meta = get_meta(ep)
@@ -2014,7 +2035,17 @@ def save_custom_youtube_seo(ep, description="", tags="", comment=""):
     yt_meta["updated_at"] = C.now_ko()
     yt_meta["seo_mode"] = "custom_edited"
     meta["youtube_metadata"] = yt_meta
+    if isinstance(confirm_updates, dict):
+        cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+        for k, v in confirm_updates.items():
+            if k in ("seo_desc", "seo_tags", "seo_comm"):
+                cfm[k] = bool(v)
     save_meta(ep, meta)
+    try:
+        from . import youtube as Y
+        Y.embed_seo_metadata_into_media(ep)
+    except Exception:
+        pass
     return yt_meta
 
 
@@ -2061,4 +2092,9 @@ def sync_youtube_chapter_timings(ep):
     yt_meta["updated_at"] = C.now_ko()
     meta["youtube_metadata"] = yt_meta
     save_meta(ep, meta)
+    try:
+        from . import youtube as Y
+        Y.embed_seo_metadata_into_media(ep)
+    except Exception:
+        pass
     return yt_meta

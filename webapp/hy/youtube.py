@@ -5,10 +5,13 @@
   대표님이 버튼 한 번으로 한성쇼케이스 유튜브 계정 로그인(OAuth 동의)만 하면 refresh_token 이 발급·저장되게 한다.
 """
 import datetime as dt
+import email.utils
 import http.client
 import json
 import os
 import re
+import shutil
+import struct
 import subprocess
 import time
 import urllib.error
@@ -25,6 +28,8 @@ from . import generator as G
 POSTY_API_BASE = "https://api.posty.hu"
 POSTY_CHANNELS_URL = "https://posty.hu/csatornak-kezeles"
 LOGICNAM_YT_POSTY_ID = "cmwbacgbj0111r29k2n7rhw81"  # 로직남 본채널 실수 업로드 방지 식별자
+HANSUNG_YT_POSTY_ID = "cmx5eiii20084p88w3j269de3"   # qhdl30@gmail.com 연동 쇼케이스 연구소(@hansungshowcase)
+HANSUNG_YT_GOOGLE_EMAIL = "qhdl30@gmail.com"
 POSTY_MCP_PREFIX = "mcp__plugin_posty_posty__"
 
 CRED_SERVICE = "hansung-youtube-oauth"
@@ -63,8 +68,7 @@ def cred_set(service, user, secret_val):
         return False
     try:
         r = subprocess.run(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(C.CRED_PS1), "set", service, user],
-            input=str(secret_val).strip(),
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(C.CRED_PS1), "set", service, user, str(secret_val).strip()],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
         )
         return r.returncode == 0
@@ -129,8 +133,18 @@ def _fetch_my_channel(access_token):
 
 
 _YT_MEM_CACHE = {"at": 0.0, "data": None}
-_POSTY_KEY_CACHE = {"loaded": False, "read_key": "", "up_key": ""}
+_POSTY_KEY_CACHE = {"loaded": False, "read_key": "", "up_key": "", "post_key": ""}
 _POSTY_LIST_CACHE = {"at": 0.0, "res": None}
+
+
+def _load_posty_keys():
+    if not _POSTY_KEY_CACHE["loaded"]:
+        hs_key = C.cred_get("posty", "hansung-yt") or ""
+        _POSTY_KEY_CACHE["post_key"] = hs_key
+        _POSTY_KEY_CACHE["read_key"] = hs_key or C.cred_get("posty", "health-read") or ""
+        _POSTY_KEY_CACHE["up_key"] = hs_key or C.cred_get("posty", "api") or ""
+        _POSTY_KEY_CACHE["loaded"] = True
+    return _POSTY_KEY_CACHE
 
 
 def _posty_get_integrations(force=False):
@@ -138,12 +152,9 @@ def _posty_get_integrations(force=False):
     now = time.time()
     if not force and _POSTY_LIST_CACHE["res"] is not None and (now - _POSTY_LIST_CACHE["at"] < 120):
         return _POSTY_LIST_CACHE["res"]
-    if not _POSTY_KEY_CACHE["loaded"]:
-        _POSTY_KEY_CACHE["read_key"] = C.cred_get("posty", "health-read") or ""
-        _POSTY_KEY_CACHE["up_key"] = C.cred_get("posty", "api") or ""
-        _POSTY_KEY_CACHE["loaded"] = True
-    read_key = _POSTY_KEY_CACHE["read_key"]
-    up_key = _POSTY_KEY_CACHE["up_key"]
+    ks = _load_posty_keys()
+    read_key = ks["read_key"]
+    up_key = ks["up_key"]
     if not read_key:
         res = ([], bool(up_key), "Posty 읽기 키(posty / health-read)가 자격 증명에 없습니다.")
         _POSTY_LIST_CACHE["at"] = now
@@ -166,12 +177,14 @@ def _posty_get_integrations(force=False):
             cid = str(it.get("id") or "")
             if not cid:
                 continue
+            is_hansung = (cid == HANSUNG_YT_POSTY_ID or "hansungshowcase" in str(it.get("profile") or "").lower())
             yt_list.append({
                 "id": cid,
                 "title": str(it.get("name") or it.get("profile") or "YouTube"),
                 "custom_url": str(it.get("profile") or ""),
                 "thumbnail": str(it.get("picture") or ""),
                 "needs_reconnect": bool(it.get("needsReconnect")),
+                "account_email": HANSUNG_YT_GOOGLE_EMAIL if is_hansung else "",
                 "is_logicnam": (cid == LOGICNAM_YT_POSTY_ID or "로직남" in str(it.get("name") or "") or "logicnam" in str(it.get("profile") or "").lower()),
             })
         res = (yt_list, bool(up_key), "")
@@ -216,19 +229,24 @@ def get_account_status(force_check=False):
     yt_channels, has_upload_key, posty_err = _posty_get_integrations(force=force_check)
     posty_account_ok = (not posty_err) and has_upload_key
 
-    # 1) Posty에서 명시적으로 선택한(또는 로직남 외 새로 추가된) 유튜브 채널이 있으면 Posty 모드 사용
+    # 1) Posty에서 명시적으로 선택한(또는 qhdl30@gmail.com 한성쇼케이스) 유튜브 채널이 있으면 Posty 모드 사용
     if posty_account_ok:
         if not selected_id:
-            non_logicnam = [c for c in yt_channels if not c["is_logicnam"] and not c["needs_reconnect"]]
-            if len(non_logicnam) == 1:
-                selected_id = non_logicnam[0]["id"]
+            hs_hit = next((c for c in yt_channels if c["id"] == HANSUNG_YT_POSTY_ID and not c["needs_reconnect"]), None)
+            if hs_hit:
+                selected_id = hs_hit["id"]
+            else:
+                non_logicnam = [c for c in yt_channels if not c["is_logicnam"] and not c["needs_reconnect"]]
+                if len(non_logicnam) == 1:
+                    selected_id = non_logicnam[0]["id"]
         chosen = next((c for c in yt_channels if c["id"] == selected_id), None)
-        if chosen and not chosen.get("needs_reconnect"):
+        if chosen and not chosen.get("needs_reconnect") and not chosen.get("is_logicnam"):
             ch_info = {
                 "channel_id": chosen["id"],
                 "title": chosen["title"],
                 "custom_url": chosen["custom_url"],
                 "thumbnail": chosen["thumbnail"],
+                "account_email": chosen.get("account_email") or "",
                 "via": "Posty",
                 "is_logicnam": chosen["is_logicnam"],
             }
@@ -453,16 +471,16 @@ def build_video_metadata(ep):
         )
 
     desc = str(sk_meta.get("description") or "").strip()
-    comment = str(sk_meta.get("comment") or "").strip() or (
-        f"'{kw}' 알아보시면서 가장 헷갈렸던 기준이나 다음 영상에서 다뤄줬으면 하는 주제가 있다면 편하게 댓글로 남겨 주세요.\n"
-        f"현장에서 바로 쓰실 수 있는 실전 기준으로 쉽게 정리해 드리겠습니다."
-    )
+    if str(sk_meta.get("seo_mode") or "") != "custom_edited":
+        desc = SK.format_youtube_description_readable(desc)
+    comment = str(sk_meta.get("comment") or "").strip() or SK.DEFAULT_PINNED_COMMENT
     tags = G._normalize_tags_within_limit(sk_meta.get("tags") or [], fallback_tags=[kw, "업소용 쇼케이스", "업소용 냉장고"])
     chapters = list(sk_meta.get("chapters") or [])
     timing_source = str(sk_meta.get("timing_source") or ("실측 내레이션 시각 기준" if sec_timings else "대본 분량 추정 시각"))
 
     return {
         "title": title[:100],
+        "keyword": kw,
         "description": desc,
         "comment": comment,
         "tags": tags,
@@ -471,6 +489,288 @@ def build_video_metadata(ep):
         "seo_mode": str(sk_meta.get("seo_mode") or "deterministic"),
         "categoryId": str(sk_meta.get("category_id") or "27"),
     }
+
+
+_MP4_CONTAINER_BOXES = {b"moov", b"trak", b"mdia", b"minf", b"stbl", b"edts", b"dinf"}
+_EMBED_PROBE_CACHE = {}
+
+
+def _xtra_prop_utf16(prop_name, vals):
+    nb = prop_name.encode("ascii")
+    v_parts = bytearray()
+    for v in vals:
+        s_val = str(v or "").strip()
+        if not s_val:
+            continue
+        vb = (s_val + "\x00").encode("utf-16-le")
+        v_parts.extend(struct.pack(">IH", 6 + len(vb), 8) + vb)
+    body = struct.pack(">I", len(nb)) + nb + struct.pack(">I", len(vals)) + bytes(v_parts)
+    return struct.pack(">I", 4 + len(body)) + body
+
+
+def _shift_mp4_chunk_offsets(buf, start, end, delta):
+    pos = start
+    while pos + 8 <= end:
+        sz = struct.unpack_from(">I", buf, pos)[0]
+        bt = bytes(buf[pos + 4:pos + 8])
+        hdr = 8
+        if sz == 1:
+            sz = struct.unpack_from(">Q", buf, pos + 8)[0]
+            hdr = 16
+        elif sz == 0:
+            sz = end - pos
+        if sz < hdr or pos + sz > end:
+            break
+        if bt in _MP4_CONTAINER_BOXES:
+            _shift_mp4_chunk_offsets(buf, pos + hdr, pos + sz, delta)
+        elif bt == b"stco":
+            cnt = struct.unpack_from(">I", buf, pos + hdr + 4)[0]
+            base = pos + hdr + 8
+            for i in range(cnt):
+                old_off = struct.unpack_from(">I", buf, base + i * 4)[0]
+                struct.pack_into(">I", buf, base + i * 4, old_off + delta)
+        elif bt == b"co64":
+            cnt = struct.unpack_from(">I", buf, pos + hdr + 4)[0]
+            base = pos + hdr + 8
+            for i in range(cnt):
+                old_off = struct.unpack_from(">Q", buf, base + i * 8)[0]
+                struct.pack_into(">Q", buf, base + i * 8, old_off + delta)
+        pos += sz
+
+
+def _inject_mp4_xtra_faststart_safe(mp4_p, tags_list, subtitle=""):
+    """MP4 moov/udta 안에 Microsoft Xtra 박스(WM/Category, WM/SubTitle)를 무손실 삽입해 Windows 파일 속성 > 자세히 > 태그에도 표시되게 한다."""
+    raw = bytearray(Path(mp4_p).read_bytes())
+    pos = 0
+    moov_pos, moov_sz, mdat_pos = -1, 0, -1
+    while pos + 8 <= len(raw):
+        sz = struct.unpack_from(">I", raw, pos)[0]
+        bt = bytes(raw[pos + 4:pos + 8])
+        if sz == 1:
+            sz = struct.unpack_from(">Q", raw, pos + 8)[0]
+        elif sz == 0:
+            sz = len(raw) - pos
+        if sz < 8:
+            break
+        if bt == b"moov":
+            moov_pos, moov_sz = pos, sz
+        elif bt == b"mdat" and mdat_pos < 0:
+            mdat_pos = pos
+        pos += sz
+    if moov_pos < 0 or not tags_list:
+        return
+
+    clean_tags = [str(t).strip() for t in tags_list if str(t).strip()]
+    if not clean_tags:
+        return
+    xtra_payload = _xtra_prop_utf16("WM/Category", clean_tags)
+    if subtitle:
+        xtra_payload += _xtra_prop_utf16("WM/SubTitle", [str(subtitle).strip()])
+    xtra_box = struct.pack(">I4s", 8 + len(xtra_payload), b"Xtra") + xtra_payload
+
+    moov_buf = bytearray(raw[moov_pos:moov_pos + moov_sz])
+    c_pos = 8
+    udta_pos, udta_sz = -1, 0
+    while c_pos + 8 <= len(moov_buf):
+        csz = struct.unpack_from(">I", moov_buf, c_pos)[0]
+        cbt = bytes(moov_buf[c_pos + 4:c_pos + 8])
+        if cbt == b"udta":
+            udta_pos, udta_sz = c_pos, csz
+            break
+        if csz < 8:
+            break
+        c_pos += csz
+
+    if udta_pos >= 0:
+        u_children = bytearray()
+        up = udta_pos + 8
+        u_end = udta_pos + udta_sz
+        while up + 8 <= u_end:
+            usz = struct.unpack_from(">I", moov_buf, up)[0]
+            ubt = bytes(moov_buf[up + 4:up + 8])
+            if usz < 8:
+                break
+            if ubt != b"Xtra":
+                u_children.extend(moov_buf[up:up + usz])
+            up += usz
+        new_udta = struct.pack(">I4s", 8 + len(u_children) + len(xtra_box), b"udta") + bytes(u_children) + xtra_box
+        delta = len(new_udta) - udta_sz
+        moov_buf[udta_pos:udta_pos + udta_sz] = new_udta
+    else:
+        new_udta = struct.pack(">I4s", 8 + len(xtra_box), b"udta") + xtra_box
+        delta = len(new_udta)
+        moov_buf.extend(new_udta)
+
+    struct.pack_into(">I", moov_buf, 0, len(moov_buf))
+    if mdat_pos > moov_pos and delta != 0:
+        _shift_mp4_chunk_offsets(moov_buf, 8, len(moov_buf), delta)
+
+    Path(mp4_p).write_bytes(bytes(raw[:moov_pos]) + bytes(moov_buf) + bytes(raw[moov_pos + moov_sz:]))
+
+
+def _embed_jpeg_exif_lossless(jpg_path, title, subject, tags_list, comment):
+    """JPEG 픽셀 재압축 없이 APP1 EXIF 헤더(XPTitle, XPSubject, XPKeywords, XPComment)만 무손실 삽입한다."""
+    p = Path(jpg_path)
+    if not p.exists() or p.stat().st_size < 256:
+        return False
+    data = p.read_bytes()
+    if data[:2] != b"\xff\xd8":
+        return False
+    from PIL import Image
+    exif = Image.Exif()
+    if title:
+        exif[0x9C9B] = (title[:120] + "\x00").encode("utf-16-le")
+    if comment:
+        exif[0x9C9C] = (comment[:240] + "\x00").encode("utf-16-le")
+    if tags_list:
+        exif[0x9C9E] = ("; ".join(tags_list[:25]) + "\x00").encode("utf-16-le")
+    if subject:
+        exif[0x9C9F] = (subject[:120] + "\x00").encode("utf-16-le")
+    exif_bytes = exif.tobytes()  # starts with b'Exif\x00\x00'
+    app1_seg = b"\xff\xe1" + struct.pack(">H", 2 + len(exif_bytes)) + exif_bytes
+
+    # 기존 APP1 Exif 세그먼트만 제거 후 SOI 직후에 무손실 삽입
+    out = bytearray(b"\xff\xd8")
+    out.extend(app1_seg)
+    idx = 2
+    n = len(data)
+    while idx + 4 <= n and data[idx] == 0xFF:
+        marker = data[idx + 1]
+        if marker == 0xDA:  # SOS (Start of Scan) 이후는 이미지 비트스트림 원본 그대로 복사
+            break
+        if marker in (0xD8, 0xD9) or (0xD0 <= marker <= 0xD7):
+            out.extend(data[idx:idx + 2])
+            idx += 2
+            continue
+        seg_len = struct.unpack_from(">H", data, idx + 2)[0]
+        seg_end = idx + 2 + seg_len
+        if not (marker == 0xE1 and data[idx + 4:idx + 10] == b"Exif\x00\x00"):
+            out.extend(data[idx:seg_end])
+        idx = seg_end
+    out.extend(data[idx:])
+    tmp_p = p.with_suffix(".exif_tmp.jpg")
+    tmp_p.write_bytes(bytes(out))
+    os.replace(str(tmp_p), str(p))
+    return True
+
+
+def sync_chosen_thumbnail(ep):
+    """meta.json 의 chosen_thumb(A/B/C) 시안 파일이 항상 episodes/<ep>/thumbnail.jpg 와 일치하도록 동기화한다."""
+    if not C.valid_ep(ep):
+        return None
+    ed = C.ep_dir(ep)
+    meta = G.get_meta(ep)
+    chosen = str(meta.get("chosen_thumb") or "A").strip().upper()
+    src = ed / f"thumbnail_{chosen}.jpg"
+    dst = ed / "thumbnail.jpg"
+    if src.exists():
+        if not dst.exists() or src.read_bytes() != dst.read_bytes():
+            shutil.copy2(str(src), str(dst))
+    return dst if dst.exists() else None
+
+
+def embed_seo_metadata_into_media(ep):
+    """업로드 전 final.mp4(MP4 컨테이너 ilst + Windows Xtra 태그) 및 썸네일 JPG(EXIF XPKeywords) 파일 내부에 보이지 않는 영상 SEO 태그를 무손실 삽입한다."""
+    if not C.valid_ep(ep):
+        return {"ok": False, "mp4_embedded": False, "thumb_embedded": False, "tag_count": 0, "tags": []}
+    sync_chosen_thumbnail(ep)
+    pkg = build_video_metadata(ep)
+    title = str(pkg.get("title") or "").strip()[:100]
+    kw = str(pkg.get("keyword") or title).strip()[:100]
+    desc = str(pkg.get("description") or "").strip()
+    tags = [str(t).strip() for t in (pkg.get("tags") or []) if str(t).strip()]
+    kw_csv = ", ".join(tags)
+    first_para = desc.split("\n\n")[0].replace("\n", " ").strip()[:240] if desc else title
+
+    ed = C.ep_dir(ep)
+    final_mp4 = ed / "final.mp4"
+    mp4_ok = False
+    flags = 0x08000000 if os.name == "nt" else 0
+
+    if final_mp4.exists() and final_mp4.stat().st_size > 10_000 and tags:
+        orig_mtime = final_mp4.stat().st_mtime
+        tmp_mp4 = ed / f"_seo_tag_tmp_{os.getpid()}.mp4"
+        try:
+            subprocess.run(
+                [
+                    C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                    "-i", str(final_mp4), "-map", "0", "-c", "copy", "-movflags", "+faststart",
+                    "-metadata", f"title={title}",
+                    "-metadata", f"subtitle={kw}",
+                    "-metadata", f"keywords={kw_csv}",
+                    "-metadata", f"comment={kw_csv}",
+                    "-metadata", f"description={first_para}",
+                    "-metadata", f"synopsis={desc[:1500]}",
+                    "-metadata", "genre=Education",
+                    "-metadata:s:v:0", "language=kor",
+                    "-metadata:s:a:0", "language=kor",
+                    str(tmp_mp4),
+                ],
+                check=True, env=C.env(), timeout=45, creationflags=flags,
+            )
+            _inject_mp4_xtra_faststart_safe(tmp_mp4, tags, subtitle=kw)
+            os.replace(str(tmp_mp4), str(final_mp4))
+            try:
+                os.utime(str(final_mp4), (orig_mtime, orig_mtime))
+            except Exception:
+                pass
+            _EMBED_PROBE_CACHE.pop(ep, None)
+            mp4_ok = True
+        except Exception:
+            tmp_mp4.unlink(missing_ok=True)
+
+    thumb_ok = False
+    for tn in ("thumbnail.jpg", "thumbnail_A.jpg", "thumbnail_B.jpg", "thumbnail_C.jpg"):
+        tp = ed / tn
+        if tp.exists():
+            try:
+                if _embed_jpeg_exif_lossless(tp, title=title, subject=kw, tags_list=tags, comment=first_para) and tn == "thumbnail.jpg":
+                    thumb_ok = True
+            except Exception:
+                pass
+
+    return {
+        "ok": mp4_ok or thumb_ok,
+        "mp4_embedded": mp4_ok,
+        "thumb_embedded": thumb_ok,
+        "tag_count": len(tags),
+        "tags": tags,
+        "title": title,
+    }
+
+
+def probe_embedded_seo_metadata(ep):
+    """실제 final.mp4 파일 내부 컨테이너에 삽입된 보이지 않는 메타태그(keywords, title 등)를 ffprobe로 실측 검증해 반환한다."""
+    ed = C.ep_dir(ep)
+    final_mp4 = ed / "final.mp4"
+    if not final_mp4.exists() or final_mp4.stat().st_size < 10_000:
+        return {"embedded": False, "tag_count": 0, "keywords": "", "title": ""}
+    st = final_mp4.stat()
+    cache_key = (st.st_mtime_ns, st.st_size)
+    cached = _EMBED_PROBE_CACHE.get(ep)
+    if cached and cached[0] == cache_key:
+        return cached[1]
+    ffprobe = str(Path(C.ffmpeg()).with_name("ffprobe.exe" if os.name == "nt" else "ffprobe"))
+    flags = 0x08000000 if os.name == "nt" else 0
+    try:
+        r = subprocess.run(
+            [ffprobe, "-v", "quiet", "-print_format", "json", "-show_format", str(final_mp4)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, creationflags=flags,
+        )
+        fmt_tags = (json.loads(r.stdout or "{}").get("format") or {}).get("tags") or {}
+        kw_raw = str(fmt_tags.get("keywords") or fmt_tags.get("comment") or "").strip()
+        kw_list = [x.strip() for x in kw_raw.split(",") if x.strip()]
+        res = {
+            "embedded": bool(kw_list),
+            "tag_count": len(kw_list),
+            "keywords": kw_raw,
+            "tags": kw_list,
+            "title": str(fmt_tags.get("title") or "").strip(),
+        }
+    except Exception:
+        res = {"embedded": False, "tag_count": 0, "keywords": "", "tags": [], "title": ""}
+    _EMBED_PROBE_CACHE[ep] = (cache_key, res)
+    return res
 
 
 def get_publish_record(ep):
@@ -546,12 +846,55 @@ def list_publish_history():
     return out
 
 
-def _posty_upload_file_direct(file_path):
-    """Posty 공개 API(POST /public/v1/upload)로 영상(.mp4) 또는 썸네일(.jpg/.png)을 직접 업로드하고 {id, path}를 반환한다."""
-    key = C.cred_get("posty", "api")
+POSTY_MAX_UPLOAD_BYTES = 88 * 1024 * 1024  # Cloudflare 100MB 제한 여유 안전선 (88 MiB)
+
+
+def _ensure_posty_mp4_under_limit(mp4_path, ep=""):
+    """Posty Cloudflare 100MB 업로드 제한(HTTP 413)을 넘지 않도록 >88MiB 영상은 1080p30 고화질 그대로 82MiB 이하로 최적화 후 내부 SEO 태그를 보존한다."""
+    p = Path(mp4_path)
+    if p.suffix.lower() != ".mp4" or not p.exists() or p.stat().st_size <= POSTY_MAX_UPLOAD_BYTES:
+        return p
+    ffprobe = str(Path(C.ffmpeg()).with_name("ffprobe.exe" if os.name == "nt" else "ffprobe"))
+    flags = 0x08000000 if os.name == "nt" else 0
+    dur = 360.0
+    try:
+        r_pr = subprocess.run(
+            [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nk=1:nw=1", str(p)],
+            capture_output=True, text=True, timeout=10, creationflags=flags,
+        )
+        dur = max(30.0, float((r_pr.stdout or "360").strip()))
+    except Exception:
+        pass
+    target_kbps = min(2000, max(900, int((82 * 8 * 1024) / dur) - 196))
+    tmp_opt = p.with_name(f"_posty_opt_{os.getpid()}.mp4")
+    try:
+        subprocess.run(
+            [
+                C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(p), "-map", "0:v:0", "-map", "0:a:0",
+                "-map_metadata", "0",
+                "-c:v", "libx264", "-preset", "fast", "-crf", "21",
+                "-maxrate", f"{target_kbps}k", "-bufsize", f"{target_kbps * 2}k",
+                "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart",
+                str(tmp_opt),
+            ],
+            check=True, env=C.env(), timeout=240, creationflags=flags,
+        )
+        os.replace(str(tmp_opt), str(p))
+        if ep and C.valid_ep(ep):
+            embed_seo_metadata_into_media(ep)
+    finally:
+        tmp_opt.unlink(missing_ok=True)
+    return p
+
+
+def _posty_upload_file_direct(file_path, ep=""):
+    """Posty 공개 API(POST /public/v1/upload)로 영상(.mp4) 또는 썸네일(.jpg/.png)을 직접 업로드하고 {id, path, server_date}를 반환한다."""
+    ks = _load_posty_keys()
+    key = ks["post_key"] or ks["up_key"]
     if not key:
-        raise RuntimeError("Posty 미디어 업로드 키(posty / api)가 자격 증명에 없습니다.")
-    p = Path(file_path)
+        raise RuntimeError("Posty 미디어 업로드 키(posty / hansung-yt)가 자격 증명에 없습니다.")
+    p = _ensure_posty_mp4_under_limit(file_path, ep=ep)
     ext = p.suffix.lower()
     ctype = "video/mp4" if ext == ".mp4" else ("image/png" if ext == ".png" else "image/jpeg")
     data = p.read_bytes()
@@ -590,6 +933,7 @@ def _posty_upload_file_direct(file_path):
         conn.sock.settimeout(max(35, timeout_total - (time.time() - t0)))
         resp = conn.getresponse()
         st_code, raw = resp.status, resp.read()
+        srv_date = resp.getheader("Date") or ""
     finally:
         conn.close()
 
@@ -598,6 +942,7 @@ def _posty_upload_file_direct(file_path):
     js = json.loads(raw.decode("utf-8"))
     if not js.get("id") or not str(js.get("path") or "").startswith("https://"):
         raise RuntimeError("Posty 업로드 응답에 id/path 가 없습니다.")
+    js["_server_date"] = srv_date
     return js
 
 
@@ -617,10 +962,63 @@ def _parse_upload_tags(tags, default_tags):
     return G._normalize_tags_within_limit(raw, fallback_tags=default_tags if not raw else None)
 
 
+def _posty_create_post_rest(post_key, body_dict):
+    """Posty 공개 REST API(POST /public/v1/posts)로 게시물을 즉시 발행한다."""
+    req = urllib.request.Request(
+        POSTY_API_BASE + "/public/v1/posts",
+        data=json.dumps(body_dict, ensure_ascii=False).encode("utf-8"),
+        method="POST",
+        headers={
+            "Authorization": post_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "hansung-yt/1.0 (posty-publish)",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=45) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def _posty_poll_release_url(post_key, post_id, now_utc, max_wait_sec=95):
+    """발행 직후 YouTube 실제 영상 URL(releaseURL)이 생성될 때까지 최대 max_wait_sec 동안 조회한다."""
+    s_iso = (now_utc - dt.timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    e_iso = (now_utc + dt.timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    deadline = time.time() + max_wait_sec
+    last_state = ""
+    while time.time() < deadline:
+        time.sleep(6)
+        try:
+            rq = urllib.request.Request(
+                f"{POSTY_API_BASE}/public/v1/posts?startDate={s_iso}&endDate={e_iso}",
+                headers={"Authorization": post_key, "Accept": "application/json", "User-Agent": "hansung-yt/1.0"},
+            )
+            with urllib.request.urlopen(rq, timeout=12) as rs:
+                d = json.loads(rs.read().decode("utf-8"))
+            posts = d.get("posts") if isinstance(d, dict) else d
+            hit = next((p for p in (posts or []) if str(p.get("id") or "") == str(post_id)), None)
+            if hit:
+                last_state = str(hit.get("state") or "")
+                rel_url = str(hit.get("releaseURL") or "").strip()
+                if rel_url.startswith("http"):
+                    return rel_url, last_state
+                if last_state == "ERROR":
+                    return "", "ERROR"
+        except Exception:
+            pass
+    return "", last_state
+
+
 def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", description="", comment="", tags=None):
-    """Posty API + MCP 플러그인을 통해 지정된 유튜브 채널로 영상 + 1280x720 커스텀 썸네일 + SEO 설명글/챕터/메타태그/첫 댓글을 업로드(즉시 예약)한다."""
-    from . import rules as R
+    """Posty 공식 REST API(POST /public/v1/upload + /public/v1/posts)로 지정된 쇼케이스 연구소 유튜브 채널에 영상·썸네일·SEO 설명·숨김 태그·첫 댓글을 즉시 발행한다."""
+    if channel_info.get("is_logicnam") or channel_info.get("channel_id") == LOGICNAM_YT_POSTY_ID:
+        return False, "안전 차단: 로직남 본채널(@logicnam_ai)로는 한성쇼케이스 영상을 업로드할 수 없습니다."
+    ks = _load_posty_keys()
+    post_key = ks["post_key"]
+    if not post_key:
+        return False, "Posty 발행 전용 API 키(posty / hansung-yt)가 자격 증명에 없습니다."
+
     ed = C.ep_dir(ep)
+    sync_chosen_thumbnail(ep)
     final_mp4 = ed / "final.mp4"
     th_p = ed / "thumbnail.jpg"
     pkg = build_video_metadata(ep)
@@ -644,12 +1042,18 @@ def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", des
     })
 
     try:
-        vid_media = _posty_upload_file_direct(final_mp4)
-        th_media = _posty_upload_file_direct(th_p) if th_p.exists() else None
+        vid_media = _posty_upload_file_direct(final_mp4, ep=ep)
+        th_media = _posty_upload_file_direct(th_p, ep=ep) if th_p.exists() else None
 
-        when_utc = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-        idem_key = f"hansung-{ep}-{int(time.time())}"
+        srv_date_str = vid_media.get("_server_date") or ""
+        try:
+            now_utc = email.utils.parsedate_to_datetime(srv_date_str).astimezone(dt.timezone.utc) if srv_date_str else dt.datetime.now(dt.timezone.utc)
+        except Exception:
+            now_utc = dt.datetime.now(dt.timezone.utc)
+        when_utc = now_utc.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
         yt_settings = {
+            "__type": "youtube",
             "title": up_title,
             "type": privacy,
             "selfDeclaredMadeForKids": "no",
@@ -658,73 +1062,62 @@ def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", des
         if th_media:
             yt_settings["thumbnail"] = {"id": str(th_media["id"]), "path": str(th_media["path"])}
 
-        posts_and_comments = [{
+        main_val = {
             "content": _desc_to_posty_html(up_desc),
-            "attachments": [str(vid_media["path"])],
-        }]
+            "image": [{"id": str(vid_media["id"]), "path": str(vid_media["path"])}],
+        }
+        val_with_comment = [main_val]
         if up_comment:
-            posts_and_comments.append({
+            val_with_comment.append({
                 "content": _desc_to_posty_html(up_comment),
-                "delay": 1,
+                "image": [],
             })
 
-        payload = {
-            "socialPost": [{
-                "integrationId": channel_info["channel_id"],
-                "date": when_utc,
-                "type": "schedule",
-                "postsAndComments": posts_and_comments,
-                "settings": yt_settings,
+        def _make_body(val_list, post_type="now", pub_date=when_utc):
+            return {
+                "type": post_type,
+                "date": pub_date,
                 "shortLink": False,
-            }]
-        }
-        schema = {
-            "type": "object",
-            "properties": {
-                "created": {"type": "boolean"},
-                "post_id": {"type": "string"},
-                "post_url": {"type": "string"},
-                "status": {"type": "string"},
-                "comment_included": {"type": "boolean"},
-                "problems": {"type": "array", "items": {"type": "string"}},
-            },
-            "required": ["created", "problems"],
-        }
-        allowed = ",".join([
-            POSTY_MCP_PREFIX + "get_workspace_context",
-            POSTY_MCP_PREFIX + "preview_post",
-            POSTY_MCP_PREFIX + "create_post",
-        ])
-        prompt = (
-            f"Posty MCP 도구로 유튜브 영상 1건을 업로드 예약한다.\n"
-            f"입력 payload(JSON): {json.dumps(payload, ensure_ascii=False)}\n"
-            f"순서:\n"
-            f"1) {POSTY_MCP_PREFIX}preview_post 를 위 payload(type=schedule) 그대로 호출한다.\n"
-            f"2) 만약 YouTube 댓글(postsAndComments 2번째 항목)이 지원되지 않아 problems가 생기면, 2번째 댓글 항목만 빼고 본문 1개만으로 preview_post를 한 번 더 검증한다.\n"
-            f"3) 여전히 problems 가 있으면 create_post 를 호출하지 말고 created=false 와 problems 를 반환하라.\n"
-            f"4) 문제가 없을 때만 {POSTY_MCP_PREFIX}create_post 를 최종 검증된 payload 그대로, idempotencyKey=\"{idem_key}\" 로 딱 1회 호출하고 created=true, post_id, post_url(있으면), status, comment_included 를 반환하라."
-        )
-        exe = R.find_claude_exe()
-        if not exe:
-            raise RuntimeError("로컬 Claude CLI 실행 파일을 찾을 수 없습니다.")
-        env = dict(C.env(), ENABLE_CLAUDEAI_MCP_SERVERS="false")
-        flags = 0x08000000 if os.name == "nt" else 0
-        r = subprocess.run(
-            [exe, "-p", prompt, "--model", "claude-sonnet-5-5", "--allowedTools", allowed,
-             "--output-format", "json", "--json-schema", json.dumps(schema), "--max-turns", "8"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-            env=env, timeout=240, cwd=str(C.ROOT), creationflags=flags
-        )
-        if r.returncode != 0 or not (r.stdout or "").strip():
-            raise RuntimeError(f"Posty MCP 호출 실패: {(r.stderr or r.stdout or '')[:200]}")
-        js = json.loads(r.stdout.strip())
-        so = js.get("structured_output") or (json.loads(js["result"]) if isinstance(js.get("result"), str) else js)
-        if not so.get("created"):
-            probs = "; ".join(so.get("problems") or ["알 수 없는 검증 오류"])
-            raise RuntimeError(f"Posty 업로드 검증 거절: {probs}")
+                "tags": [],
+                "posts": [{
+                    "integration": {"id": channel_info["channel_id"]},
+                    "value": val_list,
+                    "settings": yt_settings,
+                }],
+            }
 
-        post_id = str(so.get("post_id") or idem_key)
-        post_url = str(so.get("post_url") or "").strip() or "https://posty.hu"
+        comment_included = bool(up_comment)
+        scheduled_fallback_date = ""
+        try:
+            created_res = _posty_create_post_rest(post_key, _make_body(val_with_comment))
+        except urllib.error.HTTPError as he1:
+            err1 = he1.read().decode("utf-8", "replace")
+            m_next_day = re.search(r"next day with room is (\d{4}-\d{2}-\d{2})", err1)
+            if m_next_day:
+                # Posty 공용 YouTube 일일 쿼터 소진 시 다음 쿼터 리셋 직후(08:05 UTC = 00:05 PST)로 자동 예약
+                scheduled_fallback_date = f"{m_next_day.group(1)}T08:05:00.000Z"
+                try:
+                    created_res = _posty_create_post_rest(post_key, _make_body(val_with_comment, "schedule", scheduled_fallback_date))
+                except urllib.error.HTTPError:
+                    comment_included = False
+                    created_res = _posty_create_post_rest(post_key, _make_body([main_val], "schedule", scheduled_fallback_date))
+            elif up_comment and he1.code == 400:
+                comment_included = False
+                created_res = _posty_create_post_rest(post_key, _make_body([main_val]))
+            else:
+                raise RuntimeError(f"HTTP {he1.code}: {err1[:240]}")
+
+        first_item = created_res[0] if isinstance(created_res, list) and created_res else (created_res if isinstance(created_res, dict) else {})
+        post_id = str(first_item.get("postId") or first_item.get("id") or f"hansung-{ep}-{int(time.time())}")
+
+        if scheduled_fallback_date:
+            rel_url, final_state = "", "QUEUE"
+        else:
+            rel_url, final_state = _posty_poll_release_url(post_key, post_id, now_utc, max_wait_sec=90)
+        if final_state == "ERROR":
+            raise RuntimeError("Posty 발행 처리 중 YouTube 측 오류(state=ERROR)가 발생했습니다.")
+
+        post_url = rel_url or "https://posty.hu/naptar"
         save_publish_record(ep, {
             "state": "published",
             "video_id": post_id,
@@ -732,26 +1125,74 @@ def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", des
             "privacy": privacy,
             "published_at": C.now_ko(),
             "thumb_set": bool(th_media),
-            "comment_id": "posty_comment" if so.get("comment_included") else "",
+            "comment_id": "posty_comment" if comment_included else "",
             "via": "Posty",
             "channel_title": channel_info.get("title") or "",
             "error": "",
         })
-        E.set_status(ep, "업로드 완료", f"Posty 유튜브 업로드 예약 완료 ({channel_info.get('title')}, ID: {post_id})")
-        return True, f"{ep.upper()} Posty 유튜브 업로드 완료! (채널: {channel_info.get('title')} · 약 2분 뒤 자동 게시)"
+        priv_ko = {"public": "전체 공개", "unlisted": "일부공개", "private": "비공개"}.get(privacy, privacy)
+        E.set_status(ep, "업로드 완료", f"쇼케이스 연구소 유튜브 {priv_ko} 업로드 완료 ({post_url})")
+        return True, f"{ep.upper()} 유튜브 [{priv_ko}] 업로드 완료! (채널: {channel_info.get('title')} · {post_url})"
+    except urllib.error.HTTPError as he:
+        err_msg = f"HTTP {he.code}: {he.read().decode('utf-8', 'replace')[:220]}"
+        save_publish_record(ep, {"state": "failed", "error": err_msg})
+        return False, f"Posty 유튜브 업로드 오류: {err_msg}"
     except Exception as e:
         save_publish_record(ep, {"state": "failed", "error": str(e)[:200]})
         return False, f"Posty 유튜브 업로드 오류: {e}"
 
 
-def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", comment="", tags=None):
-    """Posty 채널이 연결되어 있으면 Posty 로 업로드하고, 아니면 기존 Google OAuth 로 업로드한다."""
+def get_missing_upload_confirms(ep):
+    """유튜브 업로드 전 반드시 확정되어야 하는 항목(제목·썸네일·대본·완성영상·설명란·검색태그·고정댓글) 중 미완료 목록을 반환한다."""
+    if not C.valid_ep(ep):
+        return ["회차 정보"]
+    meta = G.get_meta(ep)
+    cfm = meta.get("confirm") or {}
+    final_mp4 = C.ep_dir(ep) / "final.mp4"
+    missing = []
+    if not cfm.get("title"):
+        missing.append("제목")
+    if not cfm.get("thumb"):
+        missing.append("썸네일")
+    if not cfm.get("script"):
+        missing.append("대본")
+    if not final_mp4.exists():
+        missing.append("완성 영상(제작 미완료)")
+    if not cfm.get("seo_desc"):
+        missing.append("유튜브 설명란")
+    if not cfm.get("seo_tags"):
+        missing.append("보이지 않는 내부 태그")
+    if not cfm.get("seo_comm"):
+        missing.append("고정 첫 댓글")
+    return missing
+
+
+def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", comment="", tags=None, require_confirm=True):
+    """모든 컨펌이 완료된 경우에만 Posty 채널 또는 Google OAuth 로 업로드한다."""
     if not C.valid_ep(ep):
         return False, "올바른 회차 이름이 아닙니다."
+    meta_ep = G.get_meta(ep)
+    if require_confirm and not meta_ep.get("full_auto"):
+        missing = get_missing_upload_confirms(ep)
+        if missing:
+            return False, f"컨펌되지 않은 항목이 있습니다: {', '.join(missing)} — 먼저 모두 컨펌해 주세요."
     ed = C.ep_dir(ep)
     final_mp4 = ed / "final.mp4"
     if not final_mp4.exists():
         return False, f"{ep.upper()} 의 최종 영상(final.mp4)이 아직 생성되지 않았습니다. 먼저 [제작 8단계]를 완료해 주세요."
+
+    # 업로드 직전 확정된 제목·설명·보이지 않는 내부 SEO 메타태그를 final.mp4 및 thumbnail.jpg 파일 내부에 무손실 동기화 삽입
+    try:
+        if any([title, description, comment, tags is not None]):
+            G.save_custom_youtube_seo(
+                ep,
+                description=description if description else None,
+                tags=tags if tags is not None else None,
+                comment=comment if comment else None,
+            )
+        embed_seo_metadata_into_media(ep)
+    except Exception:
+        pass
 
     st = get_account_status(force_check=True)
     if st.get("mode") == "posty":

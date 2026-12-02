@@ -59,41 +59,64 @@ CSS = """
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg-canvas);color:var(--tx-primary);font:15.5px/1.65 'Pretendard',-apple-system,'Malgun Gothic',sans-serif;padding-top:76px;padding-bottom:72px;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg-canvas);color:var(--tx-primary);font:15.5px/1.65 'Pretendard',-apple-system,'Malgun Gothic',sans-serif;padding-top:60px;padding-bottom:80px;-webkit-font-smoothing:antialiased}
 a{color:var(--accent);text-decoration:none}
 ::-webkit-scrollbar{width:7px;height:7px}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:#2B3040;border-radius:99px}
 ::-webkit-scrollbar-thumb:hover{background:#3F465C}
-.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
-.sec-anchor{scroll-margin-top:76px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+.sec-anchor{scroll-margin-top:68px}
 
-/* 1-Line Slim Sticky Header */
-header.top-bar{position:fixed;top:0;left:0;right:0;z-index:40;height:58px;background:rgba(11,12,15,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--bd-subtle);display:flex;align-items:center}
-header.top-bar .tb-in{max-width:1240px;width:100%;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:nowrap}
-header.top-bar .tb-left{display:flex;align-items:center;gap:8px;flex-shrink:0}
-header.top-bar .lg{font-size:16.5px;font-weight:800;color:var(--tx-primary);white-space:nowrap;letter-spacing:-.02em;margin-right:4px}
-header.top-bar .lg span{color:var(--accent)}
-.jump-nav{display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0}
-.jump-nav::-webkit-scrollbar{display:none}
-.jump-pill{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 11px;border-radius:8px;background:transparent;border:1px solid transparent;color:var(--tx-secondary);font-size:13px;font-weight:600;white-space:nowrap;transition:all .14s;cursor:pointer}
-.jump-pill:hover{background:var(--bg-elevated);color:var(--tx-primary);border-color:var(--bd-subtle)}
-.jump-pill.done{color:#9BE7B2}
-.jump-pill.done .jp-dot{background:#4ADE80}
-.jump-pill.active-ep{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:800}
-.jump-pill.new-ep{background:var(--bg-elevated);border-color:var(--bd-default);color:var(--tx-primary)}
-.jump-pill.new-ep:hover{border-color:var(--accent);color:var(--accent)}
-.jp-dot{width:6px;height:6px;border-radius:99px;background:#4B5268;display:inline-block;flex-shrink:0}
-.conn-ind{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--tx-secondary);white-space:nowrap;padding:4px 10px;border-radius:99px;background:var(--bg-surface);border:1px solid var(--bd-subtle);flex-shrink:0}
-.conn-ind:hover{border-color:var(--bd-strong);color:var(--tx-primary)}
-.conn-dot{width:7px;height:7px;border-radius:99px;display:inline-block;flex-shrink:0}
-.conn-dot.ok{background:#4ADE80;box-shadow:0 0 8px rgba(74,222,128,.5)}
+/* 모바일 상단 슬림 바 (데스크톱에서는 숨김 — 상단 잘림 원천 차단) */
+header.top-mob{position:fixed;top:0;left:0;right:0;z-index:40;height:52px;background:rgba(11,12,15,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--bd-subtle);display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+header.top-mob .lg{font-size:16px;font-weight:800;color:var(--tx-primary);white-space:nowrap}
+header.top-mob .lg span{color:var(--accent)}
+
+/* 좌측 고정 사이드바 (데스크톱 264px 고정, 모바일 하단 바) */
+nav.side{position:fixed;left:0;right:0;bottom:0;z-index:45;background:#0D0F14;border-top:1px solid var(--bd-subtle);display:flex;overflow-x:auto;padding:8px 10px;gap:6px}
+nav.side::-webkit-scrollbar{display:none}
+nav.side .brand,nav.side .sec-lbl,nav.side .side-ep,nav.side .side-acct,nav.side .side-create-btn{display:none}
+nav.side a.nav-it{flex:1 0 auto;min-width:76px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:10px;color:var(--tx-secondary);font-weight:700;font-size:13px;background:var(--bg-surface);border:1px solid var(--bd-subtle);padding:4px 8px;white-space:nowrap}
+nav.side a.nav-it .num-tag{font-size:11px;font-weight:800;color:var(--tx-muted)}
+nav.side a.nav-it .sub{display:none}
+nav.side a.nav-it.done{border-color:var(--ok-bd);color:#B7F4C8}
+nav.side a.nav-it.done .num-tag{color:var(--ok-tx)}
+nav.side a.nav-it.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+nav.side a.nav-it.on .num-tag{color:var(--accent-ink)}
+
+@media(min-width:900px){
+  body{padding-left:264px;padding-top:22px;padding-bottom:48px}
+  header.top-mob{display:none}
+  .sec-anchor{scroll-margin-top:22px}
+  nav.side{top:0;bottom:0;right:auto;width:264px;flex-direction:column;justify-content:flex-start;padding:20px 14px;border-top:0;border-right:1px solid var(--bd-subtle);overflow-y:auto;overflow-x:hidden;background:#0D0F14;gap:6px}
+  nav.side .brand{display:block;padding:2px 6px 14px;border-bottom:1px solid var(--bd-subtle);margin-bottom:4px}
+  nav.side .brand .b-title{font-size:18.5px;font-weight:800;color:var(--tx-primary);letter-spacing:-.025em;display:block}
+  nav.side .brand .b-title span{color:var(--accent)}
+  nav.side .brand .b-sub{display:inline-block;margin-top:5px;font-size:12px;font-weight:700;background:var(--bg-elevated);color:var(--tx-secondary);border:1px solid var(--bd-subtle);padding:2px 9px;border-radius:99px}
+  nav.side .side-create-btn{display:flex;width:100%;min-height:42px;margin:4px 0 6px;font-size:14px}
+  nav.side .sec-lbl{display:block;font-size:12px;font-weight:800;color:var(--tx-muted);padding:10px 6px 3px;letter-spacing:.02em}
+  nav.side a.nav-it{flex:none;width:100%;min-height:44px;flex-direction:row;justify-content:flex-start;gap:9px;padding:0 12px;font-size:14.5px;background:var(--bg-surface);border:1px solid var(--bd-subtle);transition:all .12s}
+  nav.side a.nav-it:hover{background:var(--bg-elevated);border-color:var(--bd-strong);color:var(--tx-primary)}
+  nav.side a.nav-it .num-tag{font-size:12px;min-width:22px;height:22px;border-radius:6px;background:var(--bg-elevated);display:inline-flex;align-items:center;justify-content:center}
+  nav.side a.nav-it.done .num-tag{background:var(--ok-bg);color:var(--ok-tx)}
+  nav.side a.nav-it .sub{display:inline-block;margin-left:auto;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--bg-elevated);color:var(--tx-secondary)}
+  nav.side a.nav-it.done .sub{background:var(--ok-bg);color:var(--ok-tx)}
+  nav.side a.nav-it.on{background:rgba(212,242,90,.12);color:var(--accent);border-color:rgba(212,242,90,.45)}
+  nav.side a.nav-it.on .num-tag{background:var(--accent);color:var(--accent-ink)}
+  nav.side .side-ep{display:block;margin-top:6px;padding-top:10px;border-top:1px solid var(--bd-subtle)}
+  nav.side .side-ep-list{display:flex;flex-wrap:wrap;gap:6px;padding:4px}
+  nav.side .side-ep-list a{min-height:36px;display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:800;padding:4px 12px;border-radius:9px;background:var(--bg-surface);color:var(--tx-secondary);border:1px solid var(--bd-subtle)}
+  nav.side .side-ep-list a:hover{border-color:var(--bd-strong);color:var(--tx-primary)}
+  nav.side .side-ep-list a.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  nav.side .side-acct{display:block;margin-top:auto;padding-top:12px;border-top:1px solid var(--bd-subtle)}
+  .toast{left:calc(50% + 132px)!important}
+}
+
+.conn-dot{width:8px;height:8px;border-radius:99px;display:inline-block;flex-shrink:0}
+.conn-dot.ok{background:#4ADE80;box-shadow:0 0 8px rgba(74,222,128,.55)}
 .conn-dot.warn{background:#FCD34D}
 .conn-dot.err{background:#F87171}
-@media(max-width:860px){
-  .wrap,header.top-bar .tb-in{padding:0 14px}
-  .conn-ind .conn-lbl{display:none}
-}
 
 /* Compact Episode Header Bar */
 .ep-head-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:6px 2px 16px;margin-bottom:4px}
@@ -215,21 +238,28 @@ textarea{min-height:104px;resize:vertical;line-height:1.65}
 .mdh1{font-size:19px;font-weight:800;color:var(--tx-primary);margin-bottom:6px}
 
 /* ④ Video + Feedback Side-by-Side Studio Workspace */
-.video-studio-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:20px;align-items:stretch}
+.video-studio-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:18px;align-items:stretch}
 @media(max-width:960px){.video-studio-grid{grid-template-columns:1fr}}
-.vplayer{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:block;border:1px solid var(--bd-subtle)}
-.feedback-pane{display:flex;flex-direction:column;background:var(--bg-input);border:1px solid var(--bd-subtle);border-radius:12px;padding:16px}
-.feedback-pane textarea{flex:1;min-height:150px;margin:8px 0 12px;font-size:14.5px;background:var(--bg-surface)}
+.vplayer{width:100%;aspect-ratio:16/9;max-height:52vh;object-fit:contain;background:#000;border-radius:10px;display:block;border:1px solid var(--bd-subtle)}
+.feedback-pane{display:flex;flex-direction:column;background:var(--bg-input);border:1px solid var(--bd-subtle);border-radius:12px;padding:15px}
+.feedback-pane textarea{flex:1;min-height:115px;margin:8px 0 10px;font-size:14.5px;background:var(--bg-surface)}
 
 /* ⑤ SEO & Upload Clean Grid */
 .seo-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:stretch;margin-top:12px}
 @media(max-width:860px){.seo-grid{grid-template-columns:1fr}}
-.seo-col{display:flex;flex-direction:column;gap:10px}
-.seo-field{display:flex;flex-direction:column;flex:1}
-.seo-field textarea{flex:1;margin:4px 0 0;font-size:14px}
-.field-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.field-lbl{font-size:13px;font-weight:700;color:var(--tx-secondary)}
+.seo-col{display:flex;flex-direction:column;gap:12px}
+.seo-field{display:flex;flex-direction:column;flex:1;background:var(--bg-surface);border:1px solid var(--bd-subtle);border-left:3px solid var(--warn-tx);border-radius:10px;padding:12px 14px;transition:border-color .14s}
+.seo-field.done{border-left-color:#4ADE80}
+.seo-field textarea{flex:1;margin:8px 0 0;font-size:14px}
+.field-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.field-lbl{font-size:13.5px;font-weight:700;color:var(--tx-primary)}
 .upload-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--bd-subtle)}
+button.btn-unready{background:var(--warn-bg);color:var(--warn-tx);border:1px solid var(--warn-bd);font-weight:700}
+button.btn-unready:hover:not(:disabled){background:rgba(245,158,11,.20);border-color:#FCD34D}
+.cfm-modal-bg{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px}
+.cfm-modal{width:100%;max-width:440px;background:var(--bg-surface);border:1.5px solid var(--warn-bd);border-radius:16px;padding:22px 24px;box-shadow:0 24px 60px rgba(0,0,0,.75)}
+.cfm-modal h3{margin:0 0 8px;font-size:18px;font-weight:800;color:var(--warn-tx)}
+.cfm-modal ul{margin:12px 0 16px;padding:12px 16px 12px 32px;background:var(--bg-input);border:1px solid var(--bd-subtle);border-radius:10px;color:var(--tx-primary);font-size:15px;font-weight:700;line-height:1.75}
 
 /* Drive Picker Drawer */
 .drv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;max-height:340px;overflow:auto;padding:10px;background:var(--bg-input);border:1px solid var(--bd-subtle);border-radius:12px;margin:8px 0}
@@ -364,6 +394,7 @@ function _syncScriptConfirmDom(doneCnt, totalSecs, allSecsOk){
       }
     }
   });
+  if(typeof _syncSeoAndUploadDom === 'function') _syncSeoAndUploadDom();
 }
 async function toggleSectionConfirm(btn, ep, idx, totalSecs){
   var curOk = btn.getAttribute('data-confirmed') === '1';
@@ -532,7 +563,190 @@ function openGoogleOAuthPopup(ev){
   toast('구글 로그인 창이 열렸습니다. 연결할 유튜브 계정을 선택해 주세요.');
   return false;
 }
+var _SEO_PART_LABELS = {
+  seo_desc: '설명란',
+  seo_tags: '내부 태그',
+  seo_comm: '고정 댓글'
+};
+function _getMissingUploadConfirms(){
+  var m = [];
+  if(!window._cTitle) m.push({label:'제목', targetId:'sec-title'});
+  if(!window._cThumb) m.push({label:'썸네일', targetId:'sec-thumb'});
+  if(!window._cScript) m.push({label:'대본', targetId:'sec-script'});
+  if(!window._hasFinal) m.push({label:'완성 영상 (제작 미완료)', targetId:'sec-video'});
+  if(!window._cSeoDesc) m.push({label:'유튜브 설명란', targetId:'seo_card_seo_desc'});
+  if(!window._cSeoTags) m.push({label:'보이지 않는 내부 태그', targetId:'seo_card_seo_tags'});
+  if(!window._cSeoComm) m.push({label:'고정 첫 댓글', targetId:'seo_card_seo_comm'});
+  return m;
+}
+function _syncSeoAndUploadDom(){
+  var seoDone = (window._cSeoDesc?1:0) + (window._cSeoTags?1:0) + (window._cSeoComm?1:0);
+  var allSeoOk = (seoDone === 3);
+  var cntBd = document.getElementById('seo_cnt_bd');
+  if(cntBd){
+    cntBd.textContent = '컨펌 ' + seoDone + '/3';
+    cntBd.className = 'status-chip ' + (allSeoOk ? 'ok' : 'wait');
+  }
+  var allBtn = document.getElementById('btn_confirm_all_seo');
+  if(allBtn){
+    allBtn.setAttribute('data-confirmed', allSeoOk ? '1' : '0');
+    allBtn.className = (allSeoOk ? 'ok' : 'pri') + ' sm';
+    allBtn.textContent = allSeoOk ? '✓ SEO 전체 컨펌됨' : 'SEO 전체 컨펌';
+  }
+  var stepNum = document.getElementById('seo_step_num');
+  if(stepNum){
+    stepNum.className = 'step-num ' + ((window._alreadyPublished || allSeoOk) ? 'ok' : (window._hasFinal ? 'cur' : ''));
+  }
+  var navSeo = document.getElementById('nav_seo_it');
+  var navSub = document.getElementById('nav_seo_sub');
+  if(navSeo && !window._alreadyPublished){
+    navSeo.classList.toggle('done', allSeoOk);
+  }
+  if(navSub && !window._alreadyPublished){
+    navSub.textContent = allSeoOk ? '컨펌완료' : ('컨펌 ' + seoDone + '/3');
+  }
+  ['seo_desc', 'seo_tags', 'seo_comm'].forEach(function(k){
+    var ok = !!(k==='seo_desc' ? window._cSeoDesc : (k==='seo_tags' ? window._cSeoTags : window._cSeoComm));
+    var btn = document.getElementById('btn_seo_cfm_' + k);
+    var card = document.getElementById('seo_card_' + k);
+    var lbl = _SEO_PART_LABELS[k] || k;
+    if(btn){
+      btn.setAttribute('data-confirmed', ok ? '1' : '0');
+      btn.className = 'sec-cfm-pill' + (ok ? ' ok' : '');
+      btn.textContent = ok ? ('✓ ' + lbl + ' 컨펌됨') : (lbl + ' 컨펌');
+    }
+    if(card) card.classList.toggle('done', ok);
+  });
+  var missing = _getMissingUploadConfirms();
+  var hint = document.getElementById('upload_ready_hint');
+  if(hint){
+    if(missing.length === 0){
+      hint.innerHTML = "<b style='color:var(--ok-tx)'>✓ 전 항목 컨펌 완료</b> · " + (window._finalMetaSummary || '완성 영상') + " · 유튜브 일괄 업로드 준비됨";
+    } else {
+      var names = missing.map(function(x){ return x.label; }).join(' · ');
+      hint.innerHTML = "<b style='color:var(--warn-tx)'>⚠ 미컨펌 항목: " + names + "</b> <span style='color:var(--tx-muted)'>(모두 컨펌해야 업로드 가능)</span>";
+    }
+  }
+  var upBtn = document.getElementById('btn_yt_upload');
+  if(upBtn){
+    if(missing.length === 0){
+      upBtn.className = 'pri';
+      upBtn.textContent = window._alreadyPublished ? '유튜브 다시 업로드' : '유튜브에 바로 업로드';
+    } else {
+      upBtn.className = 'btn-unready';
+      upBtn.textContent = '🔒 컨펌 완료 후 업로드';
+    }
+  }
+}
+async function toggleSeoConfirm(btn, ep, part){
+  var curOk = btn.getAttribute('data-confirmed') === '1';
+  var nextVal = !curOk;
+  if(part === 'seo_desc') window._cSeoDesc = nextVal;
+  else if(part === 'seo_tags') window._cSeoTags = nextVal;
+  else if(part === 'seo_comm') window._cSeoComm = nextVal;
+  _syncSeoAndUploadDom();
+  var dEl = document.getElementById('ep_seo_desc');
+  var gEl = document.getElementById('ep_seo_tags');
+  var cEl = document.getElementById('ep_seo_comm');
+  var j = await api(P+'/api/ep/confirm_seo', {
+    ep: ep,
+    part: part,
+    val: nextVal,
+    description: dEl ? dEl.value : null,
+    tags: gEl ? gEl.value : null,
+    comment: cEl ? cEl.value : null
+  }, null);
+  if(!j || !j.ok){
+    if(part === 'seo_desc') window._cSeoDesc = curOk;
+    else if(part === 'seo_tags') window._cSeoTags = curOk;
+    else if(part === 'seo_comm') window._cSeoComm = curOk;
+    _syncSeoAndUploadDom();
+    return;
+  }
+  if(typeof j.embedded_count === 'number' && j.embedded_count > 0){
+    var eb = document.getElementById('mp4_embed_status');
+    if(eb) eb.innerHTML = '✓ <b>final.mp4 · thumbnail.jpg</b> 파일 내부 숨김 속성(메타데이터) + 유튜브 스튜디오 숨김 태그 <b>' + j.embedded_count + '개</b> 삽입 완료';
+  }
+}
+async function toggleAllSeoConfirm(btn, ep){
+  var curOk = btn.getAttribute('data-confirmed') === '1';
+  var nextVal = !curOk;
+  window._cSeoDesc = nextVal;
+  window._cSeoTags = nextVal;
+  window._cSeoComm = nextVal;
+  _syncSeoAndUploadDom();
+  var dEl = document.getElementById('ep_seo_desc');
+  var gEl = document.getElementById('ep_seo_tags');
+  var cEl = document.getElementById('ep_seo_comm');
+  var j = await api(P+'/api/ep/confirm_seo', {
+    ep: ep,
+    part: 'all',
+    val: nextVal,
+    description: dEl ? dEl.value : null,
+    tags: gEl ? gEl.value : null,
+    comment: cEl ? cEl.value : null
+  }, null);
+  if(!j || !j.ok){
+    window._cSeoDesc = curOk;
+    window._cSeoTags = curOk;
+    window._cSeoComm = curOk;
+    _syncSeoAndUploadDom();
+  }
+}
+function onSeoFieldInput(ep, part){
+  var wasOk = (part==='seo_desc' ? window._cSeoDesc : (part==='seo_tags' ? window._cSeoTags : window._cSeoComm));
+  if(!wasOk) return;
+  if(part === 'seo_desc') window._cSeoDesc = false;
+  else if(part === 'seo_tags') window._cSeoTags = false;
+  else if(part === 'seo_comm') window._cSeoComm = false;
+  _syncSeoAndUploadDom();
+  window._seoDirtyTimers = window._seoDirtyTimers || {};
+  clearTimeout(window._seoDirtyTimers[part]);
+  window._seoDirtyTimers[part] = setTimeout(function(){
+    fetch(P+'/api/ep/confirm_seo', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ep: ep, part: part, val: false, silent: true})
+    }).catch(function(){});
+  }, 400);
+}
+function showMissingConfirmModal(missingItems){
+  window._lastMissingTarget = missingItems.length ? missingItems[0].targetId : '';
+  var names = missingItems.map(function(x){ return x.label; });
+  toast('컨펌 안 된 항목이 있습니다: ' + names.join(', '), true);
+  var modal = document.getElementById('cfm_alert_modal');
+  var listEl = document.getElementById('cfm_alert_list');
+  if(modal && listEl){
+    listEl.innerHTML = '';
+    missingItems.forEach(function(it){
+      var li = document.createElement('li');
+      li.textContent = it.label + ' — 컨펌 안 됨';
+      listEl.appendChild(li);
+    });
+    modal.style.display = 'flex';
+  } else {
+    alert('다음 항목이 컨펌되어 있지 않습니다:\\n\\n• ' + names.join('\\n• ') + '\\n\\n모두 컨펌한 뒤 업로드해 주세요.');
+  }
+}
+function closeMissingConfirmModal(goToTarget){
+  var modal = document.getElementById('cfm_alert_modal');
+  if(modal) modal.style.display = 'none';
+  if(goToTarget && window._lastMissingTarget){
+    var el = document.getElementById(window._lastMissingTarget);
+    if(el){
+      if(el.tagName === 'DETAILS') el.open = true;
+      var parDet = el.closest && el.closest('details.step-card');
+      if(parDet) parDet.open = true;
+      el.scrollIntoView({behavior:'smooth', block:'center'});
+    }
+  }
+}
 async function publishToYoutube(ep){
+  var missing = _getMissingUploadConfirms();
+  if(missing.length > 0){
+    showMissingConfirmModal(missing);
+    return;
+  }
   var privEl=document.getElementById('yt_priv_'+ep);
   var priv=privEl?privEl.value:'unlisted';
   var privKo={'unlisted':'검수용 일부공개','private':'나만 보기(비공개)','public':'전체 공개'}[priv]||priv;
@@ -590,23 +804,55 @@ def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
     meta = G.get_meta(cur_ep) if eps else {}
     cfm = meta.get("confirm") or {}
     rec = Y.get_publish_record(cur_ep) if eps else {}
+    st_list = S.get_stages_state(cur_ep) if eps else []
+    any_run = any(x.get("state") == "running" for x in st_list)
 
     yt_st = Y.get_account_status(force_check=False)
     yt_ok = bool(yt_st.get("connected"))
     posty_ok = bool(yt_st.get("posty_connected"))
     yt_ch = yt_st.get("channel") or {}
 
-    ep_pills = "".join(
-        f"<a href='{PREFIX}/ep/{esc(e)}/produce' class='jump-pill {'active-ep' if e == cur_ep else ''}'>{esc(e.upper())}</a>"
+    ep_links = "".join(
+        f"<a href='{PREFIX}/ep/{esc(e)}/produce' class='{'on' if e == cur_ep else ''}'>{esc(e.upper())}</a>"
         for e in eps
     )
 
     if yt_ok:
-        conn_pill = f"<a href='#sec-seo-upload' class='conn-ind' title='유튜브 채널 연결됨'><i class='conn-dot ok'></i><span class='conn-lbl'>{esc(yt_ch.get('title') or '채널 연결됨')}</span></a>"
+        acct_email = yt_ch.get("account_email") or "qhdl30@gmail.com"
+        side_acct_box = f"""
+        <div class="side-acct">
+          <a href="#sec-seo-upload" style="display:block;background:var(--bg-surface);border:1px solid var(--ok-bd);border-radius:12px;padding:11px 13px;color:var(--tx-primary)">
+            <div class="row" style="gap:7px">
+              <i class="conn-dot ok"></i>
+              <b style="font-size:13.5px">{esc(yt_ch.get('title') or '쇼케이스 연구소')}</b>
+            </div>
+            <div style="font-size:12px;color:var(--tx-secondary);margin-top:3px">Posty · {esc(acct_email)}</div>
+          </a>
+        </div>
+        """
     elif posty_ok:
-        conn_pill = "<a href='#sec-seo-upload' class='conn-ind' title='업로드 채널을 선택해 주세요'><i class='conn-dot warn'></i><span class='conn-lbl'>채널 선택</span></a>"
+        side_acct_box = """
+        <div class="side-acct">
+          <a href="#sec-seo-upload" style="display:block;background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:12px;padding:11px 13px;color:var(--warn-tx)">
+            <div class="row" style="gap:7px"><i class="conn-dot warn"></i><b style="font-size:13.5px">채널 선택 필요</b></div>
+            <div style="font-size:12px;margin-top:3px">클릭해 업로드 채널을 지정하세요</div>
+          </a>
+        </div>
+        """
     else:
-        conn_pill = "<a href='#sec-seo-upload' class='conn-ind' title='유튜브 연결 필요'><i class='conn-dot err'></i><span class='conn-lbl'>채널 미연결</span></a>"
+        side_acct_box = """
+        <div class="side-acct">
+          <a href="#sec-seo-upload" style="display:block;background:var(--dan-bg);border:1px solid var(--dan-bd);border-radius:12px;padding:11px 13px;color:var(--dan-tx)">
+            <div class="row" style="gap:7px"><i class="conn-dot err"></i><b style="font-size:13.5px">유튜브 미연결</b></div>
+            <div style="font-size:12px;margin-top:3px">클릭해 Posty/Google 연결</div>
+          </a>
+        </div>
+        """
+
+    vid_sub = "제작중" if any_run else ("완성" if cur_sum.get("has_final") else "대기")
+    seo_done_nav = sum([bool(cfm.get("seo_desc")), bool(cfm.get("seo_tags")), bool(cfm.get("seo_comm"))])
+    seo_sub_nav = "완료" if rec.get("url") else ("컨펌완료" if seo_done_nav == 3 else f"컨펌 {seo_done_nav}/3")
+    seo_cls_nav = "done" if (rec.get("url") or seo_done_nav == 3) else ""
 
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -614,24 +860,53 @@ def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
 <title>{esc(title)} · 한성쇼케이스 유튜브</title>
 <style>{CSS}</style>
 </head><body>
-<header class="top-bar">
-  <div class="tb-in">
-    <div class="tb-left">
-      <a href="{PREFIX}" class="lg">한성<span>스튜디오</span></a>
-      {ep_pills}
-      <button type="button" class="jump-pill new-ep" onclick="toggleCreateDrawer()">+ 새 영상</button>
-    </div>
-    <nav class="jump-nav" aria-label="작업 단계">
-      <a href="#sec-title" class="jump-pill {'done' if cfm.get('title') else ''}"><i class="jp-dot"></i>01 제목</a>
-      <a href="#sec-thumb" class="jump-pill {'done' if cfm.get('thumb') else ''}"><i class="jp-dot"></i>02 썸네일</a>
-      <a href="#sec-script" class="jump-pill {'done' if cfm.get('script') else ''}"><i class="jp-dot"></i>03 대본</a>
-      <a href="#sec-video" class="jump-pill {'done' if cur_sum.get('has_final') else ''}"><i class="jp-dot"></i>04 영상</a>
-      <a href="#sec-seo-upload" class="jump-pill {'done' if rec.get('url') else ''}"><i class="jp-dot"></i>05 업로드</a>
-    </nav>
-    {conn_pill}
-  </div>
+<header class="top-mob">
+  <a href="{PREFIX}" class="lg">한성<span>스튜디오</span></a>
+  <button type="button" class="sm pri" onclick="toggleCreateDrawer()">+ 새 영상</button>
 </header>
+<nav class="side" aria-label="스튜디오 사이드바">
+  <div class="brand">
+    <a href="{PREFIX}" class="b-title">한성<span>쇼케이스</span> 유튜브</a>
+    <span class="b-sub">통합 제작 스튜디오</span>
+  </div>
+  <button type="button" class="pri side-create-btn" onclick="toggleCreateDrawer()">+ 새 영상 만들기</button>
+
+  <div class="side-ep">
+    <div class="sec-lbl" style="padding-top:0">작업 회차 선택</div>
+    <div class="side-ep-list">{ep_links}</div>
+  </div>
+
+  <div class="sec-lbl">{esc(cur_ep.upper())} 작업 순서 (한 화면)</div>
+  <a href="#sec-title" class="nav-it {'done' if cfm.get('title') else ''}">
+    <span class="num-tag">01</span><span>제목</span><span class="sub">{'확정' if cfm.get('title') else '대기'}</span>
+  </a>
+  <a href="#sec-thumb" class="nav-it {'done' if cfm.get('thumb') else ''}">
+    <span class="num-tag">02</span><span>썸네일</span><span class="sub">{'확정' if cfm.get('thumb') else '대기'}</span>
+  </a>
+  <a href="#sec-script" class="nav-it {'done' if cfm.get('script') else ''}">
+    <span class="num-tag">03</span><span>대본</span><span class="sub">{'확정' if cfm.get('script') else '대기'}</span>
+  </a>
+  <a href="#sec-video" class="nav-it {'on' if any_run else ('done' if cur_sum.get('has_final') else '')}">
+    <span class="num-tag">04</span><span>완성 영상 · 수정</span><span class="sub">{vid_sub}</span>
+  </a>
+  <a href="#sec-seo-upload" id="nav_seo_it" class="nav-it {seo_cls_nav}">
+    <span class="num-tag">05</span><span>SEO · 업로드</span><span id="nav_seo_sub" class="sub">{seo_sub_nav}</span>
+  </a>
+
+  {side_acct_box}
+</nav>
 <div id="toast" class="toast"></div>
+<div id="cfm_alert_modal" class="cfm-modal-bg" onclick="if(event.target===this)closeMissingConfirmModal(false)">
+  <div class="cfm-modal" role="alertdialog" aria-modal="true">
+    <h3>⚠️ 컨펌되지 않은 항목이 있습니다</h3>
+    <div class="muted" style="font-size:14px">아래 항목을 모두 컨펌하셔야 유튜브 업로드가 진행됩니다.</div>
+    <ul id="cfm_alert_list"></ul>
+    <div class="row" style="justify-content:flex-end;gap:8px">
+      <button type="button" class="sm" onclick="closeMissingConfirmModal(false)">닫기</button>
+      <button type="button" class="pri sm" onclick="closeMissingConfirmModal(true)">미컨펌 항목 확인하러 가기</button>
+    </div>
+  </div>
+</div>
 <div class="wrap">{body_html}</div>
 <script>var P='{PREFIX}';{JS}{poll_js}</script>
 </body></html>"""
@@ -941,12 +1216,24 @@ def _render_posty_and_upload_panel(ep, s, yt_meta):
     elif rec.get("error"):
         pub_status_html = f"<div style='margin-top:10px;color:var(--dan-tx);font-size:13.5px'>최근 업로드 오류: {esc(rec['error'])}</div>"
 
+    missing_up = Y.get_missing_upload_confirms(ep)
+    all_up_ready = (len(missing_up) == 0)
+    final_meta_lbl = (
+        f"{esc(ep.upper())} 완성 영상 ({_fmt_dur_ko(s.get('final_dur_sec'))} · {s['final_mb']:.1f} MB)"
+        if s["has_final"]
+        else f"{esc(ep.upper())} 영상 미완성"
+    )
+    if all_up_ready:
+        hint_html = f"<b style='color:var(--ok-tx)'>✓ 전 항목 컨펌 완료</b> · {final_meta_lbl} · 유튜브 일괄 업로드 준비됨"
+    else:
+        hint_html = f"<b style='color:var(--warn-tx)'>⚠ 미컨펌 항목: {esc(' · '.join(missing_up))}</b> <span style='color:var(--tx-muted)'>(모두 컨펌해야 업로드 가능)</span>"
+
     return f"""
     {conn_box}
     {pub_status_html}
     <div class="upload-bar">
-      <div class="muted" style="font-size:13.5px">
-        {f"<b style='color:var(--tx-primary)'>{esc(ep.upper())} 완성 영상 ({_fmt_dur_ko(s.get('final_dur_sec'))} · {s['final_mb']:.1f} MB)</b> · 확정 썸네일 · SEO 문구 일괄 업로드" if s['has_final'] else "04 영상 렌더링이 완료되면 업로드 버튼이 활성화됩니다."}
+      <div id="upload_ready_hint" class="muted" style="font-size:13.5px">
+        {hint_html}
       </div>
       <div class="row" style="gap:10px;flex-shrink:0">
         <select id="yt_priv_{esc(ep)}" style="min-height:44px;margin:0">
@@ -954,8 +1241,8 @@ def _render_posty_and_upload_panel(ep, s, yt_meta):
           <option value="private" {"selected" if cur_priv=="private" else ""}>비공개</option>
           <option value="public" {"selected" if cur_priv=="public" else ""}>전체 공개</option>
         </select>
-        <button type="button" class="pri" style="min-height:44px;font-size:15px;padding:0 24px" onclick="publishToYoutube('{esc(ep)}')" {"disabled" if not s["has_final"] else ""}>
-          {"유튜브 다시 업로드" if rec.get("url") else ("유튜브에 바로 업로드" if s["has_final"] else "영상 완성 후 업로드 가능")}
+        <button type="button" id="btn_yt_upload" class="{'pri' if all_up_ready else 'btn-unready'}" style="min-height:44px;font-size:15px;padding:0 24px" onclick="publishToYoutube('{esc(ep)}')">
+          {"유튜브 다시 업로드" if (all_up_ready and rec.get("url")) else ("유튜브에 바로 업로드" if all_up_ready else "🔒 컨펌 완료 후 업로드")}
         </button>
       </div>
     </div>
@@ -980,6 +1267,11 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     c_title = bool(cfm.get("title"))
     c_thumb = bool(cfm.get("thumb"))
     c_script = bool(cfm.get("script"))
+    c_seo_desc = bool(cfm.get("seo_desc"))
+    c_seo_tags = bool(cfm.get("seo_tags"))
+    c_seo_comm = bool(cfm.get("seo_comm"))
+    seo_done_cnt = sum([c_seo_desc, c_seo_tags, c_seo_comm])
+    all_seo_ok = (seo_done_cnt == 3)
 
     gen_state = meta.get("gen_state") or "done"
     gen_running = (gen_state == "running")
@@ -1120,7 +1412,8 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     mt_ko = _fmt_mtime_ko(s.get("final_mtime"))
     mins_est = round(s["chars"] / 6.9 / 60, 1) if s["chars"] else 0
     dur_badge_txt = f"{s['chars']:,}자 · 완성 영상 {dur_ko}" if (s["has_final"] and dur_ko) else f"{s['chars']:,}자 · 예상 약 {mins_est}분"
-    poster_attr = f'poster="{PREFIX}/media/{esc(ep)}/thumbnail.jpg?t={int(s["mtime"])}"' if s["has_thumb"] else ""
+    poster_file = f"thumbnail_{chosen_tid}.jpg" if (C.ep_dir(ep) / f"thumbnail_{chosen_tid}.jpg").exists() else "thumbnail.jpg"
+    poster_attr = f'poster="{PREFIX}/media/{esc(ep)}/{poster_file}?t={ts_now}"' if (s["has_thumb"] or (C.ep_dir(ep) / poster_file).exists()) else ""
 
     if any_running:
         run_msg = running_stage["msg"] if running_stage else "영상을 작업하고 있습니다..."
@@ -1209,45 +1502,84 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     )
     posty_upload_block = _render_posty_and_upload_panel(ep, s, yt_meta)
     rec = Y.get_publish_record(ep) or {}
+    emb_info = Y.probe_embedded_seo_metadata(ep) if s["has_final"] else {"embedded": False, "tag_count": 0}
+    if s["has_final"] and not emb_info.get("embedded"):
+        try:
+            Y.embed_seo_metadata_into_media(ep)
+            emb_info = Y.probe_embedded_seo_metadata(ep)
+        except Exception:
+            pass
+    if s["has_final"] and emb_info.get("embedded"):
+        embed_badge_html = (
+            f"<div id='mp4_embed_status' style='margin-top:6px;padding:6px 10px;background:var(--ok-bg);border:1px solid var(--ok-bd);border-radius:7px;font-size:12px;color:var(--ok-tx)'>"
+            f"✓ <b>final.mp4 · thumbnail.jpg</b> 파일 내부 숨김 속성(메타데이터) + 유튜브 스튜디오 숨김 태그 <b>{emb_info['tag_count']}개</b> 삽입됨</div>"
+        )
+    else:
+        embed_badge_html = (
+            "<div id='mp4_embed_status' style='margin-top:6px;padding:6px 10px;background:var(--bg-input);border:1px solid var(--bd-subtle);border-radius:7px;font-size:12px;color:var(--tx-secondary)'>"
+            "영상 완성 및 저장 시 final.mp4 · thumbnail.jpg 파일 내부 숨김 메타태그와 유튜브 스튜디오 숨김 태그에 자동 삽입됩니다.</div>"
+        )
 
     step5_seo_upload_card = f"""
     <div class="card sec-anchor" id="sec-seo-upload">
       <div class="row" style="justify-content:space-between">
         <div class="row" style="gap:10px">
-          <span class="step-num {'ok' if rec.get('url') else ('cur' if s['has_final'] else '')}">05</span>
+          <span id="seo_step_num" class="step-num {'ok' if (rec.get('url') or all_seo_ok) else ('cur' if s['has_final'] else '')}">05</span>
           <div>
-            <h2 class="sec-heading">유튜브 SEO · 업로드</h2>
-            <div class="muted" style="font-size:13px;margin-top:1px">설명란·태그·고정 댓글을 확인한 뒤 한 번에 업로드합니다.</div>
+            <div class="row" style="gap:8px">
+              <h2 class="sec-heading">유튜브 SEO · 업로드</h2>
+              <span id="seo_cnt_bd" class="status-chip {'ok' if all_seo_ok else 'wait'}">컨펌 {seo_done_cnt}/3</span>
+            </div>
+            <div class="muted" style="font-size:13px;margin-top:2px">설명란·검색 태그·고정 첫 댓글을 각각 컨펌하면 유튜브 업로드가 활성화됩니다.</div>
           </div>
         </div>
         <div class="row" style="gap:6px">
           <button type="button" class="ghost" onclick="var b=this;b.disabled=true;b.textContent='작성 중...';toast('대본 기준으로 설명·타임라인·태그를 다시 작성합니다...');api(P+'/api/ep/generate_seo',{{ep:'{esc(ep)}',use_llm:true}},'reload').catch(function(){{b.disabled=false;b.textContent='자동 재작성';}})">자동 재작성</button>
           <button type="button" class="sm" onclick="api(P+'/api/ep/save_seo',{{ep:'{esc(ep)}',description:document.getElementById('ep_seo_desc').value,tags:document.getElementById('ep_seo_tags').value,comment:document.getElementById('ep_seo_comm').value}},'reload')">SEO 저장</button>
+          <button type="button" id="btn_confirm_all_seo" data-confirmed="{'1' if all_seo_ok else '0'}" class="{'ok' if all_seo_ok else 'pri'} sm" onclick="toggleAllSeoConfirm(this,'{esc(ep)}')">
+            {"✓ SEO 전체 컨펌됨" if all_seo_ok else "SEO 전체 컨펌"}
+          </button>
         </div>
       </div>
 
       <div class="seo-grid">
-        <div class="seo-field">
+        <div class="seo-field {'done' if c_seo_desc else ''}" id="seo_card_seo_desc">
           <div class="field-head">
-            <label for="ep_seo_desc" class="field-lbl">유튜브 설명란 (요약 · 챕터 · 해시태그)</label>
+            <div class="row" style="gap:8px">
+              <button type="button" id="btn_seo_cfm_seo_desc" data-confirmed="{'1' if c_seo_desc else '0'}" class="sec-cfm-pill {'ok' if c_seo_desc else ''}" onclick="toggleSeoConfirm(this,'{esc(ep)}','seo_desc')">
+                {"✓ 설명란 컨펌됨" if c_seo_desc else "설명란 컨펌"}
+              </button>
+              <label for="ep_seo_desc" class="field-lbl">유튜브 설명란 (요약 · 챕터 · 해시태그)</label>
+            </div>
             <button type="button" class="ghost" style="min-height:26px;font-size:12px;padding:0 8px" onclick="copyTextById('ep_seo_desc','유튜브 설명란')">복사</button>
           </div>
-          <textarea id="ep_seo_desc" style="min-height:236px">{esc(yt_meta.get('description',''))}</textarea>
+          <textarea id="ep_seo_desc" style="min-height:236px" oninput="onSeoFieldInput('{esc(ep)}','seo_desc')">{esc(yt_meta.get('description',''))}</textarea>
         </div>
         <div class="seo-col">
-          <div class="seo-field">
+          <div class="seo-field {'done' if c_seo_tags else ''}" id="seo_card_seo_tags">
             <div class="field-head">
-              <label for="ep_seo_tags" class="field-lbl">검색 태그 (쉼표 구분)</label>
-              <button type="button" class="ghost" style="min-height:26px;font-size:12px;padding:0 8px" onclick="copyTextById('ep_seo_tags','검색 태그')">복사</button>
+              <div class="row" style="gap:8px">
+                <button type="button" id="btn_seo_cfm_seo_tags" data-confirmed="{'1' if c_seo_tags else '0'}" class="sec-cfm-pill {'ok' if c_seo_tags else ''}" onclick="toggleSeoConfirm(this,'{esc(ep)}','seo_tags')">
+                  {"✓ 내부 태그 컨펌됨" if c_seo_tags else "내부 태그 컨펌"}
+                </button>
+                <label for="ep_seo_tags" class="field-lbl">보이지 않는 내부 태그 (영상 파일 속성 · 유튜브 숨김 태그)</label>
+              </div>
+              <button type="button" class="ghost" style="min-height:26px;font-size:12px;padding:0 8px" onclick="copyTextById('ep_seo_tags','보이지 않는 내부 태그')">복사</button>
             </div>
-            <textarea id="ep_seo_tags" style="min-height:102px">{esc(', '.join(yt_meta.get('tags') or []))}</textarea>
+            {embed_badge_html}
+            <textarea id="ep_seo_tags" style="min-height:102px" oninput="onSeoFieldInput('{esc(ep)}','seo_tags')">{esc(', '.join(yt_meta.get('tags') or []))}</textarea>
           </div>
-          <div class="seo-field">
+          <div class="seo-field {'done' if c_seo_comm else ''}" id="seo_card_seo_comm">
             <div class="field-head">
-              <label for="ep_seo_comm" class="field-lbl">고정 첫 댓글</label>
+              <div class="row" style="gap:8px">
+                <button type="button" id="btn_seo_cfm_seo_comm" data-confirmed="{'1' if c_seo_comm else '0'}" class="sec-cfm-pill {'ok' if c_seo_comm else ''}" onclick="toggleSeoConfirm(this,'{esc(ep)}','seo_comm')">
+                  {"✓ 고정 댓글 컨펌됨" if c_seo_comm else "고정 댓글 컨펌"}
+                </button>
+                <label for="ep_seo_comm" class="field-lbl">고정 첫 댓글</label>
+              </div>
               <button type="button" class="ghost" style="min-height:26px;font-size:12px;padding:0 8px" onclick="copyTextById('ep_seo_comm','고정 첫 댓글')">복사</button>
             </div>
-            <textarea id="ep_seo_comm" style="min-height:102px">{esc(yt_meta.get('comment',''))}</textarea>
+            <textarea id="ep_seo_comm" style="min-height:102px" oninput="onSeoFieldInput('{esc(ep)}','seo_comm')">{esc(yt_meta.get('comment',''))}</textarea>
           </div>
         </div>
       </div>
@@ -1426,6 +1758,11 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     window._cTitle={'true' if c_title else 'false'};
     window._cThumb={'true' if c_thumb else 'false'};
     window._cScript={'true' if c_script else 'false'};
+    window._cSeoDesc={'true' if c_seo_desc else 'false'};
+    window._cSeoTags={'true' if c_seo_tags else 'false'};
+    window._cSeoComm={'true' if c_seo_comm else 'false'};
+    window._alreadyPublished={'true' if rec.get('url') else 'false'};
+    window._finalMetaSummary={json.dumps(f"{ep.upper()} 완성 영상 ({dur_ko} · {s['final_mb']:.1f} MB)" if s['has_final'] else f"{ep.upper()} 영상 미완성", ensure_ascii=False)};
     window._thumbLocked={'true' if thumb_locked else 'false'};
     window._anyStageRunning={'true' if any_running else 'false'};
     window._hasFinal={'true' if s['has_final'] else 'false'};
@@ -2088,8 +2425,18 @@ class Handler(BaseHTTPRequestHandler):
                     md = E.read_script(ep)
                     _, sec_blocks = _split_script_sections(md)
                     meta["section_confirms"] = {str(i): val for i in range(len(sec_blocks))}
+                elif part == "thumb" and val:
+                    chosen_tid_now = str(meta.get("chosen_thumb") or "A").upper()
+                    src_th = C.ep_dir(ep) / f"thumbnail_{chosen_tid_now}.jpg"
+                    if src_th.exists():
+                        shutil.copy2(str(src_th), str(C.ep_dir(ep) / "thumbnail.jpg"))
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
+                if part == "thumb" and val:
+                    try:
+                        Y.embed_seo_metadata_into_media(ep)
+                    except Exception:
+                        pass
 
                 part_ko = {"title": "제목", "thumb": "썸네일", "script": "대본 전체 파트"}[part]
                 all_ready = bool(cfm.get("title") and cfm.get("thumb") and cfm.get("script"))
@@ -2122,7 +2469,8 @@ class Handler(BaseHTTPRequestHandler):
                 auto_edit = bool(data.get("auto_edit", False))
                 new_line = E.set_status(ep, "컨펌 완료", "제목·썸네일·대본 확정")
                 meta = G.get_meta(ep)
-                meta["confirm"] = {"title": True, "thumb": True, "script": True}
+                cfm = meta.setdefault("confirm", {})
+                cfm.update({"title": True, "thumb": True, "script": True})
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
                 msg = f"{ep.upper()} 확정 완료"
@@ -2136,6 +2484,52 @@ class Handler(BaseHTTPRequestHandler):
                     if ok_p:
                         msg += f" → {p_msg}"
                 return self._send_json({"ok": True, "status_line": new_line, "message": msg})
+
+            if path == PREFIX + "/api/ep/confirm_seo":
+                ep = data.get("ep") or ""
+                part = str(data.get("part") or "")
+                val = bool(data.get("val", True))
+                silent = bool(data.get("silent", False))
+                if not C.valid_ep(ep) or part not in ("seo_desc", "seo_tags", "seo_comm", "all"):
+                    return self._send_json({"ok": False, "error": "회차 또는 SEO 컨펌 항목이 올바르지 않습니다."})
+                upd = (
+                    {"seo_desc": val, "seo_tags": val, "seo_comm": val}
+                    if part == "all"
+                    else {part: val}
+                )
+                if val and any(data.get(k) is not None for k in ("description", "tags", "comment")):
+                    G.save_custom_youtube_seo(
+                        ep,
+                        description=data.get("description"),
+                        tags=data.get("tags"),
+                        comment=data.get("comment"),
+                        confirm_updates=upd,
+                    )
+                else:
+                    meta = G.get_meta(ep)
+                    cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
+                    cfm.update(upd)
+                    G.save_meta(ep, meta)
+                missing_now = Y.get_missing_upload_confirms(ep)
+                label_map = {
+                    "seo_desc": "유튜브 설명란",
+                    "seo_tags": "보이지 않는 내부 태그",
+                    "seo_comm": "고정 첫 댓글",
+                    "all": "유튜브 SEO 전체(설명란·내부 태그·고정 댓글)",
+                }
+                emb_now = Y.probe_embedded_seo_metadata(ep)
+                msg = "" if silent else (
+                    f"{label_map[part]} {'컨펌 완료!' if val else '컨펌 해제됨.'}"
+                    + (f" (파일 내부 태그 {emb_now['tag_count']}개 삽입됨)" if val and part in ("seo_tags", "all") and emb_now.get("embedded") else "")
+                    + (" · 전 항목 컨펌 완료" if not missing_now else "")
+                )
+                return self._send_json({
+                    "ok": True,
+                    "val": val,
+                    "missing": missing_now,
+                    "embedded_count": emb_now.get("tag_count", 0),
+                    "message": msg,
+                })
 
             if path == PREFIX + "/api/ep/generate_seo":
                 ep = data.get("ep") or ""

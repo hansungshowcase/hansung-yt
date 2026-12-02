@@ -1,4223 +1,4232 @@
 {
- "version": 1,
- "fps": 30,
- "scenes": [
-  {
-   "id": "s01",
-   "start": 0.0,
-   "end": 6.2,
-   "template": "kinetic",
-   "bg": "cream",
-   "intro": "snap",
-   "grow": true,
-   "props": {
-    "title": "쇼케이스 견적, 전화해 보면",
-    "left": [
-     {
-      "el": "cut",
-      "type": "cut",
-      "src": "p100_0.png",
-      "height": 600,
-      "swap": [
-       {
-        "src": "p93_0.png",
-        "t": 2.6
-       }
-      ]
-     }
-    ],
-    "right": [
-     {
-      "type": "row",
-      "items": [
-       {
-        "el": "p1",
-        "type": "icon",
-        "name": "phone",
-        "text": "업체 A"
-       },
-       {
-        "el": "p2",
-        "type": "icon",
-        "name": "phone",
-        "text": "업체 B"
-       },
-       {
-        "el": "p3",
-        "type": "icon",
-        "name": "phone",
-        "text": "업체 C"
-       }
-      ]
-     },
-     {
-      "el": "stamp",
-      "text": "당황?!",
-      "color": "",
-      "type": "stamp",
-      "size": 130
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 0.0,
-     "el": "title"
-    },
-    {
-     "at": 0.0,
-     "el": "cut"
-    },
-    {
-     "at": 2.0,
-     "el": "p1"
-    },
-    {
-     "at": 2.6,
-     "el": "p2"
-    },
-    {
-     "at": 3.2,
-     "el": "p3"
-    },
-    {
-     "at": 4.0,
-     "el": "stamp",
-     "sfx": true
-    },
-    {
-     "at": 5.3,
-     "el": "stamp",
-     "sfx": true
-    }
-   ],
-   "real": null,
-   "shapes": true
-  },
-  {
-   "id": "s02",
-   "start": 6.2,
-   "end": 13.2,
-   "template": "price_tags",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "title": "같은 6자(1800mm)인데",
-    "left": {
-     "value": 350,
-     "unit": "만 원",
-     "src": "p94_0.png"
-    },
-    "right": {
-     "value": 550,
-     "unit": "만 원+",
-     "src": "p94_0.png"
-    },
-    "why": "왜?"
-   },
-   "beats": [
-    {
-     "at": 6.2,
-     "el": "cut"
-    },
-    {
-     "at": 8.96,
-     "el": "left",
-     "anchor": "350만",
-     "sfx": true
-    },
-    {
-     "at": 10.9,
-     "el": "right",
-     "anchor": "550만",
-     "sfx": true
-    },
-    {
-     "at": 12.4,
-     "el": "why",
-     "sfx": true
-    }
-   ],
-   "real": null
-  },
-  {
-   "id": "s03",
-   "start": 13.2,
-   "end": 17.3,
-   "template": "kinetic",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": true,
-   "props": {
-    "title": "견적 금액",
-    "left": [
-     {
-      "el": "a",
-      "text": "부르는 게 값?",
-      "color": "",
-      "type": "big",
-      "size": 120
-     }
-    ],
-    "right": [
-     {
-      "el": "q",
-      "type": "icon",
-      "name": "face",
-      "text": ""
-     },
-     {
-      "el": "stamp",
-      "text": "아닙니다",
-      "color": "",
-      "type": "stamp",
-      "size": 130
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 13.2,
-     "el": "a"
-    },
-    {
-     "at": 14.4,
-     "el": "q"
-    },
-    {
-     "at": 15.2,
-     "el": "q",
-     "act": "shake"
-    },
-    {
-     "at": 16.2,
-     "el": "stamp",
-     "sfx": true
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p110_0.png",
-     "at": 13.2,
-     "dock": null,
-     "big": [
-      1450,
-      480,
-      560
-     ],
-     "hold": 0.9
-    }
-   ]
-  },
-  {
-   "id": "s04",
-   "start": 17.3,
-   "end": 24.9,
-   "template": "kinetic",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": true,
-   "props": {
-    "title": "파는 곳마다 하는 말",
-    "left": [
-     {
-      "el": "b1",
-      "text": "\"우리 게 맞아요\"",
-      "color": "",
-      "type": "bubble"
-     },
-     {
-      "el": "b2",
-      "text": "\"우리 게 더 좋아요\"",
-      "color": "",
-      "type": "bubble"
-     },
-     {
-      "el": "b3",
-      "text": "\"이게 정답이에요\"",
-      "color": "",
-      "type": "bubble"
-     }
-    ],
-    "right": [
-     {
-      "el": "lock",
-      "type": "icon",
-      "name": "lock",
-      "text": ""
-     },
-     {
-      "el": "q",
-      "text": "가격·성능이\n갈리는 곳 = ?",
-      "color": "",
-      "type": "big",
-      "size": 76
-     },
-     {
-      "el": "stamp",
-      "text": "안 알려 줌",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 17.3,
-     "el": "b1"
-    },
-    {
-     "at": 18.2,
-     "el": "b2"
-    },
-    {
-     "at": 19.0,
-     "el": "b3"
-    },
-    {
-     "at": 20.0,
-     "el": "lock"
-    },
-    {
-     "at": 20.6,
-     "el": "q"
-    },
-    {
-     "at": 21.8,
-     "el": "stamp",
-     "sfx": true
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p93_0.png",
-     "at": 17.3,
-     "dock": [
-      1030,
-      300,
-      200
-     ]
-    },
-    {
-     "src": "p101_0.png",
-     "at": 18.2,
-     "dock": [
-      900,
-      520,
-      250
-     ]
-    },
-    {
-     "src": "p55_0.png",
-     "at": 19.0,
-     "dock": [
-      1030,
-      750,
-      230
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s05",
-   "start": 24.9,
-   "end": 33.79,
-   "template": "real_split",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "title": "모양·금액만 보고 계약하면",
-    "right": [
-     {
-      "el": "a",
-      "text": "모양·금액만 보고 도장",
-      "color": "",
-      "type": "stamp"
-     },
-     {
-      "el": "b",
-      "text": "한 번 놓으면",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "c",
-      "text": "교체 불가",
-      "color": "bad",
-      "type": "big",
-      "size": 110
-     },
-     {
-      "type": "row",
-      "items": [
-       {
-        "el": "cal",
-        "type": "icon",
-        "name": "calendar",
-        "text": ""
-       },
-       {
-        "el": "d",
-        "text": "몇 년 내내\n돈 고생",
-        "color": "",
-        "type": "chip"
-       }
-      ]
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 24.9,
-     "el": "a"
-    },
-    {
-     "at": 27.5,
-     "el": "b"
-    },
-    {
-     "at": 29.5,
-     "el": "c"
-    },
-    {
-     "at": 30.8,
-     "el": "cal"
-    },
-    {
-     "at": 31.6,
-     "el": "d"
-    }
-   ],
-   "real": [
-    {
-     "clip": "IMG_0381",
-     "win": [
-      90,
-      210,
-      1000,
-      640
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s06",
-   "start": 33.79,
-   "end": 37.4,
-   "template": "kinetic",
-   "bg": "olive",
-   "intro": "brush",
-   "grow": true,
-   "props": {
-    "left": [
-     {
-      "el": "a",
-      "text": "오늘 영상 하나로 끝",
-      "color": "",
-      "type": "big",
-      "size": 150
-     },
-     {
-      "type": "row",
-      "items": [
-       {
-        "el": "i1",
-        "type": "icon",
-        "name": "check",
-        "text": ""
-       },
-       {
-        "el": "i2",
-        "type": "icon",
-        "name": "shield",
-        "text": ""
-       },
-       {
-        "el": "i3",
-        "type": "icon",
-        "name": "piggy",
-        "text": ""
-       }
-      ]
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 33.79,
-     "el": "a"
-    },
-    {
-     "at": 34.6,
-     "el": "i1"
-    },
-    {
-     "at": 35.3,
-     "el": "i2"
-    },
-    {
-     "at": 36.0,
-     "el": "i3"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p55_0.png",
-     "at": 33.79,
-     "dock": [
-      300,
-      640,
-      380
-     ]
-    },
-    {
-     "src": "p103_0.png",
-     "at": 33.79,
-     "dock": [
-      1620,
-      640,
-      380
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s07",
-   "start": 37.4,
-   "end": 46.0,
-   "template": "kinetic",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": true,
-   "props": {
-    "title": "남 말에 휘둘리지 않고",
-    "left": [
-     {
-      "el": "a",
-      "text": "불필요한 지출 줄이기",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "cnt",
-      "type": "count",
-      "from": 0,
-      "to": 100,
-      "suffix": "만 원+",
-      "label": "절감"
-     }
-    ],
-    "right": [
-     {
-      "type": "row",
-      "items": [
-       {
-        "el": "pg",
-        "type": "icon",
-        "name": "piggy",
-        "text": ""
-       },
-       {
-        "el": "ok",
-        "type": "icon",
-        "name": "check",
-        "text": ""
-       }
-      ]
-     },
-     {
-      "el": "b",
-      "text": "내 가게에 딱 맞는 기준",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "stamp",
-      "text": "직접 고른다",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 37.4,
-     "el": "a"
-    },
-    {
-     "at": 39.3,
-     "el": "pg"
-    },
-    {
-     "at": 41.5,
-     "el": "cnt"
-    },
-    {
-     "at": 42.9,
-     "el": "ok"
-    },
-    {
-     "at": 43.5,
-     "el": "b"
-    },
-    {
-     "at": 44.7,
-     "el": "stamp",
-     "sfx": true
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p100_0.png",
-     "at": 37.4,
-     "dock": [
-      1420,
-      140,
-      180
-     ]
-    },
-    {
-     "src": "p101_0.png",
-     "at": 37.8,
-     "dock": [
-      1620,
-      140,
-      200
-     ]
-    },
-    {
-     "src": "p61_0.png",
-     "at": 38.2,
-     "dock": [
-      1790,
-      140,
-      190
-     ]
-    }
-   ],
-   "line_dots": false
-  },
-  {
-   "id": "s08",
-   "start": 46.0,
-   "end": 52.28,
-   "template": "secret_cards",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "title": "도장 찍기 전 4가지",
-    "count": 4,
-    "start": "하나씩 시작합니다"
-   },
-   "beats": [
-    {
-     "at": 46.0,
-     "el": "c1"
-    },
-    {
-     "at": 46.7,
-     "el": "c2"
-    },
-    {
-     "at": 47.4,
-     "el": "c3"
-    },
-    {
-     "at": 48.1,
-     "el": "c4"
-    },
-    {
-     "at": 49.6,
-     "el": "start"
-    },
-    {
-     "at": 51.0,
-     "el": "c1"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p94_0.png",
-     "at": 46.0,
-     "dock": null,
-     "big": [
-      960,
-      470,
-      540
-     ],
-     "hold": 0.9
-    }
-   ]
-  },
-  {
-   "id": "s09",
-   "start": 52.28,
-   "end": 55.9,
-   "template": "chapter_title",
-   "bg": "cream",
-   "intro": "brush",
-   "grow": false,
-   "props": {
-    "num": "1",
-    "title": "모양·사이즈 정하는 순서",
-    "parts": [
-     {
-      "el": "a",
-      "text": "모양",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "b",
-      "text": "사이즈",
-      "color": "",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 52.28,
-     "el": "num"
-    },
-    {
-     "at": 53.2,
-     "el": "title"
-    },
-    {
-     "at": 53.9,
-     "el": "a"
-    },
-    {
-     "at": 54.4,
-     "el": "b"
-    },
-    {
-     "at": 55.0,
-     "el": "line",
-     "act": "in"
-    }
-   ],
-   "real": null,
-   "typo": "모양",
-   "shapes": true,
-   "photos": [
-    {
-     "src": "p100_0.png",
-     "at": 52.28,
-     "dock": [
-      260,
-      690,
-      330
-     ],
-     "swap": [
-      {
-       "src": "p101_0.png",
-       "at": 53.18
-      }
-     ]
-    },
-    {
-     "src": "p101_0.png",
-     "at": 52.28,
-     "dock": [
-      1660,
-      690,
-      330
-     ],
-     "swap": [
-      {
-       "src": "p100_0.png",
-       "at": 53.18
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s10",
-   "start": 55.9,
-   "end": 68.4,
-   "template": "airflow",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "variant": "open",
-    "title": "오픈형",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "포장육·손님이 직접 집기",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "마트형 매장 O",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "l3",
-      "text": "찬 공기가 샌다",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "stamp",
-      "text": "전기세 ↑",
-      "color": "",
-      "type": "stamp",
-      "size": 96
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 55.9,
-     "el": "title"
-    },
-    {
-     "at": 57.4,
-     "el": "open"
-    },
-    {
-     "at": 60.1,
-     "el": "hand"
-    },
-    {
-     "at": 60.6,
-     "el": "l1"
-    },
-    {
-     "at": 61.7,
-     "el": "l2"
-    },
-    {
-     "at": 64.3,
-     "el": "leak"
-    },
-    {
-     "at": 64.9,
-     "el": "l3"
-    },
-    {
-     "at": 66.4,
-     "el": "stamp",
-     "sfx": true
-    }
-   ],
-   "real": null
-  },
-  {
-   "id": "s11",
-   "start": 68.4,
-   "end": 77.9,
-   "template": "airflow",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "variant": "closed",
-    "title": "정육점은 대면형",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "주문받아 뒤에서 썰어 드림",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "전기세 ↓",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "l3",
-      "text": "신선도 ↑",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "stamp",
-      "text": "추천",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 68.4,
-     "el": "title"
-    },
-    {
-     "at": 70.4,
-     "el": "glass"
-    },
-    {
-     "at": 71.2,
-     "el": "l1"
-    },
-    {
-     "at": 72.0,
-     "el": "loop"
-    },
-    {
-     "at": 72.7,
-     "el": "l2"
-    },
-    {
-     "at": 75.1,
-     "el": "l3"
-    },
-    {
-     "at": 76.4,
-     "el": "stamp",
-     "sfx": true
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p93_0.png",
-     "at": 68.4,
-     "dock": [
-      1770,
-      100,
-      140
-     ],
-     "big": [
-      960,
-      470,
-      640
-     ],
-     "hold": 2.0,
-     "circle": {
-      "color": "yellow",
-      "at": 70.2
-     }
-    }
-   ]
-  },
-  {
-   "id": "s12",
-   "start": 77.9,
-   "end": 93.8,
-   "template": "floorplan",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "variant": "storage",
-    "title": "8자에 재고까지?",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "진열장 ≠ 창고",
-      "color": "",
-      "type": "stamp"
-     },
-     {
-      "el": "l2",
-      "text": "진열 4~6자",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "l3",
-      "text": "덩어리 재고 →\n뒤쪽 냉장고",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "l4",
-      "text": "기계 값 ↓",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l5",
-      "text": "온도 안정",
-      "color": "cool",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 77.9,
-     "el": "case8"
-    },
-    {
-     "at": 78.5,
-     "el": "pile"
-    },
-    {
-     "at": 80.6,
-     "el": "l1"
-    },
-    {
-     "at": 83.0,
-     "el": "case8",
-     "act": "shake"
-    },
-    {
-     "at": 86.1,
-     "el": "small"
-    },
-    {
-     "at": 86.7,
-     "el": "l2"
-    },
-    {
-     "at": 88.5,
-     "el": "back"
-    },
-    {
-     "at": 89.2,
-     "el": "move"
-    },
-    {
-     "at": 89.6,
-     "el": "pile",
-     "act": "off"
-    },
-    {
-     "at": 89.8,
-     "el": "l3"
-    },
-    {
-     "at": 90.9,
-     "el": "l4"
-    },
-    {
-     "at": 92.4,
-     "el": "l5"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p93_2.jpg",
-     "at": 77.9,
-     "dock": [
-      1770,
-      100,
-      140
-     ],
-     "big": [
-      960,
-      470,
-      620
-     ],
-     "hold": 2.0
-    }
-   ]
-  },
-  {
-   "id": "s13",
-   "start": 93.8,
-   "end": 103.9,
-   "template": "floorplan",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "variant": "wall_gap",
-    "title": "벽 세우기 전에 쇼케이스부터",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "① 쇼케이스 확정",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "② 목공",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "l3",
-      "text": "기본 사이즈가\n안 들어가면",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "stamp",
-      "text": "주문제작\n= 추가 비용",
-      "color": "",
-      "type": "stamp",
-      "size": 64
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 93.8,
-     "el": "l1"
-    },
-    {
-     "at": 94.6,
-     "el": "l2"
-    },
-    {
-     "at": 95.3,
-     "el": "l1"
-    },
-    {
-     "at": 97.9,
-     "el": "gap"
-    },
-    {
-     "at": 99.0,
-     "el": "bar"
-    },
-    {
-     "at": 99.7,
-     "el": "bar",
-     "act": "shake"
-    },
-    {
-     "at": 100.2,
-     "el": "l3"
-    },
-    {
-     "at": 101.0,
-     "el": "stamp",
-     "sfx": true
-    },
-    {
-     "at": 102.0,
-     "el": "custom"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p110_2.png",
-     "at": 93.8,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s14",
-   "start": 103.9,
-   "end": 114.1,
-   "template": "size_ruler",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "title": "1자 = 30cm",
-    "bars": [
-     {
-      "el": "b4",
-      "label": "4자",
-      "mm": 1200
-     },
-     {
-      "el": "b5",
-      "label": "5자",
-      "mm": 1500
-     },
-     {
-      "el": "b6",
-      "label": "6자",
-      "mm": 1800
-     },
-     {
-      "el": "b8",
-      "label": "8자",
-      "mm": 2400
-     }
-    ],
-    "notes": [
-     {
-      "el": "n1",
-      "text": "약 100만 원 절감",
-      "color": "",
-      "type": "stamp",
-      "size": 66
-     },
-     {
-      "el": "n2",
-      "text": "납기도 빠름",
-      "color": "good",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 103.9,
-     "el": "ruler"
-    },
-    {
-     "at": 104.26,
-     "el": "b4",
-     "anchor": "1200"
-    },
-    {
-     "at": 105.46,
-     "el": "b5",
-     "anchor": "1500"
-    },
-    {
-     "at": 106.68,
-     "el": "b6",
-     "anchor": "1800"
-    },
-    {
-     "at": 108.04,
-     "el": "b8",
-     "anchor": "2400"
-    },
-    {
-     "at": 109.9,
-     "el": "n1"
-    },
-    {
-     "at": 111.2,
-     "el": "n2"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p100_2.png",
-     "at": 103.9,
-     "dock": [
-      190,
-      115,
-      170
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s15",
-   "start": 114.1,
-   "end": 123.3,
-   "template": "floorplan",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "variant": "door",
-    "title": "가로만 재면 안 됩니다",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "가로만 재면 X",
-      "color": "",
-      "type": "stamp"
-     },
-     {
-      "el": "l2",
-      "text": "앞뒤 폭\n900~1100mm",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l3",
-      "text": "문 폭 900mm 이상",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l4",
-      "text": "문에 걸립니다",
-      "color": "bad",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 114.1,
-     "el": "l1"
-    },
-    {
-     "at": 114.6,
-     "el": "wid"
-    },
-    {
-     "at": 116.1,
-     "el": "depth"
-    },
-    {
-     "at": 117.52,
-     "el": "l2",
-     "anchor": "900에서"
-    },
-    {
-     "at": 120.12,
-     "el": "door",
-     "anchor": "900mm"
-    },
-    {
-     "at": 120.9,
-     "el": "l3"
-    },
-    {
-     "at": 122.0,
-     "el": "stuck"
-    },
-    {
-     "at": 122.5,
-     "el": "l4"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p100_1.png",
-     "at": 114.1,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s16",
-   "start": 123.3,
-   "end": 130.649,
-   "template": "floorplan",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "variant": "aisle",
-    "title": "뒤쪽 통로와 배수구",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "통로 80~90cm",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "바닥 배수구",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "stamp",
-      "text": "두 번 공사 X",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 123.3,
-     "el": "title"
-    },
-    {
-     "at": 123.9,
-     "el": "aisle",
-     "anchor": "80에서"
-    },
-    {
-     "at": 124.5,
-     "el": "l1"
-    },
-    {
-     "at": 126.1,
-     "el": "drain"
-    },
-    {
-     "at": 126.7,
-     "el": "l2"
-    },
-    {
-     "at": 129.0,
-     "el": "stamp",
-     "sfx": true
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p110_0.png",
-     "at": 123.3,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s17",
-   "start": 130.649,
-   "end": 136.4,
-   "template": "chapter_title",
-   "bg": "cream",
-   "intro": "brush",
-   "grow": false,
-   "props": {
-    "num": "2",
-    "title": "냉각 방식과 실외기 위치",
-    "parts": [
-     {
-      "el": "a",
-      "text": "직냉식",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "b",
-      "text": "간냉식",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "c",
-      "text": "실외기 위치",
-      "color": "yellow",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 130.649,
-     "el": "num"
-    },
-    {
-     "at": 131.4,
-     "el": "title"
-    },
-    {
-     "at": 132.3,
-     "el": "a"
-    },
-    {
-     "at": 133.0,
-     "el": "b"
-    },
-    {
-     "at": 134.6,
-     "el": "c"
-    }
-   ],
-   "real": null,
-   "typo": "냉각",
-   "shapes": true,
-   "photos": [
-    {
-     "src": "p55_0.png",
-     "at": 130.649,
-     "dock": [
-      260,
-      690,
-      340
-     ]
-    },
-    {
-     "src": "p103_0.png",
-     "at": 130.649,
-     "dock": [
-      1660,
-      690,
-      340
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s18",
-   "start": 136.4,
-   "end": 142.2,
-   "template": "compare_2col",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "title": "어떤 고기를 파시나요?",
-    "left": {
-     "head": "생고기·한우",
-     "icon": "meat",
-     "items": [
-      {
-       "el": "l1",
-       "text": "썰어 두는 고기",
-       "color": "yellow",
-       "type": "chip"
-      }
-     ],
-     "src": "p100_0.png"
-    },
-    "right": {
-     "head": "팩 포장육·양념육",
-     "icon": "hand",
-     "items": [
-      {
-       "el": "r1",
-       "text": "포장해서 파는 고기",
-       "color": "yellow",
-       "type": "chip"
-      }
-     ],
-     "src": "p101_0.png"
-    }
-   },
-   "beats": [
-    {
-     "at": 136.4,
-     "el": "title"
-    },
-    {
-     "at": 138.0,
-     "el": "left"
-    },
-    {
-     "at": 139.1,
-     "el": "l1"
-    },
-    {
-     "at": 140.2,
-     "el": "right"
-    },
-    {
-     "at": 141.2,
-     "el": "r1"
-    }
-   ],
-   "real": null
-  },
-  {
-   "id": "s19",
-   "start": 142.2,
-   "end": 155.3,
-   "template": "airflow",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "variant": "direct",
-    "title": "직냉식",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "벽면이 차가워짐\n(김치냉장고처럼)",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "찬 바람 없음",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "l3",
-      "text": "생고기 변색 X",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "l4",
-      "text": "안 마르고 촉촉",
-      "color": "",
-      "type": "big",
-      "size": 70
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 142.2,
-     "el": "title"
-    },
-    {
-     "at": 144.1,
-     "el": "wall"
-    },
-    {
-     "at": 144.9,
-     "el": "l1"
-    },
-    {
-     "at": 147.1,
-     "el": "nowind"
-    },
-    {
-     "at": 147.7,
-     "el": "l2"
-    },
-    {
-     "at": 150.3,
-     "el": "l3"
-    },
-    {
-     "at": 152.7,
-     "el": "moist"
-    },
-    {
-     "at": 153.3,
-     "el": "l4"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p94_0.png",
-     "at": 142.2,
-     "dock": [
-      1770,
-      100,
-      140
-     ],
-     "big": [
-      960,
-      470,
-      520
-     ],
-     "hold": 0.9
-    }
-   ]
-  },
-  {
-   "id": "s20",
-   "start": 155.3,
-   "end": 168.2,
-   "template": "airflow",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "variant": "direct_frost",
-    "title": "직냉식은 성에가 낍니다",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "자동 제상 없음",
-      "color": "",
-      "type": "stamp"
-     },
-     {
-      "el": "l2",
-      "text": "① 전원 끄기",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l3",
-      "text": "② 문 열기",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l4",
-      "text": "③ 녹여 닦기",
-      "color": "yellow",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 155.3,
-     "el": "title"
-    },
-    {
-     "at": 157.7,
-     "el": "l1"
-    },
-    {
-     "at": 159.6,
-     "el": "frost"
-    },
-    {
-     "at": 162.4,
-     "el": "l2"
-    },
-    {
-     "at": 163.9,
-     "el": "l3"
-    },
-    {
-     "at": 165.3,
-     "el": "l4"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p110_0.png",
-     "at": 155.3,
-     "dock": [
-      1770,
-      100,
-      140
-     ],
-     "big": [
-      960,
-      470,
-      520
-     ],
-     "hold": 0.9
-    }
-   ]
-  },
-  {
-   "id": "s21",
-   "start": 168.2,
-   "end": 177.0,
-   "template": "airflow",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "variant": "fan",
-    "title": "팩 포장육·양념육이라면",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "찬 바람으로 빠른 냉각",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "자동 제상",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "stamp",
-      "text": "간냉식",
-      "color": "",
-      "type": "stamp",
-      "size": 110
-     },
-     {
-      "el": "l3",
-      "text": "관리가 편함",
-      "color": "yellow",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 168.2,
-     "el": "title"
-    },
-    {
-     "at": 170.1,
-     "el": "fan"
-    },
-    {
-     "at": 170.6,
-     "el": "wind"
-    },
-    {
-     "at": 171.2,
-     "el": "l1"
-    },
-    {
-     "at": 172.2,
-     "el": "melt"
-    },
-    {
-     "at": 172.8,
-     "el": "l2"
-    },
-    {
-     "at": 173.9,
-     "el": "stamp",
-     "sfx": true
-    },
-    {
-     "at": 175.4,
-     "el": "l3"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p93_0.png",
-     "at": 168.2,
-     "dock": [
-      1770,
-      100,
-      140
-     ],
-     "big": [
-      960,
-      470,
-      520
-     ],
-     "hold": 0.9
-    }
-   ]
-  },
-  {
-   "id": "s22",
-   "start": 177.0,
-   "end": 186.0,
-   "template": "airflow",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "variant": "cond_define",
-    "title": "실외기(냉각 기계) 위치",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "내치형\n기계가 밑에",
-      "color": "yellow",
-      "type": "big",
-      "size": 70
-     },
-     {
-      "el": "l2",
-      "text": "외치형\n기계가 건물 밖",
-      "color": "cool",
-      "type": "big",
-      "size": 70
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 177.0,
-     "el": "title"
-    },
-    {
-     "at": 178.5,
-     "el": "inner"
-    },
-    {
-     "at": 180.9,
-     "el": "l1"
-    },
-    {
-     "at": 181.6,
-     "el": "outer"
-    },
-    {
-     "at": 183.9,
-     "el": "l2"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p94_0.png",
-     "at": 177.0,
-     "dock": [
-      1770,
-      100,
-      140
-     ],
-     "big": [
-      960,
-      470,
-      520
-     ],
-     "hold": 0.9
-    }
-   ]
-  },
-  {
-   "id": "s23",
-   "start": 186.0,
-   "end": 195.3,
-   "template": "airflow",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "variant": "cond_in",
-    "title": "내치형",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "콘센트만 꽂으면 끝",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "추가 공사비 없음",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "l3",
-      "text": "안은 차갑게",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "l4",
-      "text": "열은 밖으로",
-      "color": "bad",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 186.0,
-     "el": "plug"
-    },
-    {
-     "at": 186.6,
-     "el": "l1"
-    },
-    {
-     "at": 188.5,
-     "el": "l2"
-    },
-    {
-     "at": 189.9,
-     "el": "cold"
-    },
-    {
-     "at": 190.5,
-     "el": "l3"
-    },
-    {
-     "at": 192.7,
-     "el": "heat"
-    },
-    {
-     "at": 193.4,
-     "el": "l4"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p110_0.png",
-     "at": 186.0,
-     "dock": [
-      1770,
-      100,
-      140
-     ],
-     "big": [
-      960,
-      470,
-      520
-     ],
-     "hold": 0.9
-    }
-   ]
-  },
-  {
-   "id": "s24",
-   "start": 195.3,
-   "end": 200.2,
-   "template": "real_split",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "title": "내치형 기계 밑 통풍구",
-    "right": [
-     {
-      "el": "a",
-      "text": "더운 바람",
-      "color": "bad",
-      "type": "chip"
-     },
-     {
-      "el": "b",
-      "text": "모터 소리",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "c",
-      "text": "전부 가게 안으로",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 195.3,
-     "el": "title"
-    },
-    {
-     "at": 196.0,
-     "el": "a"
-    },
-    {
-     "at": 196.8,
-     "el": "b"
-    },
-    {
-     "at": 198.4,
-     "el": "c"
-    }
-   ],
-   "real": [
-    {
-     "clip": "IMG_0373",
-     "win": [
-      90,
-      210,
-      1000,
-      640
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s25",
-   "start": 200.2,
-   "end": 206.1,
-   "template": "compare_2col",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "title": "매장 넓이에 따라",
-    "left": {
-     "head": "20평 이상",
-     "icon": "check",
-     "items": [
-      {
-       "el": "l1",
-       "text": "내치형도 괜찮음",
-       "color": "good",
-       "type": "chip"
-      }
-     ]
-    },
-    "right": {
-     "head": "10평 안팎",
-     "icon": "face",
-     "items": [
-      {
-       "el": "r1",
-       "text": "에어컨 틀어도\n안 시원함",
-       "color": "bad",
-       "type": "chip"
-      }
-     ]
-    }
-   },
-   "beats": [
-    {
-     "at": 200.2,
-     "el": "left"
-    },
-    {
-     "at": 201.7,
-     "el": "right"
-    },
-    {
-     "at": 203.2,
-     "el": "l1"
-    },
-    {
-     "at": 204.7,
-     "el": "r1"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p100_1.png",
-     "at": 200.2,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s26",
-   "start": 206.1,
-   "end": 211.4,
-   "template": "airflow",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "variant": "cond_out",
-    "title": "외치형",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "조용",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "시원",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "stamp",
-      "text": "좁은 매장에\n추천",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 206.1,
-     "el": "outer"
-    },
-    {
-     "at": 207.4,
-     "el": "cold"
-    },
-    {
-     "at": 208.3,
-     "el": "l1"
-    },
-    {
-     "at": 209.1,
-     "el": "l2"
-    },
-    {
-     "at": 210.0,
-     "el": "stamp",
-     "sfx": true
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p103_1.png",
-     "at": 206.1,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s27",
-   "start": 211.4,
-   "end": 219.118,
-   "template": "checklist",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "title": "외치형을 고르기 전에",
-    "items": [
-     {
-      "el": "i1",
-      "text": "벽을 뚫고 배관 공사"
-     },
-     {
-      "el": "i2",
-      "text": "실외기 놓을 자리"
-     },
-     {
-      "el": "i3",
-      "text": "소음 민원"
-     }
-    ],
-    "side": [
-     {
-      "el": "c1",
-      "type": "count",
-      "from": 0,
-      "to": 30,
-      "suffix": "만 원",
-      "label": "설치비 추가"
-     },
-     {
-      "el": "c2",
-      "type": "count",
-      "from": 30,
-      "to": 70,
-      "suffix": "만 원+",
-      "label": "많게는"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 211.4,
-     "el": "i1"
-    },
-    {
-     "at": 212.98,
-     "el": "c1",
-     "anchor": "30만"
-    },
-    {
-     "at": 213.58,
-     "el": "c2",
-     "anchor": "70만"
-    },
-    {
-     "at": 214.4,
-     "el": "i1_ok"
-    },
-    {
-     "at": 215.8,
-     "el": "i2"
-    },
-    {
-     "at": 216.4,
-     "el": "i2_ok"
-    },
-    {
-     "at": 216.8,
-     "el": "i3"
-    },
-    {
-     "at": 217.8,
-     "el": "i3_ok"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p100_1.png",
-     "at": 211.4,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s28",
-   "start": 219.118,
-   "end": 223.3,
-   "template": "chapter_title",
-   "bg": "olive",
-   "intro": "brush",
-   "grow": false,
-   "props": {
-    "num": "3",
-    "title": "유리·조명·쓰기 편한 구조",
-    "parts": [
-     {
-      "el": "a",
-      "text": "유리",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "b",
-      "text": "조명",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "c",
-      "text": "편의",
-      "color": "good",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 219.118,
-     "el": "num"
-    },
-    {
-     "at": 220.0,
-     "el": "title"
-    },
-    {
-     "at": 221.1,
-     "el": "a"
-    },
-    {
-     "at": 221.6,
-     "el": "b"
-    },
-    {
-     "at": 222.3,
-     "el": "c"
-    }
-   ],
-   "real": null,
-   "typo": "유리",
-   "shapes": true,
-   "photos": [
-    {
-     "src": "p100_0.png",
-     "at": 219.118,
-     "dock": [
-      260,
-      690,
-      320
-     ]
-    },
-    {
-     "src": "p110_0.png",
-     "at": 219.118,
-     "dock": [
-      1660,
-      690,
-      310
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s29",
-   "start": 223.3,
-   "end": 238.2,
-   "template": "real_split",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "title": "곡면형 vs 각진형",
-    "under": [
-     [
-      {
-       "el": "a",
-       "text": "곡면형",
-       "color": "yellow",
-       "type": "chip"
+  "version": 1,
+  "fps": 30,
+  "scenes": [
+    {
+      "id": "s01",
+      "start": 0.0,
+      "end": 4.1,
+      "template": "kinetic",
+      "bg": "cream",
+      "intro": "snap",
+      "grow": true,
+      "props": {
+        "title": "쇼케이스 견적, 전화해 보면",
+        "left": [
+          {
+            "el": "cut",
+            "type": "cut",
+            "src": "p100_0.png",
+            "height": 600,
+            "swap": [
+              {
+                "src": "p93_0.png",
+                "t": 2.6
+              }
+            ]
+          }
+        ],
+        "right": [
+          {
+            "type": "row",
+            "items": [
+              {
+                "el": "p1",
+                "type": "icon",
+                "name": "phone",
+                "text": "업체 A"
+              },
+              {
+                "el": "p2",
+                "type": "icon",
+                "name": "phone",
+                "text": "업체 B"
+              },
+              {
+                "el": "p3",
+                "type": "icon",
+                "name": "phone",
+                "text": "업체 C"
+              }
+            ]
+          },
+          {
+            "el": "stamp",
+            "text": "당황?!",
+            "color": "",
+            "type": "stamp",
+            "size": 130
+          }
+        ]
       },
-      {
-       "el": "c",
-       "text": "시원해 보임",
-       "color": "",
-       "type": "chip"
-      }
-     ],
-     [
-      {
-       "el": "b",
-       "text": "각진형",
-       "color": "yellow",
-       "type": "chip"
+      "beats": [
+        {
+          "at": 0.0,
+          "el": "title"
+        },
+        {
+          "at": 0.0,
+          "el": "cut"
+        },
+        {
+          "at": 1.514,
+          "el": "p1",
+          "sfx": true
+        },
+        {
+          "at": 1.933,
+          "el": "p2"
+        },
+        {
+          "at": 2.367,
+          "el": "p3"
+        },
+        {
+          "at": 3.13,
+          "el": "stamp",
+          "sfx": true
+        }
+      ],
+      "real": null,
+      "shapes": true
+    },
+    {
+      "id": "s02",
+      "start": 4.1,
+      "end": 9.5,
+      "template": "price_tags",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "title": "같은 6자(1800mm)인데",
+        "left": {
+          "value": 350,
+          "unit": "만 원",
+          "src": "p94_0.png"
+        },
+        "right": {
+          "value": 550,
+          "unit": "만 원+",
+          "src": "p94_0.png"
+        },
+        "why": "왜?"
       },
-      {
-       "el": "d",
-       "text": "깔끔 · 닦기 편함",
-       "color": "",
-       "type": "chip"
-      }
-     ]
-    ]
-   },
-   "beats": [
-    {
-     "at": 223.3,
-     "el": "a"
+      "beats": [
+        {
+          "at": 4.105,
+          "el": "cut"
+        },
+        {
+          "at": 6.867,
+          "el": "left",
+          "anchor": "350만",
+          "sfx": true
+        },
+        {
+          "at": 7.869,
+          "el": "right",
+          "sfx": true
+        },
+        {
+          "at": 8.6,
+          "el": "why"
+        }
+      ],
+      "real": null
     },
     {
-     "at": 225.0,
-     "el": "b"
-    },
-    {
-     "at": 227.5,
-     "el": "a"
-    },
-    {
-     "at": 230.3,
-     "el": "a"
-    },
-    {
-     "at": 231.0,
-     "el": "c"
-    },
-    {
-     "at": 234.7,
-     "el": "d"
-    },
-    {
-     "at": 236.1,
-     "el": "c"
-    },
-    {
-     "at": 236.9,
-     "el": "d"
-    }
-   ],
-   "real": [
-    {
-     "clip": "IMG_0384",
-     "win": [
-      110,
-      200,
-      800,
-      400
-     ]
-    },
-    {
-     "clip": "IMG_0370",
-     "win": [
-      1010,
-      200,
-      800,
-      400
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s30",
-   "start": 238.2,
-   "end": 247.1,
-   "template": "glass_section",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "variant": "single",
-    "title": "진짜 볼 것: 유리 겹수와 열선",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "1겹 · 열선 없음",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "장마철 물방울",
-      "color": "cool",
-      "type": "chip"
-     },
-     {
-      "el": "stamp",
-      "text": "고기가 안 보임",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 238.2,
-     "el": "title"
-    },
-    {
-     "at": 240.9,
-     "el": "one"
-    },
-    {
-     "at": 241.4,
-     "el": "l1"
-    },
-    {
-     "at": 242.2,
-     "el": "humid"
-    },
-    {
-     "at": 244.2,
-     "el": "dew"
-    },
-    {
-     "at": 244.7,
-     "el": "l2"
-    },
-    {
-     "at": 245.6,
-     "el": "hide"
-    },
-    {
-     "at": 246.2,
-     "el": "stamp"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p93_0.png",
-     "at": 238.2,
-     "dock": [
-      1770,
-      100,
-      140
-     ],
-     "big": [
-      960,
-      470,
-      560
-     ],
-     "hold": 1.0
-    }
-   ]
-  },
-  {
-   "id": "s31",
-   "start": 247.1,
-   "end": 256.4,
-   "template": "glass_section",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "variant": "pair",
-    "title": "페어 유리 + 열선",
-    "labels": [
-     {
-      "el": "l1",
-      "text": "2겹 페어 유리\n(이중창처럼)",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "l2",
-      "text": "열선\n(자동차 뒷유리처럼)",
-      "color": "bad",
-      "type": "chip"
-     },
-     {
-      "el": "l3",
-      "text": "습기 제거",
-      "color": "good",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 247.1,
-     "el": "two"
-    },
-    {
-     "at": 247.1,
-     "el": "dew"
-    },
-    {
-     "at": 249.5,
-     "el": "l1"
-    },
-    {
-     "at": 251.0,
-     "el": "heat"
-    },
-    {
-     "at": 251.6,
-     "el": "l2"
-    },
-    {
-     "at": 253.8,
-     "el": "clear"
-    },
-    {
-     "at": 254.4,
-     "el": "l3"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p110_2.png",
-     "at": 247.1,
-     "dock": [
-      1770,
-      100,
-      140
-     ],
-     "big": [
-      960,
-      470,
-      600
-     ],
-     "hold": 1.0
-    }
-   ]
-  },
-  {
-   "id": "s32",
-   "start": 256.4,
-   "end": 268.8,
-   "template": "light_swatch",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "title": "조명도 매출에 영향",
-    "panels": [
-     {
-      "el": "white",
-      "mode": "white",
-      "items": [
-       {
-        "el": "w1",
-        "text": "일반 하얀 LED",
-        "color": "",
-        "type": "chip"
-       },
-       {
-        "el": "w2",
-        "text": "허옇게 보임",
-        "color": "bad",
-        "type": "chip"
-       }
+      "id": "s03",
+      "start": 9.5,
+      "end": 11.633,
+      "template": "kinetic",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": true,
+      "props": {
+        "title": "견적 금액",
+        "left": [
+          {
+            "el": "a",
+            "text": "부르는 게 값?",
+            "color": "",
+            "type": "big",
+            "size": 120
+          }
+        ],
+        "right": [
+          {
+            "el": "q",
+            "type": "icon",
+            "name": "face",
+            "text": ""
+          },
+          {
+            "el": "stamp",
+            "text": "아닙니다",
+            "color": "",
+            "type": "stamp",
+            "size": 130
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 9.501,
+          "el": "a"
+        },
+        {
+          "at": 9.501,
+          "el": "q"
+        },
+        {
+          "at": 11.106,
+          "el": "stamp",
+          "sfx": true
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p110_0.png",
+          "at": 9.5,
+          "dock": null,
+          "big": [
+            1450,
+            480,
+            560
+          ],
+          "hold": 0.9
+        }
       ]
-     },
-     {
-      "el": "red",
-      "mode": "red",
-      "items": [
-       {
-        "el": "r1",
-        "text": "너무 빨간 불",
-        "color": "",
-        "type": "chip"
-       },
-       {
-        "el": "r2",
-        "text": "비계까지 분홍",
-        "color": "bad",
-        "type": "chip"
-       }
+    },
+    {
+      "id": "s04",
+      "start": 11.633,
+      "end": 17.967,
+      "template": "kinetic",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": true,
+      "props": {
+        "title": "파는 곳마다 하는 말",
+        "left": [
+          {
+            "el": "b1",
+            "text": "\"우리 게 맞아요\"",
+            "color": "",
+            "type": "bubble"
+          },
+          {
+            "el": "b2",
+            "text": "\"우리 게 더 좋아요\"",
+            "color": "",
+            "type": "bubble"
+          },
+          {
+            "el": "b3",
+            "text": "\"이게 정답이에요\"",
+            "color": "",
+            "type": "bubble"
+          }
+        ],
+        "right": [
+          {
+            "el": "lock",
+            "type": "icon",
+            "name": "lock",
+            "text": ""
+          },
+          {
+            "el": "q",
+            "text": "가격·성능이\n갈리는 곳 = ?",
+            "color": "",
+            "type": "big",
+            "size": 76
+          },
+          {
+            "el": "stamp",
+            "text": "안 알려 줌",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 11.633,
+          "el": "b1"
+        },
+        {
+          "at": 12.467,
+          "el": "b2"
+        },
+        {
+          "at": 13.522,
+          "el": "b3"
+        },
+        {
+          "at": 14.376,
+          "el": "q",
+          "sfx": true
+        },
+        {
+          "at": 14.6,
+          "el": "lock"
+        },
+        {
+          "at": 15.66,
+          "el": "stamp",
+          "sfx": true
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p93_0.png",
+          "at": 11.633,
+          "dock": [
+            1030,
+            300,
+            200
+          ]
+        },
+        {
+          "src": "p101_0.png",
+          "at": 12.383,
+          "dock": [
+            900,
+            520,
+            250
+          ]
+        },
+        {
+          "src": "p55_0.png",
+          "at": 12.959,
+          "dock": [
+            1030,
+            750,
+            230
+          ]
+        }
       ]
-     },
-     {
-      "el": "home",
-      "mode": "good",
-      "items": [
-       {
-        "el": "h1",
-        "text": "집에 가서\n실망",
-        "color": "",
-        "type": "stamp"
-       }
+    },
+    {
+      "id": "s05",
+      "start": 17.967,
+      "end": 25.225,
+      "template": "real_split",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "title": "모양·금액만 보고 계약하면",
+        "right": [
+          {
+            "el": "a",
+            "text": "모양·금액만 보고 도장",
+            "color": "",
+            "type": "stamp"
+          },
+          {
+            "el": "b",
+            "text": "한 번 놓으면",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "c",
+            "text": "교체 불가",
+            "color": "bad",
+            "type": "big",
+            "size": 110
+          },
+          {
+            "type": "row",
+            "items": [
+              {
+                "el": "cal",
+                "type": "icon",
+                "name": "calendar",
+                "text": ""
+              },
+              {
+                "el": "d",
+                "text": "몇 년 내내\n돈 고생",
+                "color": "",
+                "type": "chip"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 17.975,
+          "el": "a",
+          "sfx": true
+        },
+        {
+          "at": 20.333,
+          "el": "b"
+        },
+        {
+          "at": 21.85,
+          "el": "c",
+          "sfx": true
+        },
+        {
+          "at": 23.327,
+          "el": "d"
+        },
+        {
+          "at": 23.533,
+          "el": "cal"
+        }
+      ],
+      "real": [
+        {
+          "clip": "IMG_0381",
+          "win": [
+            90,
+            210,
+            1000,
+            620
+          ],
+          "to": 3.422
+        },
+        {
+          "clip": "설치현장",
+          "ss": 10.0,
+          "win": [
+            90,
+            210,
+            1000,
+            620
+          ],
+          "from": 3.422
+        }
       ]
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 256.4,
-     "el": "title"
     },
     {
-     "at": 258.4,
-     "el": "white"
-    },
-    {
-     "at": 259.0,
-     "el": "w1"
-    },
-    {
-     "at": 260.2,
-     "el": "w2"
-    },
-    {
-     "at": 262.2,
-     "el": "red"
-    },
-    {
-     "at": 262.8,
-     "el": "r1"
-    },
-    {
-     "at": 263.8,
-     "el": "r2"
-    },
-    {
-     "at": 265.4,
-     "el": "home"
-    },
-    {
-     "at": 266.1,
-     "el": "h1"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p101_0.png",
-     "at": 256.4,
-     "dock": [
-      1750,
-      160,
-      230
-     ],
-     "circle": {
-      "color": "red",
-      "at": 257.6
-     }
-    }
-   ]
-  },
-  {
-   "id": "s33",
-   "start": 268.8,
-   "end": 279.0,
-   "template": "light_swatch",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "title": "소고기 위주? 돼지고기 위주?",
-    "panels": [
-     {
-      "el": "good",
-      "mode": "good",
-      "items": [
-       {
-        "el": "g1",
-        "text": "소고기·돼지고기",
-        "color": "",
-        "type": "chip"
-       },
-       {
-        "el": "g2",
-        "text": "정육 전용 LED",
-        "color": "",
-        "type": "stamp"
-       }
+      "id": "s06",
+      "start": 25.225,
+      "end": 27.4,
+      "template": "kinetic",
+      "bg": "olive",
+      "intro": "brush",
+      "grow": true,
+      "props": {
+        "left": [
+          {
+            "el": "a",
+            "text": "오늘 영상 하나로 끝",
+            "color": "",
+            "type": "big",
+            "size": 150
+          },
+          {
+            "type": "row",
+            "items": [
+              {
+                "el": "i1",
+                "type": "icon",
+                "name": "check",
+                "text": ""
+              },
+              {
+                "el": "i2",
+                "type": "icon",
+                "name": "shield",
+                "text": ""
+              },
+              {
+                "el": "i3",
+                "type": "icon",
+                "name": "piggy",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 25.225,
+          "el": "a",
+          "sfx": true
+        },
+        {
+          "at": 25.733,
+          "el": "i1"
+        },
+        {
+          "at": 26.167,
+          "el": "i2"
+        },
+        {
+          "at": 26.58,
+          "el": "i3"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p55_0.png",
+          "at": 25.225,
+          "dock": [
+            300,
+            640,
+            380
+          ]
+        },
+        {
+          "src": "p103_0.png",
+          "at": 25.225,
+          "dock": [
+            1620,
+            640,
+            380
+          ]
+        }
       ]
-     },
-     {
-      "el": "shelf",
-      "mode": "shelf",
-      "items": [
-       {
-        "el": "g3",
-        "text": "2단·3단 선반마다",
-        "color": "yellow",
-        "type": "chip"
-       },
-       {
-        "el": "g4",
-        "text": "그늘 없음",
-        "color": "good",
-        "type": "chip"
-       }
+    },
+    {
+      "id": "s07",
+      "start": 27.4,
+      "end": 34.4,
+      "template": "kinetic",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": true,
+      "props": {
+        "title": "남 말에 휘둘리지 않고",
+        "left": [
+          {
+            "el": "a",
+            "text": "불필요한 지출 줄이기",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "cnt",
+            "type": "count",
+            "from": 0,
+            "to": 100,
+            "suffix": "만 원+",
+            "label": "절감"
+          }
+        ],
+        "right": [
+          {
+            "type": "row",
+            "items": [
+              {
+                "el": "pg",
+                "type": "icon",
+                "name": "piggy",
+                "text": ""
+              },
+              {
+                "el": "ok",
+                "type": "icon",
+                "name": "check",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "el": "b",
+            "text": "내 가게에 딱 맞는 기준",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "stamp",
+            "text": "직접 고른다",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 27.4,
+          "el": "title"
+        },
+        {
+          "at": 28.803,
+          "el": "a"
+        },
+        {
+          "at": 29.033,
+          "el": "pg"
+        },
+        {
+          "at": 30.464,
+          "el": "cnt",
+          "sfx": true
+        },
+        {
+          "at": 31.622,
+          "el": "b"
+        },
+        {
+          "at": 31.867,
+          "el": "ok"
+        },
+        {
+          "at": 33.224,
+          "el": "stamp"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p100_0.png",
+          "at": 27.4,
+          "dock": [
+            1420,
+            140,
+            180
+          ]
+        },
+        {
+          "src": "p101_0.png",
+          "at": 27.734,
+          "dock": [
+            1620,
+            140,
+            200
+          ]
+        },
+        {
+          "src": "p61_0.png",
+          "at": 28.045,
+          "dock": [
+            1790,
+            140,
+            190
+          ]
+        }
+      ],
+      "line_dots": false
+    },
+    {
+      "id": "s08",
+      "start": 34.4,
+      "end": 38.668,
+      "template": "secret_cards",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "title": "도장 찍기 전 4가지",
+        "count": 4,
+        "start": "하나씩 시작합니다"
+      },
+      "beats": [
+        {
+          "at": 34.416,
+          "el": "c1",
+          "sfx": true
+        },
+        {
+          "at": 34.867,
+          "el": "c2"
+        },
+        {
+          "at": 35.333,
+          "el": "c3"
+        },
+        {
+          "at": 36.017,
+          "el": "c4"
+        },
+        {
+          "at": 37.592,
+          "el": "start",
+          "sfx": true
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p94_0.png",
+          "at": 34.4,
+          "dock": null,
+          "big": [
+            960,
+            470,
+            540
+          ],
+          "hold": 0.9
+        }
       ]
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 268.8,
-     "el": "good"
     },
     {
-     "at": 269.8,
-     "el": "g1"
-    },
-    {
-     "at": 271.4,
-     "el": "g2"
-    },
-    {
-     "at": 273.6,
-     "el": "g2"
-    },
-    {
-     "at": 274.6,
-     "el": "shelf"
-    },
-    {
-     "at": 275.2,
-     "el": "g3"
-    },
-    {
-     "at": 275.8,
-     "el": "shelf1"
-    },
-    {
-     "at": 276.3,
-     "el": "shelf2"
-    },
-    {
-     "at": 276.8,
-     "el": "shelf3"
-    },
-    {
-     "at": 277.4,
-     "el": "g4"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p61_0.png",
-     "at": 268.8,
-     "dock": [
-      1750,
-      160,
-      230
-     ],
-     "circle": {
-      "color": "yellow",
-      "at": 270.0
-     }
-    }
-   ]
-  },
-  {
-   "id": "s34",
-   "start": 279.0,
-   "end": 295.201,
-   "template": "real_split",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "title": "직접 만져 볼 것",
-    "right": [
-     {
-      "el": "t",
-      "text": "온도계 -2℃ ~ 2℃",
-      "color": "cool",
-      "type": "big",
-      "size": 70
-     },
-     {
-      "el": "a",
-      "text": "✔ 온도 확인",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "b",
-      "text": "바닥판이 한 칸씩 분리",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "c",
-      "text": "✔ 청소가 쉬움",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "d",
-      "text": "뒷문 미닫이 한 손으로",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "e",
-      "text": "직접 확인!",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 279.0,
-     "el": "title"
-    },
-    {
-     "at": 282.32,
-     "el": "t",
-     "anchor": "2도에서"
-    },
-    {
-     "at": 283.9,
-     "el": "a"
-    },
-    {
-     "at": 286.2,
-     "el": "b"
-    },
-    {
-     "at": 288.6,
-     "el": "c"
-    },
-    {
-     "at": 289.5,
-     "el": "d"
-    },
-    {
-     "at": 291.5,
-     "el": "d"
-    },
-    {
-     "at": 293.6,
-     "el": "e"
-    }
-   ],
-   "real": [
-    {
-     "clip": "IMG_0384",
-     "win": [
-      90,
-      210,
-      1000,
-      640
-     ],
-     "to": 7.2
-    },
-    {
-     "clip": "IMG_0370",
-     "win": [
-      90,
-      210,
-      1000,
-      640
-     ],
-     "from": 7.2,
-     "to": 10.5
-    },
-    {
-     "clip": "IMG_0376",
-     "win": [
-      90,
-      210,
-      1000,
-      640
-     ],
-     "from": 10.5
-    }
-   ]
-  },
-  {
-   "id": "s35",
-   "start": 295.201,
-   "end": 299.2,
-   "template": "chapter_title",
-   "bg": "cream",
-   "intro": "brush",
-   "grow": false,
-   "props": {
-    "num": "4",
-    "title": "견적 총액과 여름 고장 대비",
-    "parts": [
-     {
-      "el": "a",
-      "text": "견적서",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "b",
-      "text": "여름 고장",
-      "color": "bad",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 295.201,
-     "el": "num"
-    },
-    {
-     "at": 296.0,
-     "el": "title"
-    },
-    {
-     "at": 297.3,
-     "el": "a"
-    },
-    {
-     "at": 298.0,
-     "el": "b"
-    },
-    {
-     "at": 298.6,
-     "el": "line",
-     "act": "in"
-    }
-   ],
-   "real": null,
-   "typo": "총액",
-   "shapes": true,
-   "photos": [
-    {
-     "src": "p55_0.png",
-     "at": 295.201,
-     "dock": [
-      260,
-      690,
-      340
-     ]
-    },
-    {
-     "src": "p94_0.png",
-     "at": 295.201,
-     "dock": [
-      1660,
-      700,
-      240
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s36",
-   "start": 299.2,
-   "end": 312.9,
-   "template": "receipt_sum",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "title": "기계 값만 최저가?",
-    "rows": [
-     {
-      "el": "r0",
-      "text": "기계 값 (최저가)"
-     },
-     {
-      "el": "r1",
-      "text": "+ 부가세 10%",
-      "color": "yellow"
-     },
-     {
-      "el": "r2",
-      "text": "+ 트럭 운송비",
-      "color": "yellow"
-     },
-     {
-      "el": "r3",
-      "text": "+ 안착 인건비",
-      "color": "yellow"
-     },
-     {
-      "el": "r4",
-      "text": "+ 외치형 배관비",
-      "color": "yellow"
-     }
-    ],
-    "labels": [
-     {
-      "el": "face",
-      "type": "icon",
-      "name": "face",
-      "text": ""
-     },
-     {
-      "el": "truck",
-      "type": "icon",
-      "name": "truck",
-      "text": ""
-     },
-     {
-      "el": "stamp",
-      "text": "현장에서\n따로 청구!",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 299.2,
-     "el": "r0"
-    },
-    {
-     "at": 301.1,
-     "el": "face"
-    },
-    {
-     "at": 303.2,
-     "el": "r1",
-     "act": "slide"
-    },
-    {
-     "at": 305.5,
-     "el": "r1",
-     "anchor": "10%"
-    },
-    {
-     "at": 306.3,
-     "el": "r2"
-    },
-    {
-     "at": 306.8,
-     "el": "truck"
-    },
-    {
-     "at": 307.4,
-     "el": "r3"
-    },
-    {
-     "at": 308.8,
-     "el": "r4"
-    },
-    {
-     "at": 311.2,
-     "el": "stamp"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p103_0.png",
-     "at": 299.2,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s37",
-   "start": 312.9,
-   "end": 321.9,
-   "template": "receipt_sum",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "title": "총액으로 비교하세요",
-    "rows": [
-     {
-      "el": "r0",
-      "text": "기계 값"
-     },
-     {
-      "el": "r1",
-      "text": "+ 부가세"
-     },
-     {
-      "el": "r2",
-      "text": "+ 운송비"
-     },
-     {
-      "el": "r3",
-      "text": "+ 안착비"
-     },
-     {
-      "el": "r4",
-      "text": "= 총액",
-      "color": "yellow"
-     }
-    ],
-    "labels": [
-     {
-      "el": "x",
-      "text": "기계 값만 비교 X",
-      "color": "bad",
-      "type": "chip"
-     },
-     {
-      "el": "stamp",
-      "text": "총액 비교 O",
-      "color": "",
-      "type": "stamp",
-      "size": 96
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 312.9,
-     "el": "x"
-    },
-    {
-     "at": 315.0,
-     "el": "r0"
-    },
-    {
-     "at": 315.4,
-     "el": "r1"
-    },
-    {
-     "at": 315.8,
-     "el": "r2"
-    },
-    {
-     "at": 316.2,
-     "el": "r3"
-    },
-    {
-     "at": 316.9,
-     "el": "r4"
-    },
-    {
-     "at": 319.4,
-     "el": "stamp"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p100_2.png",
-     "at": 312.9,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s38",
-   "start": 321.9,
-   "end": 332.5,
-   "template": "kinetic",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": true,
-   "props": {
-    "title": "싸게 깎는 것보다 중요한 것",
-    "left": [
-     {
-      "el": "a",
-      "text": "10만·20만 원 할인",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "b",
-      "text": "< 여름 고장 대비",
-      "color": "bad",
-      "type": "big",
-      "size": 100
-     },
-     {
-      "type": "row",
-      "items": [
-       {
-        "el": "c1",
-        "type": "icon",
-        "name": "calendar",
-        "text": "7월"
-       },
-       {
-        "el": "c2",
-        "type": "icon",
-        "name": "calendar",
-        "text": "8월"
-       }
+      "id": "s09",
+      "start": 38.668,
+      "end": 40.933,
+      "template": "chapter_title",
+      "bg": "cream",
+      "intro": "brush",
+      "grow": false,
+      "props": {
+        "num": "1",
+        "title": "모양·사이즈 정하는 순서",
+        "parts": [
+          {
+            "el": "a",
+            "text": "모양",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "b",
+            "text": "사이즈",
+            "color": "",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 38.668,
+          "el": "num"
+        },
+        {
+          "at": 38.668,
+          "el": "title"
+        },
+        {
+          "at": 39.467,
+          "el": "a"
+        },
+        {
+          "at": 39.9,
+          "el": "b"
+        },
+        {
+          "at": 40.384,
+          "el": "line",
+          "act": "in"
+        }
+      ],
+      "real": null,
+      "typo": "모양",
+      "shapes": true,
+      "photos": [
+        {
+          "src": "p100_0.png",
+          "at": 38.668,
+          "dock": [
+            260,
+            690,
+            330
+          ],
+          "swap": [
+            {
+              "src": "p101_0.png",
+              "at": 39.219
+            }
+          ]
+        },
+        {
+          "src": "p101_0.png",
+          "at": 38.668,
+          "dock": [
+            1660,
+            690,
+            330
+          ],
+          "swap": [
+            {
+              "src": "p100_0.png",
+              "at": 39.219
+            }
+          ]
+        }
       ]
-     }
-    ],
-    "right": [
-     {
-      "el": "c",
-      "text": "더운 주말에 하루 멈추면",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "d",
-      "text": "고기 전량 폐기",
-      "color": "bad",
-      "type": "big",
-      "size": 90
-     },
-     {
-      "el": "stamp",
-      "text": "기계 값만큼 손해",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 321.9,
-     "el": "a"
     },
     {
-     "at": 324.2,
-     "el": "b"
+      "id": "s10",
+      "start": 40.933,
+      "end": 50.2,
+      "template": "airflow",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "variant": "open",
+        "title": "오픈형",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "포장육·손님이 직접 집기",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "마트형 매장 O",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "l3",
+            "text": "찬 공기가 샌다",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "stamp",
+            "text": "전기세 ↑",
+            "color": "",
+            "type": "stamp",
+            "size": 96
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 40.933,
+          "el": "title"
+        },
+        {
+          "at": 40.933,
+          "el": "open"
+        },
+        {
+          "at": 43.737,
+          "el": "l1"
+        },
+        {
+          "at": 43.967,
+          "el": "hand"
+        },
+        {
+          "at": 45.037,
+          "el": "l2"
+        },
+        {
+          "at": 47.009,
+          "el": "leak",
+          "sfx": true
+        },
+        {
+          "at": 47.233,
+          "el": "l3"
+        },
+        {
+          "at": 48.51,
+          "el": "stamp",
+          "sfx": true
+        }
+      ],
+      "real": null
     },
     {
-     "at": 326.54,
-     "el": "c1",
-     "anchor": "7월"
-    },
-    {
-     "at": 326.92,
-     "el": "c2",
-     "anchor": "8월"
-    },
-    {
-     "at": 327.8,
-     "el": "c"
-    },
-    {
-     "at": 329.0,
-     "el": "d"
-    },
-    {
-     "at": 330.6,
-     "el": "stamp",
-     "sfx": true
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p62_0.jpg",
-     "at": 321.9,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s39",
-   "start": 332.5,
-   "end": 353.974,
-   "template": "checklist",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "title": "계약 전 3가지 질문",
-    "items": [
-     {
-      "el": "i1",
-      "text": "1년 무상 보증에 포함되나요?",
-      "em": "모터·출장비"
-     },
-     {
-      "el": "i2",
-      "text": "우리 동네에 바로 오나요?",
-      "em": "당일·다음 날 출동"
-     },
-     {
-      "el": "i3",
-      "text": "고치기 쉬운가요?",
-      "em": "국산 부품"
-     }
-    ],
-    "side": [
-     {
-      "el": "w",
-      "type": "icon",
-      "name": "wrench",
-      "text": "A/S"
-     },
-     {
-      "el": "t",
-      "type": "icon",
-      "name": "truck",
-      "text": "출동"
-     },
-     {
-      "el": "stamp",
-      "text": "꼭 물어보기",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 332.5,
-     "el": "title"
-    },
-    {
-     "at": 334.9,
-     "el": "i1"
-    },
-    {
-     "at": 336.3,
-     "el": "w",
-     "anchor": "1년"
-    },
-    {
-     "at": 338.0,
-     "el": "i1_em"
-    },
-    {
-     "at": 340.0,
-     "el": "i1_ok"
-    },
-    {
-     "at": 342.1,
-     "el": "i2"
-    },
-    {
-     "at": 343.0,
-     "el": "t"
-    },
-    {
-     "at": 343.8,
-     "el": "i2_em"
-    },
-    {
-     "at": 345.6,
-     "el": "i2_ok"
-    },
-    {
-     "at": 347.2,
-     "el": "i3"
-    },
-    {
-     "at": 350.3,
-     "el": "i3_em"
-    },
-    {
-     "at": 352.1,
-     "el": "i3_ok"
-    },
-    {
-     "at": 352.8,
-     "el": "stamp"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p103_1.png",
-     "at": 332.5,
-     "dock": [
-      1770,
-      100,
-      140
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s40",
-   "start": 353.974,
-   "end": 366.9,
-   "template": "real_split",
-   "bg": "olive",
-   "intro": "brush",
-   "grow": false,
-   "props": {
-    "title": "4가지만 알면 후회 없음",
-    "right": [
-     {
-      "type": "row",
-      "items": [
-       {
-        "el": "k1",
-        "type": "icon",
-        "name": "check",
-        "text": ""
-       },
-       {
-        "el": "k2",
-        "type": "icon",
-        "name": "check",
-        "text": ""
-       },
-       {
-        "el": "k3",
-        "type": "icon",
-        "name": "check",
-        "text": ""
-       },
-       {
-        "el": "k4",
-        "type": "icon",
-        "name": "check",
-        "text": ""
-       }
+      "id": "s11",
+      "start": 50.2,
+      "end": 56.633,
+      "template": "airflow",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "variant": "closed",
+        "title": "정육점은 대면형",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "주문받아 뒤에서 썰어 드림",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "전기세 ↓",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "l3",
+            "text": "신선도 ↑",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "stamp",
+            "text": "추천",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 50.2,
+          "el": "title"
+        },
+        {
+          "at": 50.2,
+          "el": "l1"
+        },
+        {
+          "at": 51.33,
+          "el": "glass"
+        },
+        {
+          "at": 53.197,
+          "el": "loop"
+        },
+        {
+          "at": 53.433,
+          "el": "l2"
+        },
+        {
+          "at": 54.3,
+          "el": "l3"
+        },
+        {
+          "at": 55.099,
+          "el": "stamp",
+          "sfx": true
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p93_0.png",
+          "at": 50.2,
+          "dock": [
+            1770,
+            100,
+            140
+          ],
+          "big": [
+            960,
+            470,
+            640
+          ],
+          "hold": 2.0,
+          "circle": {
+            "color": "yellow",
+            "at": 51.701
+          }
+        }
       ]
-     },
-     {
-      "el": "a",
-      "text": "쇼케이스 고르는 법",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "b",
-      "text": "고장 없이 오래 쓰는 관리법",
-      "color": "good",
-      "type": "chip"
-     },
-     {
-      "el": "c",
-      "text": "돈 아껴 주는 실전 정보",
-      "color": "cool",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 353.974,
-     "el": "title"
     },
     {
-     "at": 355.5,
-     "el": "k1"
-    },
-    {
-     "at": 355.8,
-     "el": "k2"
-    },
-    {
-     "at": 356.1,
-     "el": "k3"
-    },
-    {
-     "at": 356.4,
-     "el": "k4"
-    },
-    {
-     "at": 358.5,
-     "el": "a"
-    },
-    {
-     "at": 361.1,
-     "el": "b"
-    },
-    {
-     "at": 364.9,
-     "el": "c"
-    }
-   ],
-   "real": [
-    {
-     "clip": "IMG_0376",
-     "win": [
-      90,
-      210,
-      850,
-      640
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s41",
-   "start": 366.9,
-   "end": 377.832,
-   "template": "kinetic",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": true,
-   "props": {
-    "title": "도움이 되셨다면",
-    "left": [
-     {
-      "type": "row",
-      "items": [
-       {
-        "el": "sub",
-        "type": "icon",
-        "name": "check",
-        "text": "구독"
-       },
-       {
-        "el": "like",
-        "type": "icon",
-        "name": "thumb",
-        "text": "좋아요"
-       }
+      "id": "s12",
+      "start": 56.633,
+      "end": 69.467,
+      "template": "floorplan",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "variant": "storage",
+        "title": "8자에 재고까지?",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "진열장 ≠ 창고",
+            "color": "",
+            "type": "stamp"
+          },
+          {
+            "el": "l2",
+            "text": "진열 4~6자",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "l3",
+            "text": "덩어리 재고 →\n뒤쪽 냉장고",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "l4",
+            "text": "기계 값 ↓",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l5",
+            "text": "온도 안정",
+            "color": "cool",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 56.635,
+          "el": "case8"
+        },
+        {
+          "at": 56.635,
+          "el": "pile"
+        },
+        {
+          "at": 59.252,
+          "el": "case8",
+          "act": "hl"
+        },
+        {
+          "at": 60.888,
+          "el": "l1",
+          "sfx": true
+        },
+        {
+          "at": 62.963,
+          "el": "small"
+        },
+        {
+          "at": 63.2,
+          "el": "l2"
+        },
+        {
+          "at": 65.196,
+          "el": "back",
+          "sfx": true
+        },
+        {
+          "at": 65.433,
+          "el": "move"
+        },
+        {
+          "at": 65.667,
+          "el": "l3"
+        },
+        {
+          "at": 65.9,
+          "el": "pile",
+          "act": "off"
+        },
+        {
+          "at": 66.848,
+          "el": "l4"
+        },
+        {
+          "at": 68.547,
+          "el": "l5"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p93_2.jpg",
+          "at": 56.633,
+          "dock": [
+            1770,
+            100,
+            140
+          ],
+          "big": [
+            960,
+            470,
+            620
+          ],
+          "hold": 2.0
+        }
       ]
-     }
-    ],
-    "right": [
-     {
-      "el": "cm",
-      "text": "헷갈린 점은 댓글로",
-      "color": "",
-      "type": "bubble"
-     },
-     {
-      "el": "q",
-      "text": "무엇이든 남겨 주세요",
-      "color": "",
-      "type": "big",
-      "size": 70
-     },
-     {
-      "el": "stamp",
-      "text": "한 번에 정리",
-      "color": "",
-      "type": "stamp",
-      "size": 96
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 366.9,
-     "el": "sub"
     },
     {
-     "at": 369.5,
-     "el": "like"
+      "id": "s13",
+      "start": 69.467,
+      "end": 76.767,
+      "template": "floorplan",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "variant": "wall_gap",
+        "title": "벽 세우기 전에 쇼케이스부터",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "① 쇼케이스 확정",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "② 목공",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "l3",
+            "text": "기본 사이즈가\n안 들어가면",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "stamp",
+            "text": "주문제작\n= 추가 비용",
+            "color": "",
+            "type": "stamp",
+            "size": 64
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 69.467,
+          "el": "l2"
+        },
+        {
+          "at": 70.744,
+          "el": "l1",
+          "sfx": true
+        },
+        {
+          "at": 72.553,
+          "el": "gap"
+        },
+        {
+          "at": 73.938,
+          "el": "bar"
+        },
+        {
+          "at": 74.167,
+          "el": "l3"
+        },
+        {
+          "at": 75.389,
+          "el": "stamp",
+          "sfx": true
+        },
+        {
+          "at": 75.8,
+          "el": "custom"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p110_2.png",
+          "at": 69.467,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
     },
     {
-     "at": 370.4,
-     "el": "cm"
+      "id": "s14",
+      "start": 76.767,
+      "end": 85.8,
+      "template": "size_ruler",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "title": "1자 = 30cm",
+        "bars": [
+          {
+            "el": "b4",
+            "label": "4자",
+            "mm": 1200
+          },
+          {
+            "el": "b5",
+            "label": "5자",
+            "mm": 1500
+          },
+          {
+            "el": "b6",
+            "label": "6자",
+            "mm": 1800
+          },
+          {
+            "el": "b8",
+            "label": "8자",
+            "mm": 2400
+          }
+        ],
+        "notes": [
+          {
+            "el": "n1",
+            "text": "약 100만 원 절감",
+            "color": "",
+            "type": "stamp",
+            "size": 66
+          },
+          {
+            "el": "n2",
+            "text": "납기도 빠름",
+            "color": "good",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 76.773,
+          "el": "ruler"
+        },
+        {
+          "at": 78.508,
+          "el": "b4"
+        },
+        {
+          "at": 79.267,
+          "el": "b5"
+        },
+        {
+          "at": 79.851,
+          "el": "b6",
+          "sfx": true
+        },
+        {
+          "at": 81.333,
+          "el": "b8",
+          "anchor": "2400"
+        },
+        {
+          "at": 82.336,
+          "el": "n1",
+          "sfx": true
+        },
+        {
+          "at": 83.936,
+          "el": "n2"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p100_2.png",
+          "at": 76.767,
+          "dock": [
+            190,
+            115,
+            170
+          ]
+        }
+      ]
     },
     {
-     "at": 373.2,
-     "el": "q"
+      "id": "s15",
+      "start": 85.8,
+      "end": 92.9,
+      "template": "floorplan",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "variant": "door",
+        "title": "가로만 재면 안 됩니다",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "가로만 재면 X",
+            "color": "",
+            "type": "stamp"
+          },
+          {
+            "el": "l2",
+            "text": "앞뒤 폭\n900~1100mm",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l3",
+            "text": "문 폭 900mm 이상",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l4",
+            "text": "문에 걸립니다",
+            "color": "bad",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 85.813,
+          "el": "wid"
+        },
+        {
+          "at": 87.364,
+          "el": "l1",
+          "sfx": true
+        },
+        {
+          "at": 88.022,
+          "el": "depth"
+        },
+        {
+          "at": 88.267,
+          "el": "l2"
+        },
+        {
+          "at": 90.856,
+          "el": "door"
+        },
+        {
+          "at": 91.1,
+          "el": "l3"
+        },
+        {
+          "at": 92.256,
+          "el": "stuck",
+          "sfx": true
+        },
+        {
+          "at": 92.467,
+          "el": "l4"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p100_1.png",
+          "at": 85.8,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
     },
     {
-     "at": 375.3,
-     "el": "stamp",
-     "sfx": true
+      "id": "s16",
+      "start": 92.9,
+      "end": 98.911,
+      "template": "floorplan",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "variant": "aisle",
+        "title": "뒤쪽 통로와 배수구",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "통로 80~90cm",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "바닥 배수구",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "stamp",
+            "text": "두 번 공사 X",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 92.916,
+          "el": "title"
+        },
+        {
+          "at": 92.916,
+          "el": "aisle"
+        },
+        {
+          "at": 93.2,
+          "el": "l1"
+        },
+        {
+          "at": 94.918,
+          "el": "drain",
+          "sfx": true
+        },
+        {
+          "at": 95.167,
+          "el": "l2"
+        },
+        {
+          "at": 96.303,
+          "el": "stamp"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p110_0.png",
+          "at": 92.9,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s17",
+      "start": 98.911,
+      "end": 102.7,
+      "template": "chapter_title",
+      "bg": "cream",
+      "intro": "brush",
+      "grow": false,
+      "props": {
+        "num": "2",
+        "title": "냉각 방식과 실외기 위치",
+        "parts": [
+          {
+            "el": "a",
+            "text": "직냉식",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "b",
+            "text": "간냉식",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "c",
+            "text": "실외기 위치",
+            "color": "yellow",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 98.911,
+          "el": "num"
+        },
+        {
+          "at": 98.911,
+          "el": "title"
+        },
+        {
+          "at": 100.706,
+          "el": "a"
+        },
+        {
+          "at": 101.258,
+          "el": "b"
+        },
+        {
+          "at": 101.867,
+          "el": "c"
+        }
+      ],
+      "real": null,
+      "typo": "냉각",
+      "shapes": true,
+      "photos": [
+        {
+          "src": "p55_0.png",
+          "at": 98.911,
+          "dock": [
+            260,
+            690,
+            340
+          ]
+        },
+        {
+          "src": "p103_0.png",
+          "at": 98.911,
+          "dock": [
+            1660,
+            690,
+            340
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s18",
+      "start": 102.7,
+      "end": 105.933,
+      "template": "compare_2col",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "title": "어떤 고기를 파시나요?",
+        "left": {
+          "head": "생고기·한우",
+          "icon": "meat",
+          "items": [
+            {
+              "el": "l1",
+              "text": "썰어 두는 고기",
+              "color": "yellow",
+              "type": "chip"
+            }
+          ],
+          "src": "p100_0.png"
+        },
+        "right": {
+          "head": "팩 포장육·양념육",
+          "icon": "hand",
+          "items": [
+            {
+              "el": "r1",
+              "text": "포장해서 파는 고기",
+              "color": "yellow",
+              "type": "chip"
+            }
+          ],
+          "src": "p101_0.png"
+        }
+      },
+      "beats": [
+        {
+          "at": 102.707,
+          "el": "title"
+        },
+        {
+          "at": 103.5,
+          "el": "left"
+        },
+        {
+          "at": 103.9,
+          "el": "l1"
+        },
+        {
+          "at": 104.625,
+          "el": "right"
+        },
+        {
+          "at": 105.033,
+          "el": "r1"
+        }
+      ],
+      "real": null
+    },
+    {
+      "id": "s19",
+      "start": 105.933,
+      "end": 115.667,
+      "template": "airflow",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "variant": "direct",
+        "title": "직냉식",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "벽면이 차가워짐\n(김치냉장고처럼)",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "찬 바람 없음",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "l3",
+            "text": "생고기 변색 X",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "l4",
+            "text": "안 마르고 촉촉",
+            "color": "",
+            "type": "big",
+            "size": 70
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 105.933,
+          "el": "title"
+        },
+        {
+          "at": 107.718,
+          "el": "wall",
+          "sfx": true
+        },
+        {
+          "at": 107.967,
+          "el": "l1"
+        },
+        {
+          "at": 109.87,
+          "el": "nowind"
+        },
+        {
+          "at": 110.1,
+          "el": "l2"
+        },
+        {
+          "at": 112.42,
+          "el": "l3"
+        },
+        {
+          "at": 114.137,
+          "el": "moist",
+          "sfx": true
+        },
+        {
+          "at": 114.367,
+          "el": "l4"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p94_0.png",
+          "at": 105.933,
+          "dock": [
+            1770,
+            100,
+            140
+          ],
+          "big": [
+            960,
+            470,
+            520
+          ],
+          "hold": 0.9
+        }
+      ]
+    },
+    {
+      "id": "s20",
+      "start": 115.667,
+      "end": 126.233,
+      "template": "airflow",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "variant": "direct_frost",
+        "title": "직냉식은 성에가 낍니다",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "자동 제상 없음",
+            "color": "",
+            "type": "stamp"
+          },
+          {
+            "el": "l2",
+            "text": "① 전원 끄기",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l3",
+            "text": "② 문 열기",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l4",
+            "text": "③ 녹여 닦기",
+            "color": "yellow",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 115.667,
+          "el": "title"
+        },
+        {
+          "at": 117.435,
+          "el": "l1",
+          "sfx": true
+        },
+        {
+          "at": 119.131,
+          "el": "frost",
+          "sfx": true
+        },
+        {
+          "at": 121.345,
+          "el": "l2"
+        },
+        {
+          "at": 123.029,
+          "el": "l3"
+        },
+        {
+          "at": 123.733,
+          "el": "l4"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p110_0.png",
+          "at": 115.667,
+          "dock": [
+            1770,
+            100,
+            140
+          ],
+          "big": [
+            960,
+            470,
+            520
+          ],
+          "hold": 0.9
+        }
+      ]
+    },
+    {
+      "id": "s21",
+      "start": 126.233,
+      "end": 132.233,
+      "template": "airflow",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "variant": "fan",
+        "title": "팩 포장육·양념육이라면",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "찬 바람으로 빠른 냉각",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "자동 제상",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "stamp",
+            "text": "간냉식",
+            "color": "",
+            "type": "stamp",
+            "size": 110
+          },
+          {
+            "el": "l3",
+            "text": "관리가 편함",
+            "color": "yellow",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 126.244,
+          "el": "title"
+        },
+        {
+          "at": 127.751,
+          "el": "fan"
+        },
+        {
+          "at": 127.967,
+          "el": "wind"
+        },
+        {
+          "at": 128.2,
+          "el": "l1"
+        },
+        {
+          "at": 129.1,
+          "el": "melt"
+        },
+        {
+          "at": 129.333,
+          "el": "l2"
+        },
+        {
+          "at": 130.717,
+          "el": "stamp",
+          "sfx": true
+        },
+        {
+          "at": 131.1,
+          "el": "l3"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p93_0.png",
+          "at": 126.233,
+          "dock": [
+            1770,
+            100,
+            140
+          ],
+          "big": [
+            960,
+            470,
+            520
+          ],
+          "hold": 0.9
+        }
+      ]
+    },
+    {
+      "id": "s22",
+      "start": 132.233,
+      "end": 138.767,
+      "template": "airflow",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "variant": "cond_define",
+        "title": "실외기(냉각 기계) 위치",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "내치형\n기계가 밑에",
+            "color": "yellow",
+            "type": "big",
+            "size": 70
+          },
+          {
+            "el": "l2",
+            "text": "외치형\n기계가 건물 밖",
+            "color": "cool",
+            "type": "big",
+            "size": 70
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 132.233,
+          "el": "title"
+        },
+        {
+          "at": 133.732,
+          "el": "inner"
+        },
+        {
+          "at": 135.144,
+          "el": "l1",
+          "sfx": true
+        },
+        {
+          "at": 135.744,
+          "el": "outer"
+        },
+        {
+          "at": 137.29,
+          "el": "l2",
+          "sfx": true
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p94_0.png",
+          "at": 132.233,
+          "dock": [
+            1770,
+            100,
+            140
+          ],
+          "big": [
+            960,
+            470,
+            520
+          ],
+          "hold": 0.9
+        }
+      ]
+    },
+    {
+      "id": "s23",
+      "start": 138.767,
+      "end": 145.3,
+      "template": "airflow",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "variant": "cond_in",
+        "title": "내치형",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "콘센트만 꽂으면 끝",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "추가 공사비 없음",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "l3",
+            "text": "안은 차갑게",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "l4",
+            "text": "열은 밖으로",
+            "color": "bad",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 138.782,
+          "el": "plug"
+        },
+        {
+          "at": 138.782,
+          "el": "l1"
+        },
+        {
+          "at": 140.549,
+          "el": "l2"
+        },
+        {
+          "at": 141.369,
+          "el": "cold"
+        },
+        {
+          "at": 141.6,
+          "el": "l3"
+        },
+        {
+          "at": 143.071,
+          "el": "heat",
+          "sfx": true
+        },
+        {
+          "at": 143.3,
+          "el": "l4"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p110_0.png",
+          "at": 138.767,
+          "dock": [
+            1770,
+            100,
+            140
+          ],
+          "big": [
+            960,
+            470,
+            520
+          ],
+          "hold": 0.9
+        }
+      ]
+    },
+    {
+      "id": "s24",
+      "start": 145.3,
+      "end": 149.9,
+      "template": "real_split",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "title": "내치형 기계 밑 통풍구",
+        "right": [
+          {
+            "el": "a",
+            "text": "더운 바람",
+            "color": "bad",
+            "type": "chip"
+          },
+          {
+            "el": "b",
+            "text": "모터 소리",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "c",
+            "text": "전부 가게 안으로",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 145.3,
+          "el": "title"
+        },
+        {
+          "at": 145.3,
+          "el": "a"
+        },
+        {
+          "at": 147.052,
+          "el": "b"
+        },
+        {
+          "at": 148.684,
+          "el": "c",
+          "sfx": true
+        }
+      ],
+      "real": [
+        {
+          "clip": "IMG_0373",
+          "win": [
+            90,
+            210,
+            1000,
+            620
+          ],
+          "to": 1.885
+        },
+        {
+          "clip": "라지에이터 청소",
+          "ss": 1.0,
+          "win": [
+            90,
+            210,
+            1000,
+            620
+          ],
+          "from": 1.885
+        }
+      ]
+    },
+    {
+      "id": "s25",
+      "start": 149.9,
+      "end": 155.433,
+      "template": "compare_2col",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "title": "매장 넓이에 따라",
+        "left": {
+          "head": "20평 이상",
+          "icon": "check",
+          "items": [
+            {
+              "el": "l1",
+              "text": "내치형도 괜찮음",
+              "color": "good",
+              "type": "chip"
+            }
+          ]
+        },
+        "right": {
+          "head": "10평 안팎",
+          "icon": "face",
+          "items": [
+            {
+              "el": "r1",
+              "text": "에어컨 틀어도\n안 시원함",
+              "color": "bad",
+              "type": "chip"
+            }
+          ]
+        }
+      },
+      "beats": [
+        {
+          "at": 149.9,
+          "el": "left"
+        },
+        {
+          "at": 150.333,
+          "el": "l1"
+        },
+        {
+          "at": 151.442,
+          "el": "right",
+          "sfx": true
+        },
+        {
+          "at": 153.094,
+          "el": "r1"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p100_1.png",
+          "at": 149.9,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s26",
+      "start": 155.433,
+      "end": 159.333,
+      "template": "airflow",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "variant": "cond_out",
+        "title": "외치형",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "조용",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "시원",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "stamp",
+            "text": "좁은 매장에\n추천",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 155.433,
+          "el": "outer",
+          "sfx": true
+        },
+        {
+          "at": 157.028,
+          "el": "cold"
+        },
+        {
+          "at": 157.233,
+          "el": "l1"
+        },
+        {
+          "at": 157.467,
+          "el": "l2"
+        },
+        {
+          "at": 158.1,
+          "el": "stamp"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p103_1.png",
+          "at": 155.433,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s27",
+      "start": 159.333,
+      "end": 166.333,
+      "template": "checklist",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "title": "외치형을 고르기 전에",
+        "items": [
+          {
+            "el": "i1",
+            "text": "벽을 뚫고 배관 공사"
+          },
+          {
+            "el": "i2",
+            "text": "실외기 놓을 자리"
+          },
+          {
+            "el": "i3",
+            "text": "소음 민원"
+          }
+        ],
+        "side": [
+          {
+            "el": "c1",
+            "type": "count",
+            "from": 0,
+            "to": 30,
+            "suffix": "만 원",
+            "label": "설치비 추가"
+          },
+          {
+            "el": "c2",
+            "type": "count",
+            "from": 30,
+            "to": 70,
+            "suffix": "만 원+",
+            "label": "많게는"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 159.348,
+          "el": "i1"
+        },
+        {
+          "at": 160.824,
+          "el": "c1",
+          "sfx": true
+        },
+        {
+          "at": 161.5,
+          "el": "c2"
+        },
+        {
+          "at": 162.46,
+          "el": "i1_ok"
+        },
+        {
+          "at": 163.975,
+          "el": "i2"
+        },
+        {
+          "at": 164.333,
+          "el": "i2_ok"
+        },
+        {
+          "at": 164.733,
+          "el": "i3"
+        },
+        {
+          "at": 165.493,
+          "el": "i3_ok"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p100_1.png",
+          "at": 159.333,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s28",
+      "start": 166.333,
+      "end": 170.267,
+      "template": "chapter_title",
+      "bg": "olive",
+      "intro": "brush",
+      "grow": false,
+      "props": {
+        "num": "3",
+        "title": "유리·조명·쓰기 편한 구조",
+        "parts": [
+          {
+            "el": "a",
+            "text": "유리",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "b",
+            "text": "조명",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "c",
+            "text": "편의",
+            "color": "good",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 166.333,
+          "el": "num"
+        },
+        {
+          "at": 166.333,
+          "el": "title"
+        },
+        {
+          "at": 168.127,
+          "el": "a"
+        },
+        {
+          "at": 168.467,
+          "el": "b"
+        },
+        {
+          "at": 168.992,
+          "el": "c"
+        }
+      ],
+      "real": null,
+      "typo": "유리",
+      "shapes": true,
+      "photos": [
+        {
+          "src": "p100_0.png",
+          "at": 166.333,
+          "dock": [
+            260,
+            690,
+            320
+          ]
+        },
+        {
+          "src": "p110_0.png",
+          "at": 166.333,
+          "dock": [
+            1660,
+            690,
+            310
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s29",
+      "start": 170.267,
+      "end": 180.2,
+      "template": "real_split",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "title": "곡면형 vs 각진형",
+        "under": [
+          [
+            {
+              "el": "a",
+              "text": "곡면형",
+              "color": "yellow",
+              "type": "chip"
+            },
+            {
+              "el": "c",
+              "text": "시원해 보임",
+              "color": "",
+              "type": "chip"
+            }
+          ],
+          [
+            {
+              "el": "b",
+              "text": "각진형",
+              "color": "yellow",
+              "type": "chip"
+            },
+            {
+              "el": "d",
+              "text": "깔끔 · 닦기 편함",
+              "color": "",
+              "type": "chip"
+            }
+          ]
+        ]
+      },
+      "beats": [
+        {
+          "at": 170.267,
+          "el": "a"
+        },
+        {
+          "at": 172.287,
+          "el": "b"
+        },
+        {
+          "at": 175.536,
+          "el": "c",
+          "sfx": true
+        },
+        {
+          "at": 177.437,
+          "el": "d",
+          "sfx": true
+        }
+      ],
+      "real": [
+        {
+          "clip": "IMG_0384",
+          "win": [
+            110,
+            195,
+            800,
+            420
+          ]
+        },
+        {
+          "img": "angled_stage_1.jpg",
+          "win": [
+            1010,
+            195,
+            800,
+            420
+          ],
+          "to": 7.17
+        },
+        {
+          "img": "angled_stage_0.jpg",
+          "win": [
+            1010,
+            195,
+            800,
+            420
+          ],
+          "from": 7.17
+        }
+      ]
+    },
+    {
+      "id": "s30",
+      "start": 180.2,
+      "end": 187.633,
+      "template": "glass_section",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "variant": "single",
+        "title": "진짜 볼 것: 유리 겹수와 열선",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "1겹 · 열선 없음",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "장마철 물방울",
+            "color": "cool",
+            "type": "chip"
+          },
+          {
+            "el": "stamp",
+            "text": "고기가 안 보임",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 180.2,
+          "el": "title"
+        },
+        {
+          "at": 182.298,
+          "el": "one"
+        },
+        {
+          "at": 182.533,
+          "el": "l1"
+        },
+        {
+          "at": 183.833,
+          "el": "humid"
+        },
+        {
+          "at": 185.531,
+          "el": "dew",
+          "sfx": true
+        },
+        {
+          "at": 185.767,
+          "el": "l2"
+        },
+        {
+          "at": 186.267,
+          "el": "hide"
+        },
+        {
+          "at": 186.6,
+          "el": "stamp"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p93_0.png",
+          "at": 180.2,
+          "dock": [
+            1770,
+            100,
+            140
+          ],
+          "big": [
+            960,
+            470,
+            560
+          ],
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "s31",
+      "start": 187.633,
+      "end": 193.5,
+      "template": "glass_section",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "variant": "pair",
+        "title": "페어 유리 + 열선",
+        "labels": [
+          {
+            "el": "l1",
+            "text": "2겹 페어 유리\n(이중창처럼)",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "l2",
+            "text": "열선\n(자동차 뒷유리처럼)",
+            "color": "bad",
+            "type": "chip"
+          },
+          {
+            "el": "l3",
+            "text": "습기 제거",
+            "color": "good",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 187.641,
+          "el": "dew"
+        },
+        {
+          "at": 187.641,
+          "el": "two",
+          "sfx": true
+        },
+        {
+          "at": 189.326,
+          "el": "l1"
+        },
+        {
+          "at": 190.035,
+          "el": "heat",
+          "sfx": true
+        },
+        {
+          "at": 191.368,
+          "el": "l2"
+        },
+        {
+          "at": 192.1,
+          "el": "clear"
+        },
+        {
+          "at": 192.467,
+          "el": "l3"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p110_2.png",
+          "at": 187.633,
+          "dock": [
+            1770,
+            100,
+            140
+          ],
+          "big": [
+            960,
+            470,
+            600
+          ],
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "s32",
+      "start": 193.5,
+      "end": 203.233,
+      "template": "light_swatch",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "title": "조명도 매출에 영향",
+        "panels": [
+          {
+            "el": "white",
+            "mode": "white",
+            "items": [
+              {
+                "el": "w1",
+                "text": "일반 하얀 LED",
+                "color": "",
+                "type": "chip"
+              },
+              {
+                "el": "w2",
+                "text": "허옇게 보임",
+                "color": "bad",
+                "type": "chip"
+              }
+            ]
+          },
+          {
+            "el": "red",
+            "mode": "red",
+            "items": [
+              {
+                "el": "r1",
+                "text": "너무 빨간 불",
+                "color": "",
+                "type": "chip"
+              },
+              {
+                "el": "r2",
+                "text": "비계까지 분홍",
+                "color": "bad",
+                "type": "chip"
+              }
+            ]
+          },
+          {
+            "el": "home",
+            "mode": "good",
+            "items": [
+              {
+                "el": "h1",
+                "text": "집에 가서\n실망",
+                "color": "",
+                "type": "stamp"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 193.5,
+          "el": "title"
+        },
+        {
+          "at": 195.407,
+          "el": "white"
+        },
+        {
+          "at": 195.633,
+          "el": "w1"
+        },
+        {
+          "at": 197.092,
+          "el": "w2"
+        },
+        {
+          "at": 198.184,
+          "el": "red",
+          "sfx": true
+        },
+        {
+          "at": 198.433,
+          "el": "r1"
+        },
+        {
+          "at": 199.851,
+          "el": "r2"
+        },
+        {
+          "at": 201.618,
+          "el": "home"
+        },
+        {
+          "at": 201.867,
+          "el": "h1"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p101_0.png",
+          "at": 193.5,
+          "dock": [
+            1750,
+            160,
+            230
+          ],
+          "circle": {
+            "color": "red",
+            "at": 194.317
+          }
+        }
+      ]
+    },
+    {
+      "id": "s33",
+      "start": 203.233,
+      "end": 211.533,
+      "template": "light_swatch",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "title": "소고기 위주? 돼지고기 위주?",
+        "panels": [
+          {
+            "el": "good",
+            "mode": "good",
+            "items": [
+              {
+                "el": "g1",
+                "text": "소고기·돼지고기",
+                "color": "",
+                "type": "chip"
+              },
+              {
+                "el": "g2",
+                "text": "정육 전용 LED",
+                "color": "",
+                "type": "stamp"
+              }
+            ]
+          },
+          {
+            "el": "shelf",
+            "mode": "shelf",
+            "items": [
+              {
+                "el": "g3",
+                "text": "2단·3단 선반마다",
+                "color": "yellow",
+                "type": "chip"
+              },
+              {
+                "el": "g4",
+                "text": "그늘 없음",
+                "color": "good",
+                "type": "chip"
+              }
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 203.239,
+          "el": "good"
+        },
+        {
+          "at": 203.239,
+          "el": "g1"
+        },
+        {
+          "at": 206.625,
+          "el": "g2",
+          "sfx": true
+        },
+        {
+          "at": 208.291,
+          "el": "shelf"
+        },
+        {
+          "at": 208.533,
+          "el": "g3"
+        },
+        {
+          "at": 208.867,
+          "el": "shelf1"
+        },
+        {
+          "at": 209.233,
+          "el": "shelf2"
+        },
+        {
+          "at": 209.6,
+          "el": "shelf3"
+        },
+        {
+          "at": 209.975,
+          "el": "g4"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p61_0.png",
+          "at": 203.233,
+          "dock": [
+            1750,
+            160,
+            230
+          ],
+          "circle": {
+            "color": "yellow",
+            "at": 204.233
+          }
+        }
+      ]
+    },
+    {
+      "id": "s34",
+      "start": 211.533,
+      "end": 224.448,
+      "template": "real_split",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "title": "직접 만져 볼 것",
+        "right": [
+          {
+            "el": "t",
+            "text": "온도계 -2℃ ~ 2℃",
+            "color": "cool",
+            "type": "big",
+            "size": 70
+          },
+          {
+            "el": "a",
+            "text": "✔ 온도 확인",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "b",
+            "text": "바닥판이 한 칸씩 분리",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "c",
+            "text": "✔ 청소가 쉬움",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "d",
+            "text": "뒷문 미닫이 한 손으로",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "e",
+            "text": "직접 확인!",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 211.533,
+          "el": "title"
+        },
+        {
+          "at": 213.524,
+          "el": "t",
+          "sfx": true
+        },
+        {
+          "at": 215.543,
+          "el": "a"
+        },
+        {
+          "at": 217.056,
+          "el": "b",
+          "sfx": true
+        },
+        {
+          "at": 218.654,
+          "el": "c"
+        },
+        {
+          "at": 220.583,
+          "el": "d",
+          "sfx": true
+        },
+        {
+          "at": 223.534,
+          "el": "e"
+        }
+      ],
+      "real": [
+        {
+          "clip": "IMG_0481",
+          "ss": 2.0,
+          "win": [
+            90,
+            210,
+            1000,
+            620
+          ],
+          "to": 5.523
+        },
+        {
+          "clip": "IMG_0490",
+          "ss": 0.8,
+          "win": [
+            90,
+            210,
+            1000,
+            620
+          ],
+          "from": 5.523,
+          "to": 9.05
+        },
+        {
+          "clip": "IMG_0474",
+          "ss": 1.5,
+          "win": [
+            90,
+            210,
+            1000,
+            620
+          ],
+          "from": 9.05
+        }
+      ]
+    },
+    {
+      "id": "s35",
+      "start": 224.448,
+      "end": 228.067,
+      "template": "chapter_title",
+      "bg": "cream",
+      "intro": "brush",
+      "grow": false,
+      "props": {
+        "num": "4",
+        "title": "견적 총액과 여름 고장 대비",
+        "parts": [
+          {
+            "el": "a",
+            "text": "견적서",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "b",
+            "text": "여름 고장",
+            "color": "bad",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 224.448,
+          "el": "num"
+        },
+        {
+          "at": 224.448,
+          "el": "title"
+        },
+        {
+          "at": 226.173,
+          "el": "a"
+        },
+        {
+          "at": 226.8,
+          "el": "b"
+        },
+        {
+          "at": 227.473,
+          "el": "line",
+          "act": "in"
+        }
+      ],
+      "real": null,
+      "typo": "총액",
+      "shapes": true,
+      "photos": [
+        {
+          "src": "p55_0.png",
+          "at": 224.448,
+          "dock": [
+            260,
+            690,
+            340
+          ]
+        },
+        {
+          "src": "p94_0.png",
+          "at": 224.448,
+          "dock": [
+            1660,
+            700,
+            240
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s36",
+      "start": 228.067,
+      "end": 238.467,
+      "template": "receipt_sum",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "title": "기계 값만 최저가?",
+        "rows": [
+          {
+            "el": "r0",
+            "text": "기계 값 (최저가)"
+          },
+          {
+            "el": "r1",
+            "text": "+ 부가세 10%",
+            "color": "yellow"
+          },
+          {
+            "el": "r2",
+            "text": "+ 트럭 운송비",
+            "color": "yellow"
+          },
+          {
+            "el": "r3",
+            "text": "+ 안착 인건비",
+            "color": "yellow"
+          },
+          {
+            "el": "r4",
+            "text": "+ 외치형 배관비",
+            "color": "yellow"
+          }
+        ],
+        "labels": [
+          {
+            "el": "face",
+            "type": "icon",
+            "name": "face",
+            "text": ""
+          },
+          {
+            "el": "truck",
+            "type": "icon",
+            "name": "truck",
+            "text": ""
+          },
+          {
+            "el": "stamp",
+            "text": "현장에서\n따로 청구!",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 228.07,
+          "el": "r0"
+        },
+        {
+          "at": 229.87,
+          "el": "face"
+        },
+        {
+          "at": 231.476,
+          "el": "r1",
+          "sfx": true
+        },
+        {
+          "at": 233.893,
+          "el": "r2"
+        },
+        {
+          "at": 234.133,
+          "el": "truck"
+        },
+        {
+          "at": 235.109,
+          "el": "r3"
+        },
+        {
+          "at": 235.677,
+          "el": "r4"
+        },
+        {
+          "at": 237.362,
+          "el": "stamp",
+          "sfx": true
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p103_0.png",
+          "at": 228.067,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s37",
+      "start": 238.467,
+      "end": 244.0,
+      "template": "receipt_sum",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "title": "총액으로 비교하세요",
+        "rows": [
+          {
+            "el": "r0",
+            "text": "기계 값"
+          },
+          {
+            "el": "r1",
+            "text": "+ 부가세"
+          },
+          {
+            "el": "r2",
+            "text": "+ 운송비"
+          },
+          {
+            "el": "r3",
+            "text": "+ 안착비"
+          },
+          {
+            "el": "r4",
+            "text": "= 총액",
+            "color": "yellow"
+          }
+        ],
+        "labels": [
+          {
+            "el": "x",
+            "text": "기계 값만 비교 X",
+            "color": "bad",
+            "type": "chip"
+          },
+          {
+            "el": "stamp",
+            "text": "총액 비교 O",
+            "color": "",
+            "type": "stamp",
+            "size": 96
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 238.467,
+          "el": "x"
+        },
+        {
+          "at": 238.467,
+          "el": "r0"
+        },
+        {
+          "at": 239.719,
+          "el": "r1"
+        },
+        {
+          "at": 240.367,
+          "el": "r2"
+        },
+        {
+          "at": 241.448,
+          "el": "r3"
+        },
+        {
+          "at": 242.067,
+          "el": "r4",
+          "sfx": true
+        },
+        {
+          "at": 242.733,
+          "el": "stamp",
+          "sfx": true
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p100_2.png",
+          "at": 238.467,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s38",
+      "start": 244.0,
+      "end": 253.7,
+      "template": "kinetic",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": true,
+      "props": {
+        "title": "싸게 깎는 것보다 중요한 것",
+        "left": [
+          {
+            "el": "a",
+            "text": "10만·20만 원 할인",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "b",
+            "text": "< 여름 고장 대비",
+            "color": "bad",
+            "type": "big",
+            "size": 100
+          },
+          {
+            "type": "row",
+            "items": [
+              {
+                "el": "c1",
+                "type": "icon",
+                "name": "calendar",
+                "text": "7월"
+              },
+              {
+                "el": "c2",
+                "type": "icon",
+                "name": "calendar",
+                "text": "8월"
+              }
+            ]
+          }
+        ],
+        "right": [
+          {
+            "el": "c",
+            "text": "더운 주말에 하루 멈추면",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "d",
+            "text": "고기 전량 폐기",
+            "color": "bad",
+            "type": "big",
+            "size": 90
+          },
+          {
+            "el": "stamp",
+            "text": "기계 값만큼 손해",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 244.0,
+          "el": "a"
+        },
+        {
+          "at": 246.9,
+          "el": "b",
+          "sfx": true
+        },
+        {
+          "at": 247.74,
+          "el": "c1"
+        },
+        {
+          "at": 248.823,
+          "el": "c2"
+        },
+        {
+          "at": 249.267,
+          "el": "c"
+        },
+        {
+          "at": 250.707,
+          "el": "d"
+        },
+        {
+          "at": 252.475,
+          "el": "stamp",
+          "sfx": true
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p62_0.jpg",
+          "at": 244.0,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s39",
+      "start": 253.7,
+      "end": 269.573,
+      "template": "checklist",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "title": "계약 전 3가지 질문",
+        "items": [
+          {
+            "el": "i1",
+            "text": "1년 무상 보증에 포함되나요?",
+            "em": "모터·출장비"
+          },
+          {
+            "el": "i2",
+            "text": "우리 동네에 바로 오나요?",
+            "em": "당일·다음 날 출동"
+          },
+          {
+            "el": "i3",
+            "text": "고치기 쉬운가요?",
+            "em": "국산 부품"
+          }
+        ],
+        "side": [
+          {
+            "el": "w",
+            "type": "icon",
+            "name": "wrench",
+            "text": "A/S"
+          },
+          {
+            "el": "t",
+            "type": "icon",
+            "name": "truck",
+            "text": "출동"
+          },
+          {
+            "el": "stamp",
+            "text": "꼭 물어보기",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 253.7,
+          "el": "title"
+        },
+        {
+          "at": 255.2,
+          "el": "i1",
+          "sfx": true
+        },
+        {
+          "at": 255.598,
+          "el": "w"
+        },
+        {
+          "at": 257.131,
+          "el": "i1_em"
+        },
+        {
+          "at": 258.616,
+          "el": "i1_ok"
+        },
+        {
+          "at": 259.04,
+          "el": "i2",
+          "sfx": true
+        },
+        {
+          "at": 259.674,
+          "el": "t"
+        },
+        {
+          "at": 261.107,
+          "el": "i2_em"
+        },
+        {
+          "at": 262.409,
+          "el": "i2_ok"
+        },
+        {
+          "at": 263.301,
+          "el": "i3",
+          "sfx": true
+        },
+        {
+          "at": 267.019,
+          "el": "i3_em"
+        },
+        {
+          "at": 268.501,
+          "el": "i3_ok"
+        },
+        {
+          "at": 268.833,
+          "el": "stamp"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p103_1.png",
+          "at": 253.7,
+          "dock": [
+            1770,
+            100,
+            140
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s40",
+      "start": 269.573,
+      "end": 280.067,
+      "template": "real_split",
+      "bg": "olive",
+      "intro": "brush",
+      "grow": false,
+      "props": {
+        "title": "4가지만 알면 후회 없음",
+        "right": [
+          {
+            "type": "row",
+            "items": [
+              {
+                "el": "k1",
+                "type": "icon",
+                "name": "check",
+                "text": ""
+              },
+              {
+                "el": "k2",
+                "type": "icon",
+                "name": "check",
+                "text": ""
+              },
+              {
+                "el": "k3",
+                "type": "icon",
+                "name": "check",
+                "text": ""
+              },
+              {
+                "el": "k4",
+                "type": "icon",
+                "name": "check",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "el": "a",
+            "text": "쇼케이스 고르는 법",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "b",
+            "text": "고장 없이 오래 쓰는 관리법",
+            "color": "good",
+            "type": "chip"
+          },
+          {
+            "el": "c",
+            "text": "돈 아껴 주는 실전 정보",
+            "color": "cool",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 269.573,
+          "el": "title"
+        },
+        {
+          "at": 270.1,
+          "el": "k1"
+        },
+        {
+          "at": 270.333,
+          "el": "k2"
+        },
+        {
+          "at": 270.567,
+          "el": "k3"
+        },
+        {
+          "at": 270.814,
+          "el": "k4"
+        },
+        {
+          "at": 273.793,
+          "el": "a"
+        },
+        {
+          "at": 275.411,
+          "el": "b"
+        },
+        {
+          "at": 277.227,
+          "el": "c"
+        }
+      ],
+      "real": [
+        {
+          "clip": "설치현장",
+          "ss": 16.0,
+          "win": [
+            90,
+            210,
+            850,
+            620
+          ],
+          "to": 4.784
+        },
+        {
+          "clip": "IMG_0482",
+          "ss": 1.0,
+          "win": [
+            90,
+            210,
+            850,
+            620
+          ],
+          "from": 4.784
+        }
+      ]
+    },
+    {
+      "id": "s41",
+      "start": 280.067,
+      "end": 287.677,
+      "template": "kinetic",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": true,
+      "props": {
+        "title": "도움이 되셨다면",
+        "left": [
+          {
+            "type": "row",
+            "items": [
+              {
+                "el": "sub",
+                "type": "icon",
+                "name": "check",
+                "text": "구독"
+              },
+              {
+                "el": "like",
+                "type": "icon",
+                "name": "thumb",
+                "text": "좋아요"
+              }
+            ]
+          }
+        ],
+        "right": [
+          {
+            "el": "cm",
+            "text": "헷갈린 점은 댓글로",
+            "color": "",
+            "type": "bubble"
+          },
+          {
+            "el": "q",
+            "text": "무엇이든 남겨 주세요",
+            "color": "",
+            "type": "big",
+            "size": 70
+          },
+          {
+            "el": "stamp",
+            "text": "한 번에 정리",
+            "color": "",
+            "type": "stamp",
+            "size": 96
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 280.067,
+          "el": "sub",
+          "sfx": true
+        },
+        {
+          "at": 281.769,
+          "el": "like",
+          "sfx": true
+        },
+        {
+          "at": 283.051,
+          "el": "cm"
+        },
+        {
+          "at": 284.568,
+          "el": "q"
+        },
+        {
+          "at": 286.487,
+          "el": "stamp"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p61_0.png",
+          "at": 280.067,
+          "dock": [
+            1720,
+            740,
+            250
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s42",
+      "start": 287.677,
+      "end": 303.167,
+      "template": "summary_grid",
+      "bg": "olive",
+      "intro": "brush",
+      "grow": false,
+      "props": {
+        "focus": 1,
+        "cards": [
+          "① 모양·자리",
+          "② 냉각·기계",
+          "③ 유리·구조",
+          "④ 견적·수리"
+        ],
+        "rows": [
+          {
+            "el": "r1",
+            "text": "앞유리 막힌 대면형"
+          },
+          {
+            "el": "r2",
+            "text": "전기세 절약",
+            "color": "good"
+          },
+          {
+            "el": "r3",
+            "text": "재고는 뒤쪽 냉장고"
+          },
+          {
+            "el": "r4",
+            "text": "벽 세우기 전에 확인",
+            "color": "yellow"
+          },
+          {
+            "el": "r5",
+            "text": "기본 사이즈 · 문 폭 · 통로"
+          }
+        ],
+        "side": [
+          {
+            "type": "photo",
+            "src": "p100_0.png",
+            "height": 240
+          },
+          {
+            "el": "m",
+            "type": "icon",
+            "name": "meat",
+            "text": "대면형"
+          },
+          {
+            "el": "p",
+            "type": "icon",
+            "name": "plug",
+            "text": "절약"
+          },
+          {
+            "el": "stamp",
+            "text": "주문제작비 X",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 287.677,
+          "el": "panel"
+        },
+        {
+          "at": 287.677,
+          "el": "tab1"
+        },
+        {
+          "at": 289.604,
+          "el": "m"
+        },
+        {
+          "at": 292.607,
+          "el": "r2"
+        },
+        {
+          "at": 292.833,
+          "el": "p"
+        },
+        {
+          "at": 294.24,
+          "el": "r1"
+        },
+        {
+          "at": 295.216,
+          "el": "r3"
+        },
+        {
+          "at": 297.331,
+          "el": "r4"
+        },
+        {
+          "at": 298.963,
+          "el": "r5"
+        },
+        {
+          "at": 301.805,
+          "el": "stamp"
+        },
+        {
+          "at": 302.6,
+          "el": "done1",
+          "sfx": true
+        }
+      ],
+      "real": null
+    },
+    {
+      "id": "s43",
+      "start": 303.167,
+      "end": 322.367,
+      "template": "summary_grid",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "focus": 2,
+        "cards": [
+          "① 모양·자리",
+          "② 냉각·기계",
+          "③ 유리·구조",
+          "④ 견적·수리"
+        ],
+        "rows": [
+          {
+            "el": "r1",
+            "text": "생고기 → 직냉식",
+            "color": "cool"
+          },
+          {
+            "el": "r2",
+            "text": "성에는 주기적으로 닦기"
+          },
+          {
+            "el": "r3",
+            "text": "포장육 → 간냉식",
+            "color": "good"
+          },
+          {
+            "el": "r4",
+            "text": "10평 안팎 → 외치형 먼저",
+            "color": "yellow"
+          },
+          {
+            "el": "r5",
+            "text": "더운 바람·소리를 밖으로"
+          }
+        ],
+        "side": [
+          {
+            "type": "photo",
+            "src": "p55_0.png",
+            "height": 240
+          },
+          {
+            "el": "m",
+            "type": "icon",
+            "name": "meat",
+            "text": "생고기"
+          },
+          {
+            "el": "d",
+            "type": "icon",
+            "name": "drop",
+            "text": "성에"
+          },
+          {
+            "el": "stamp",
+            "text": "매장에 맞게",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 303.171,
+          "el": "tab2",
+          "sfx": true
+        },
+        {
+          "at": 305.152,
+          "el": "m"
+        },
+        {
+          "at": 308.053,
+          "el": "r1"
+        },
+        {
+          "at": 309.902,
+          "el": "r2"
+        },
+        {
+          "at": 310.3,
+          "el": "d"
+        },
+        {
+          "at": 311.44,
+          "el": "r3"
+        },
+        {
+          "at": 314.743,
+          "el": "r4"
+        },
+        {
+          "at": 316.41,
+          "el": "r5"
+        },
+        {
+          "at": 319.845,
+          "el": "stamp"
+        },
+        {
+          "at": 321.536,
+          "el": "done2",
+          "sfx": true
+        }
+      ],
+      "real": null
+    },
+    {
+      "id": "s44",
+      "start": 322.367,
+      "end": 339.467,
+      "template": "summary_grid",
+      "bg": "olive",
+      "intro": "snap",
+      "grow": false,
+      "props": {
+        "focus": 3,
+        "cards": [
+          "① 모양·자리",
+          "② 냉각·기계",
+          "③ 유리·구조",
+          "④ 견적·수리"
+        ],
+        "rows": [
+          {
+            "el": "r1",
+            "text": "2겹 유리 + 열선",
+            "color": "cool"
+          },
+          {
+            "el": "r2",
+            "text": "선반마다 정육 전용 조명",
+            "color": "yellow"
+          },
+          {
+            "el": "r3",
+            "text": "바닥판 한 칸씩"
+          },
+          {
+            "el": "r4",
+            "text": "뒷문 미닫이"
+          }
+        ],
+        "side": [
+          {
+            "type": "photo",
+            "src": "p110_0.png",
+            "height": 240
+          },
+          {
+            "el": "stamp",
+            "text": "직접 확인",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 322.367,
+          "el": "tab3",
+          "sfx": true
+        },
+        {
+          "at": 324.867,
+          "el": "tab3",
+          "act": "hl"
+        },
+        {
+          "at": 327.847,
+          "el": "r1"
+        },
+        {
+          "at": 330.258,
+          "el": "r2"
+        },
+        {
+          "at": 333.648,
+          "el": "r3"
+        },
+        {
+          "at": 336.394,
+          "el": "r4"
+        },
+        {
+          "at": 338.829,
+          "el": "stamp"
+        },
+        {
+          "at": 339.1,
+          "el": "done3",
+          "sfx": true
+        }
+      ],
+      "real": [
+        {
+          "clip": "IMG_0490",
+          "ss": 1.2,
+          "win": [
+            1170,
+            250,
+            660,
+            430
+          ],
+          "to": 6.917
+        },
+        {
+          "clip": "IMG_0382",
+          "win": [
+            1170,
+            250,
+            660,
+            430
+          ],
+          "from": 6.917
+        }
+      ]
+    },
+    {
+      "id": "s45",
+      "start": 339.467,
+      "end": 355.105,
+      "template": "summary_grid",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "focus": 4,
+        "cards": [
+          "① 모양·자리",
+          "② 냉각·기계",
+          "③ 유리·구조",
+          "④ 견적·수리"
+        ],
+        "rows": [
+          {
+            "el": "r1",
+            "text": "부가세 + 운송비 + 안착비"
+          },
+          {
+            "el": "r2",
+            "text": "= 총액으로 비교",
+            "color": "yellow"
+          },
+          {
+            "el": "r3",
+            "text": "한여름에 바로 와 줄 기사님",
+            "color": "cool"
+          },
+          {
+            "el": "r4",
+            "text": "고치기 쉬운 국산 부품",
+            "color": "good"
+          }
+        ],
+        "side": [
+          {
+            "type": "photo",
+            "src": "p103_0.png",
+            "height": 240
+          },
+          {
+            "el": "x",
+            "type": "icon",
+            "name": "cross",
+            "text": "최저가만"
+          },
+          {
+            "el": "w",
+            "type": "icon",
+            "name": "wrench",
+            "text": "수리"
+          },
+          {
+            "el": "stamp",
+            "text": "후회 없는 계약",
+            "color": "",
+            "type": "stamp"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 339.467,
+          "el": "tab4",
+          "sfx": true
+        },
+        {
+          "at": 341.627,
+          "el": "x"
+        },
+        {
+          "at": 342.794,
+          "el": "r1"
+        },
+        {
+          "at": 345.433,
+          "el": "r2"
+        },
+        {
+          "at": 347.705,
+          "el": "r3"
+        },
+        {
+          "at": 349.221,
+          "el": "w"
+        },
+        {
+          "at": 351.484,
+          "el": "r4"
+        },
+        {
+          "at": 353.034,
+          "el": "done4",
+          "sfx": true
+        },
+        {
+          "at": 353.8,
+          "el": "stamp"
+        }
+      ],
+      "real": null
+    },
+    {
+      "id": "s46",
+      "start": 355.105,
+      "end": 362.033,
+      "template": "kinetic",
+      "bg": "olive",
+      "intro": "brush",
+      "grow": true,
+      "props": {
+        "left": [
+          {
+            "el": "moon",
+            "type": "icon",
+            "name": "moon",
+            "text": ""
+          },
+          {
+            "el": "a",
+            "text": "작은 결정 하나에도 고민",
+            "color": "",
+            "type": "big",
+            "size": 88
+          }
+        ],
+        "right": [
+          {
+            "el": "pig",
+            "type": "icon",
+            "name": "piggy",
+            "text": ""
+          },
+          {
+            "el": "b",
+            "text": "소중한 창업 자금,\n새지 않게",
+            "color": "yellow",
+            "type": "big",
+            "size": 82
+          },
+          {
+            "el": "sh",
+            "type": "icon",
+            "name": "shield",
+            "text": ""
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 355.105,
+          "el": "moon"
+        },
+        {
+          "at": 356.903,
+          "el": "a"
+        },
+        {
+          "at": 359.541,
+          "el": "pig"
+        },
+        {
+          "at": 359.767,
+          "el": "b"
+        },
+        {
+          "at": 361.159,
+          "el": "sh"
+        }
+      ],
+      "real": null,
+      "photos": [
+        {
+          "src": "p62_0.jpg",
+          "at": 355.105,
+          "dock": [
+            1720,
+            740,
+            250
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s47",
+      "start": 362.033,
+      "end": 372.187,
+      "template": "real_full",
+      "bg": "cream",
+      "intro": "slide",
+      "grow": false,
+      "props": {
+        "band": [
+          {
+            "el": "a",
+            "text": "설레는 첫 오픈의 순간",
+            "color": "yellow",
+            "type": "chip"
+          },
+          {
+            "el": "b",
+            "text": "대표님의 든든한 시작을 응원합니다",
+            "color": "",
+            "type": "chip"
+          },
+          {
+            "el": "c",
+            "text": "감사합니다",
+            "color": "bad",
+            "type": "chip"
+          }
+        ]
+      },
+      "beats": [
+        {
+          "at": 362.033,
+          "el": "a",
+          "act": "in"
+        },
+        {
+          "at": 364.533,
+          "el": "a",
+          "act": "hl"
+        },
+        {
+          "at": 366.452,
+          "el": "b",
+          "sfx": true
+        },
+        {
+          "at": 368.952,
+          "el": "b",
+          "act": "hl"
+        },
+        {
+          "at": 371.645,
+          "el": "c",
+          "sfx": true
+        }
+      ],
+      "real": [
+        {
+          "clip": "IMG_0381",
+          "win": [
+            74,
+            54,
+            1772,
+            610
+          ]
+        }
+      ],
+      "shapes": false
     }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p61_0.png",
-     "at": 366.9,
-     "dock": [
-      1720,
-      740,
-      250
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s42",
-   "start": 377.832,
-   "end": 400.8,
-   "template": "summary_grid",
-   "bg": "olive",
-   "intro": "brush",
-   "grow": false,
-   "props": {
-    "focus": 1,
-    "cards": [
-     "① 모양·자리",
-     "② 냉각·기계",
-     "③ 유리·구조",
-     "④ 견적·수리"
-    ],
-    "rows": [
-     {
-      "el": "r1",
-      "text": "앞유리 막힌 대면형"
-     },
-     {
-      "el": "r2",
-      "text": "전기세 절약",
-      "color": "good"
-     },
-     {
-      "el": "r3",
-      "text": "재고는 뒤쪽 냉장고"
-     },
-     {
-      "el": "r4",
-      "text": "벽 세우기 전에 확인",
-      "color": "yellow"
-     },
-     {
-      "el": "r5",
-      "text": "기본 사이즈 · 문 폭 · 통로"
-     }
-    ],
-    "side": [
-     {
-      "type": "photo",
-      "src": "p100_0.png",
-      "height": 240
-     },
-     {
-      "el": "m",
-      "type": "icon",
-      "name": "meat",
-      "text": "대면형"
-     },
-     {
-      "el": "p",
-      "type": "icon",
-      "name": "plug",
-      "text": "절약"
-     },
-     {
-      "el": "stamp",
-      "text": "주문제작비 X",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 377.832,
-     "el": "panel"
-    },
-    {
-     "at": 378.5,
-     "el": "tab1"
-    },
-    {
-     "at": 381.5,
-     "el": "r1"
-    },
-    {
-     "at": 382.3,
-     "el": "m"
-    },
-    {
-     "at": 384.8,
-     "el": "m",
-     "act": "hl"
-    },
-    {
-     "at": 386.1,
-     "el": "r2"
-    },
-    {
-     "at": 386.8,
-     "el": "p"
-    },
-    {
-     "at": 389.4,
-     "el": "r3"
-    },
-    {
-     "at": 392.8,
-     "el": "r4"
-    },
-    {
-     "at": 394.9,
-     "el": "r5"
-    },
-    {
-     "at": 396.3,
-     "el": "r5"
-    },
-    {
-     "at": 398.4,
-     "el": "stamp"
-    },
-    {
-     "at": 399.6,
-     "el": "done1"
-    }
-   ],
-   "real": null
-  },
-  {
-   "id": "s43",
-   "start": 400.8,
-   "end": 425.3,
-   "template": "summary_grid",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "focus": 2,
-    "cards": [
-     "① 모양·자리",
-     "② 냉각·기계",
-     "③ 유리·구조",
-     "④ 견적·수리"
-    ],
-    "rows": [
-     {
-      "el": "r1",
-      "text": "생고기 → 직냉식",
-      "color": "cool"
-     },
-     {
-      "el": "r2",
-      "text": "성에는 주기적으로 닦기"
-     },
-     {
-      "el": "r3",
-      "text": "포장육 → 간냉식",
-      "color": "good"
-     },
-     {
-      "el": "r4",
-      "text": "10평 안팎 → 외치형 먼저",
-      "color": "yellow"
-     },
-     {
-      "el": "r5",
-      "text": "더운 바람·소리를 밖으로"
-     }
-    ],
-    "side": [
-     {
-      "type": "photo",
-      "src": "p55_0.png",
-      "height": 240
-     },
-     {
-      "el": "m",
-      "type": "icon",
-      "name": "meat",
-      "text": "생고기"
-     },
-     {
-      "el": "d",
-      "type": "icon",
-      "name": "drop",
-      "text": "성에"
-     },
-     {
-      "el": "stamp",
-      "text": "매장에 맞게",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 400.8,
-     "el": "tab2"
-    },
-    {
-     "at": 403.1,
-     "el": "m"
-    },
-    {
-     "at": 406.0,
-     "el": "r1"
-    },
-    {
-     "at": 408.6,
-     "el": "r2"
-    },
-    {
-     "at": 409.3,
-     "el": "d"
-    },
-    {
-     "at": 411.3,
-     "el": "r3"
-    },
-    {
-     "at": 413.8,
-     "el": "r3",
-     "act": "hl"
-    },
-    {
-     "at": 415.1,
-     "el": "r4"
-    },
-    {
-     "at": 417.1,
-     "el": "r5"
-    },
-    {
-     "at": 420.8,
-     "el": "r4"
-    },
-    {
-     "at": 423.1,
-     "el": "stamp"
-    },
-    {
-     "at": 424.2,
-     "el": "done2"
-    }
-   ],
-   "real": null
-  },
-  {
-   "id": "s44",
-   "start": 425.3,
-   "end": 448.1,
-   "template": "summary_grid",
-   "bg": "olive",
-   "intro": "snap",
-   "grow": false,
-   "props": {
-    "focus": 3,
-    "cards": [
-     "① 모양·자리",
-     "② 냉각·기계",
-     "③ 유리·구조",
-     "④ 견적·수리"
-    ],
-    "rows": [
-     {
-      "el": "r1",
-      "text": "2겹 유리 + 열선",
-      "color": "cool"
-     },
-     {
-      "el": "r2",
-      "text": "선반마다 정육 전용 조명",
-      "color": "yellow"
-     },
-     {
-      "el": "r3",
-      "text": "바닥판 한 칸씩"
-     },
-     {
-      "el": "r4",
-      "text": "뒷문 미닫이"
-     }
-    ],
-    "side": [
-     {
-      "type": "photo",
-      "src": "p110_0.png",
-      "height": 240
-     },
-     {
-      "el": "stamp",
-      "text": "직접 확인",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 425.3,
-     "el": "tab3"
-    },
-    {
-     "at": 428.3,
-     "el": "tab3",
-     "act": "hl"
-    },
-    {
-     "at": 431.8,
-     "el": "r1"
-    },
-    {
-     "at": 434.3,
-     "el": "r1",
-     "act": "hl"
-    },
-    {
-     "at": 435.6,
-     "el": "r2"
-    },
-    {
-     "at": 437.4,
-     "el": "r2"
-    },
-    {
-     "at": 440.1,
-     "el": "r3"
-    },
-    {
-     "at": 442.5,
-     "el": "r4"
-    },
-    {
-     "at": 445.0,
-     "el": "r4",
-     "act": "hl"
-    },
-    {
-     "at": 446.3,
-     "el": "stamp"
-    },
-    {
-     "at": 447.2,
-     "el": "done3"
-    }
-   ],
-   "real": [
-    {
-     "clip": "IMG_0382",
-     "win": [
-      1170,
-      260,
-      660,
-      420
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s45",
-   "start": 448.1,
-   "end": 468.003,
-   "template": "summary_grid",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "focus": 4,
-    "cards": [
-     "① 모양·자리",
-     "② 냉각·기계",
-     "③ 유리·구조",
-     "④ 견적·수리"
-    ],
-    "rows": [
-     {
-      "el": "r1",
-      "text": "부가세 + 운송비 + 안착비"
-     },
-     {
-      "el": "r2",
-      "text": "= 총액으로 비교",
-      "color": "yellow"
-     },
-     {
-      "el": "r3",
-      "text": "한여름에 바로 와 줄 기사님",
-      "color": "cool"
-     },
-     {
-      "el": "r4",
-      "text": "고치기 쉬운 국산 부품",
-      "color": "good"
-     }
-    ],
-    "side": [
-     {
-      "type": "photo",
-      "src": "p103_0.png",
-      "height": 240
-     },
-     {
-      "el": "x",
-      "type": "icon",
-      "name": "cross",
-      "text": "최저가만"
-     },
-     {
-      "el": "w",
-      "type": "icon",
-      "name": "wrench",
-      "text": "수리"
-     },
-     {
-      "el": "stamp",
-      "text": "후회 없는 계약",
-      "color": "",
-      "type": "stamp"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 448.1,
-     "el": "tab4"
-    },
-    {
-     "at": 450.5,
-     "el": "x"
-    },
-    {
-     "at": 451.4,
-     "el": "r1"
-    },
-    {
-     "at": 453.5,
-     "el": "r1"
-    },
-    {
-     "at": 454.5,
-     "el": "r2"
-    },
-    {
-     "at": 457.5,
-     "el": "r3"
-    },
-    {
-     "at": 460.0,
-     "el": "w"
-    },
-    {
-     "at": 462.2,
-     "el": "r4"
-    },
-    {
-     "at": 464.6,
-     "el": "done1",
-     "act": "hl"
-    },
-    {
-     "at": 465.0,
-     "el": "done4"
-    },
-    {
-     "at": 466.3,
-     "el": "stamp"
-    }
-   ],
-   "real": null
-  },
-  {
-   "id": "s46",
-   "start": 468.003,
-   "end": 476.1,
-   "template": "kinetic",
-   "bg": "olive",
-   "intro": "brush",
-   "grow": true,
-   "props": {
-    "left": [
-     {
-      "el": "moon",
-      "type": "icon",
-      "name": "moon",
-      "text": ""
-     },
-     {
-      "el": "a",
-      "text": "작은 결정 하나에도 고민",
-      "color": "",
-      "type": "big",
-      "size": 88
-     }
-    ],
-    "right": [
-     {
-      "el": "pig",
-      "type": "icon",
-      "name": "piggy",
-      "text": ""
-     },
-     {
-      "el": "b",
-      "text": "소중한 창업 자금,\n새지 않게",
-      "color": "yellow",
-      "type": "big",
-      "size": 82
-     },
-     {
-      "el": "sh",
-      "type": "icon",
-      "name": "shield",
-      "text": ""
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 468.003,
-     "el": "moon"
-    },
-    {
-     "at": 470.0,
-     "el": "a"
-    },
-    {
-     "at": 473.1,
-     "el": "pig"
-    },
-    {
-     "at": 473.8,
-     "el": "b"
-    },
-    {
-     "at": 475.0,
-     "el": "sh"
-    }
-   ],
-   "real": null,
-   "photos": [
-    {
-     "src": "p62_0.jpg",
-     "at": 468.003,
-     "dock": [
-      1720,
-      740,
-      250
-     ]
-    }
-   ]
-  },
-  {
-   "id": "s47",
-   "start": 476.1,
-   "end": 490.336,
-   "template": "real_full",
-   "bg": "cream",
-   "intro": "slide",
-   "grow": false,
-   "props": {
-    "band": [
-     {
-      "el": "a",
-      "text": "설레는 첫 오픈의 순간",
-      "color": "yellow",
-      "type": "chip"
-     },
-     {
-      "el": "b",
-      "text": "대표님의 든든한 시작을 응원합니다",
-      "color": "",
-      "type": "chip"
-     },
-     {
-      "el": "c",
-      "text": "감사합니다",
-      "color": "bad",
-      "type": "chip"
-     }
-    ]
-   },
-   "beats": [
-    {
-     "at": 476.1,
-     "el": "a",
-     "act": "in"
-    },
-    {
-     "at": 477.7,
-     "el": "a"
-    },
-    {
-     "at": 481.2,
-     "el": "b"
-    },
-    {
-     "at": 483.7,
-     "el": "b",
-     "act": "hl"
-    },
-    {
-     "at": 485.6,
-     "el": "b"
-    },
-    {
-     "at": 488.7,
-     "el": "c"
-    }
-   ],
-   "real": [
-    {
-     "clip": "IMG_0381",
-     "win": [
-      74,
-      54,
-      1772,
-      610
-     ]
-    }
-   ],
-   "shapes": false
-  }
- ],
- "timebase": "base"
+  ],
+  "timebase": "live"
 }

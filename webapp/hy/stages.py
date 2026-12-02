@@ -655,9 +655,234 @@ def _split_korean_caption_clauses(text, max_chars=26):
     return [c for c in clauses if c]
 
 
+def _int_to_ko_sino(n):
+    if n == 0:
+        return "영"
+    digits = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"]
+    units = ["", "십", "백", "천"]
+    out = []
+    s = str(abs(int(n)))
+    ln = len(s)
+    for i, ch in enumerate(s):
+        d = int(ch)
+        if d == 0:
+            continue
+        pos = ln - 1 - i
+        big_u = ["", "만", "억"][pos // 4] if (pos // 4) < 3 else ""
+        sub_u = units[pos % 4]
+        d_str = "" if (d == 1 and sub_u) else digits[d]
+        out.append(d_str + sub_u)
+        if pos % 4 == 0 and big_u:
+            out.append(big_u)
+    return "".join(out) or "영"
+
+
+def _canon_ko_align_str(text):
+    """숫자·고유어 수사·단위를 발음 기준 한글 음절열로 정규화해 대본 구절과 전사 단어(words.json)를 음절 단위로 정확히 매칭한다."""
+    s = str(text or "")
+    s = s.replace("%", "퍼센트").replace("℃", "도").replace("°C", "도").replace("mm", "밀리").replace("cm", "센티")
+    # 고유어 수사 → 한자어 수사 통일 (비교용)
+    native_pairs = [
+        ("스무", "이십"), ("열두", "십이"), ("열한", "십일"), ("열", "십"),
+        ("아홉", "구"), ("여덟", "팔"), ("일곱", "칠"), ("여섯", "육"),
+        ("다섯", "오"), ("네", "사"), ("넉", "사"), ("세", "삼"), ("석", "삼"),
+        ("두세", "이삼"), ("한두", "일이"), ("두", "이"), ("한", "일"),
+    ]
+    for k_nat, k_sin in native_pairs:
+        s = re.sub(rf"(?<![가-힣]){k_nat}(?=\s*(?:자|평|겹|가지|군데|번|칸|줄|대|개|년|달|시간|분))", k_sin, s)
+
+    def _rep_num(m):
+        try:
+            return _int_to_ko_sino(int(m.group(0)))
+        except Exception:
+            return m.group(0)
+
+    s = re.sub(r"\d+", _rep_num, s)
+    return re.sub(r"[^가-힣a-zA-Z]", "", s).lower()
+
+
+def _align_clauses_to_words_dp(clauses, sec_words, sec_start, sec_end, lead_sec=0.085):
+    """단조 전역 시퀀스 정렬(Needleman-Wunsch DP)로 각 자막 줄의 첫 음절 발화 시작~끝 음절 발화 종료 시각을 정밀 매칭한다."""
+    n_cl = len(clauses)
+    if not n_cl:
+        return []
+    if not sec_words:
+        total_len = max(1, sum(len(re.sub(r"\s+", "", c)) for c in clauses))
+        cur_t = sec_start
+        res = []
+        for i, cl in enumerate(clauses):
+            cl_chars = max(1, len(re.sub(r"\s+", "", cl)))
+            end_t = sec_end if i == n_cl - 1 else (cur_t + (sec_end - sec_start) * (cl_chars / total_len))
+            res.append((round(cur_t, 3), round(end_t, 3), cl))
+            cur_t = end_t
+        return res
+
+    a_chars = []
+    for ci, cl in enumerate(clauses):
+        cn = _canon_ko_align_str(cl) or re.sub(r"\s+", "", cl) or "아"
+        for ch in cn:
+            a_chars.append((ch, ci))
+
+    b_chars = []
+    for wi, wd in enumerate(sec_words):
+        ws = float(wd.get("start") or 0.0)
+        we = max(ws + 0.04, float(wd.get("end") or (ws + 0.12)))
+        wn = _canon_ko_align_str(wd.get("w") or "") or "아"
+        k_len = len(wn)
+        for k, ch in enumerate(wn):
+            cs = ws if k == 0 else (ws + (we - ws) * (k / k_len))
+            ce = we if k == k_len - 1 else (ws + (we - ws) * ((k + 1) / k_len))
+            b_chars.append((ch, cs, ce, wi))
+
+    na, nb = len(a_chars), len(b_chars)
+    # 메모리·속도 효율적인 1바이트 역추적 행렬 (1=diag, 2=up(A gap), 3=left(B gap))
+    ptr = [bytearray(nb + 1) for _ in range(na + 1)]
+    prev_dp = [-j for j in range(nb + 1)]
+    for j in range(1, nb + 1):
+        ptr[0][j] = 3
+    for i in range(1, na + 1):
+        ptr[i][0] = 2
+        cur_dp = [0] * (nb + 1)
+        cur_dp[0] = -i
+        ac = a_chars[i - 1][0]
+        p_row = ptr[i]
+        for j in range(1, nb + 1):
+            sc_diag = prev_dp[j - 1] + (3 if ac == b_chars[j - 1][0] else -1)
+            sc_up = prev_dp[j] - 1
+            sc_left = cur_dp[j - 1] - 1
+            if sc_diag >= sc_up and sc_diag >= sc_left:
+                cur_dp[j] = sc_diag
+                p_row[j] = 1
+            elif sc_up >= sc_left:
+                cur_dp[j] = sc_up
+                p_row[j] = 2
+            else:
+                cur_dp[j] = sc_left
+                p_row[j] = 3
+        prev_dp = cur_dp
+
+    # 역추적하여 각 a_chars 인덱스에 대응되는 b_chars 인덱스 기록
+    a_to_b = [None] * na
+    i, j = na, nb
+    while i > 0 or j > 0:
+        d = ptr[i][j]
+        if i > 0 and j > 0 and d == 1:
+            a_to_b[i - 1] = j - 1
+            i -= 1
+            j -= 1
+        elif i > 0 and (j == 0 or d == 2):
+            i -= 1
+        else:
+            j -= 1
+
+    # 매칭 누락된 문자는 인접 매칭 위치로 보간
+    last_b = 0
+    for k in range(na):
+        if a_to_b[k] is not None:
+            last_b = a_to_b[k]
+        else:
+            a_to_b[k] = last_b
+
+    raw_spans = []
+    pos = 0
+    for ci, cl in enumerate(clauses):
+        cn_len = len(_canon_ko_align_str(cl) or re.sub(r"\s+", "", cl) or "아")
+        sub_bs = [a_to_b[k] for k in range(pos, min(na, pos + cn_len))]
+        pos += cn_len
+        b0 = min(sub_bs) if sub_bs else 0
+        b1 = max(sub_bs) if sub_bs else (nb - 1)
+        # 첫 음절이 속한 실제 단어의 시작 시각을 우선 사용해 반박자 지연을 원천 제거
+        w0_idx = b_chars[b0][3]
+        st_t = b_chars[b0][1]
+        # 만약 해당 단어의 앞부분(첫 2음절 이내)에서 시작하면 단어 시작 시각 그대로 사용
+        first_b_of_word = next(( idx_b for idx_b in range(b0, -1, -1) if b_chars[idx_b][3] == w0_idx ), b0)
+        if b0 - first_b_of_word <= 1:
+            st_t = float(sec_words[w0_idx].get("start") or st_t)
+        en_t = max(st_t + 0.25, b_chars[b1][2])
+        # 직전 단어의 발화 종료 시각을 침범하지 않는 선에서 초성 발화 리드(lead_sec=85ms) 적용
+        prev_w_end = float(sec_words[w0_idx - 1].get("end") or sec_start) if w0_idx > 0 else sec_start
+        raw_spans.append([st_t, en_t, cl, prev_w_end])
+
+    # 앞당김 보정(lead_sec=85ms) 및 인접 자막 간 깜빡임·겹침 정리
+    aligned = []
+    for ci, (st_t, en_t, cl, prev_w_end) in enumerate(raw_spans):
+        floor_t = max(sec_start, min(st_t, prev_w_end))
+        adj_st = max(floor_t, st_t - lead_sec)
+        if aligned and adj_st < aligned[-1][1]:
+            aligned[-1][1] = max(aligned[-1][0] + 0.22, adj_st)
+            adj_st = aligned[-1][1]
+        adj_en = max(adj_st + 0.26, min(sec_end, en_t + 0.04))
+        aligned.append([adj_st, adj_en, cl])
+
+    # 문장 내부 짧은 호흡(<0.32s)은 빈틈 없이 이어 붙여 자막 박스가 깜빡이지 않게 하고, 긴 쉼표(>=0.32s)는 실제 쉼을 유지
+    for ci in range(len(aligned) - 1):
+        gap = aligned[ci + 1][0] - aligned[ci][1]
+        if 0.0 < gap < 0.32:
+            aligned[ci][1] = aligned[ci + 1][0]
+    if aligned:
+        aligned[-1][1] = max(aligned[-1][0] + 0.25, min(sec_end, max(aligned[-1][1], sec_end - 0.08)))
+
+    return [(round(a, 3), round(b, 3), c) for a, b, c in aligned]
+
+
+def align_existing_srt_to_words(srt_text, stt_words, section_timings, lead_sec=0.085):
+    """기존 SRT의 줄바꿈·문구는 100% 그대로 유지하면서 각 줄의 시작·종료 시각만 실제 발화 단어(words.json)에 정밀 동기화한다."""
+    caps = CS.parse_srt_text(srt_text) if hasattr(CS, "parse_srt_text") else []
+    if not caps:
+        blocks = re.split(r"\r?\n\r?\n+", str(srt_text or "").strip())
+        for blk in blocks:
+            lns = [x.strip() for x in blk.splitlines() if x.strip()]
+            ts_i = next((k for k, ln in enumerate(lns) if "-->" in ln), -1)
+            if ts_i >= 0 and ts_i + 1 < len(lns):
+                m = re.match(r"(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)", lns[ts_i])
+                if m:
+                    g = [int(x) for x in m.groups()]
+                    s0 = g[0]*3600 + g[1]*60 + g[2] + g[3]/1000.0
+                    s1 = g[4]*3600 + g[5]*60 + g[6] + g[7]/1000.0
+                    caps.append({"start": s0, "end": s1, "text": "\n".join(lns[ts_i+1:])})
+    if not caps or not stt_words or not section_timings:
+        return srt_text
+
+    # 각 기존 자막을 소속 섹션에 배정
+    sec_buckets = [[] for _ in section_timings]
+    for c in caps:
+        mid = (c["start"] + c["end"]) * 0.5
+        best_si = 0
+        best_dist = 1e9
+        for si, st in enumerate(section_timings):
+            s0 = float(st.get("start_sec") or 0.0)
+            s1 = float(st.get("end_sec") or (s0 + float(st.get("duration_sec") or 10.0)))
+            if s0 - 0.05 <= mid <= s1 + 0.05:
+                best_si = si
+                break
+            d = min(abs(mid - s0), abs(mid - s1))
+            if d < best_dist:
+                best_dist = d
+                best_si = si
+        sec_buckets[best_si].append(c["text"])
+
+    srt_lines = []
+    idx = 1
+    words = list(stt_words or [])
+    for si, st_item in enumerate(section_timings):
+        clauses = sec_buckets[si]
+        if not clauses:
+            continue
+        sec_start = float(st_item.get("start_sec") or 0.0)
+        sec_end = float(st_item.get("end_sec") or (sec_start + max(0.5, float(st_item.get("duration_sec") or 1.0))))
+        sec_words = [
+            w for w in words
+            if (float(w.get("start", 0.0)) >= sec_start - 0.20 and float(w.get("end", 0.0)) <= sec_end + 0.30)
+        ]
+        for a, b, cl in _align_clauses_to_words_dp(clauses, sec_words, sec_start, sec_end, lead_sec=lead_sec):
+            srt_lines.append(f"{idx}\n{_srt_ts(a)} --> {_srt_ts(b)}\n{cl}\n")
+            idx += 1
+    return "\n".join(srt_lines)
+
+
 def _build_script_aligned_srt(section_timings, stt_words=None):
-    """3단계: ElevenLabs scribe_v2 재전사 단어 시각(stt_words)과 섹션별 실측 음성 시간을 결합해
-    확정된 대본(script.md) 원문 글자로 오타 없이 SRT 자막을 만든다."""
+    """3단계: ElevenLabs scribe_v2 재전사 단어 시각(stt_words)과 섹션별 실측 음성 시간을 음절 DP 정렬해
+    확정된 대본(script.md) 원문 글자로 반박자 지연 없는 정밀 SRT 자막을 만든다."""
     srt_lines = []
     idx = 1
     words = list(stt_words or [])
@@ -666,37 +891,16 @@ def _build_script_aligned_srt(section_timings, stt_words=None):
         sec_start = float(st_item.get("start_sec") or 0.0)
         sec_dur = max(0.5, float(st_item.get("duration_sec") or 1.0))
         sec_end = sec_start + sec_dur
-        # @dalbeehq 레퍼런스 스타일: 1줄 16~18자 내외 짧고 리드미컬한 단문 자막 호흡
         clauses = _split_korean_caption_clauses(dlg, max_chars=18)
         if not clauses:
             continue
-
-        # 해당 섹션 시간 범위 안에 들어오는 ElevenLabs 재전사 단어들 추출
         sec_words = [
             w for w in words
-            if (float(w.get("start", 0.0)) >= sec_start - 0.25 and float(w.get("end", 0.0)) <= sec_end + 0.35)
+            if (float(w.get("start", 0.0)) >= sec_start - 0.20 and float(w.get("end", 0.0)) <= sec_end + 0.30)
         ]
-
-        total_len = max(1, sum(len(re.sub(r"\s+", "", c)) for c in clauses))
-        cur_t = sec_start
-        acc_chars = 0
-        for i, cl in enumerate(clauses):
-            cl_chars = max(1, len(re.sub(r"\s+", "", cl)))
-            next_acc = acc_chars + cl_chars
-            if sec_words and len(sec_words) >= len(clauses):
-                # 재전사 단어 인덱스에 비례해 실제 발화 종료 시각 매핑
-                w_end_idx = min(len(sec_words) - 1, max(0, int(round((next_acc / total_len) * len(sec_words))) - 1))
-                cand_end = float(sec_words[w_end_idx].get("end") or (cur_t + sec_dur * (cl_chars / total_len)))
-                end_t = sec_end if (i == len(clauses) - 1) else max(cur_t + 0.35, min(sec_end - 0.1, cand_end))
-            else:
-                ratio = cl_chars / total_len
-                c_dur = sec_dur * ratio
-                end_t = sec_end if (i == len(clauses) - 1) else (cur_t + c_dur)
-
-            srt_lines.append(f"{idx}\n{_srt_ts(cur_t)} --> {_srt_ts(end_t)}\n{cl}\n")
+        for a, b, cl in _align_clauses_to_words_dp(clauses, sec_words, sec_start, sec_end, lead_sec=0.085):
+            srt_lines.append(f"{idx}\n{_srt_ts(a)} --> {_srt_ts(b)}\n{cl}\n")
             idx += 1
-            cur_t = end_t
-            acc_chars = next_acc
     return "\n".join(srt_lines), idx - 1
 
 
@@ -1891,6 +2095,18 @@ def _run_stage_impl(ep, num, log):
         C.atomic_write_text(srt_p, srt_text)
         T.apply(ep, log)  # 말속도: 챕터 동기화가 새 시각을 읽도록 그 앞에서 적용
         try:
+            post_words = C.read_json(w / "words.json", []) or []
+            post_timings = C.read_json(timing_f, []) or []
+            if post_words and post_timings and srt_p.exists():
+                synced_now = align_existing_srt_to_words(
+                    srt_p.read_text(encoding="utf-8", errors="replace"),
+                    post_words, post_timings, lead_sec=0.085,
+                )
+                if synced_now and synced_now.strip():
+                    C.atomic_write_text(srt_p, synced_now)
+        except Exception:
+            pass
+        try:
             from . import generator as G
             G.sync_youtube_chapter_timings(ep)
             log("실측 내레이션 시각으로 유튜브 설명란 [타임라인 챕터] 자동 동기화 완료.")
@@ -2087,10 +2303,10 @@ def _run_stage_impl(ep, num, log):
 
 
 def _visual_engine(ep):
-    """화면 엔진: 기본 collage(종이 콜라주). meta.produce_style_overrides.visual_engine == "dalbee" 면 옛 다크 스튜디오."""
+    """화면 엔진: 기본 hf(HyperFrames @thedalbee 색감 + 실사 그래픽 + 1프레임 자막 동기화)."""
     meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
-    v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "collage").strip().lower()
-    return v if v in ("dalbee", "hf") else "collage"
+    v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "hf").strip().lower()
+    return v if v in ("dalbee", "collage", "hf") else "hf"
 
 
 def default_sub_style(ep):
@@ -2618,9 +2834,19 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
 
     final_mp4 = ed / "final.mp4"
     srt_p = w / "narration.srt"
+    words_p = w / "words.json"
+    stt_words_now = (C.read_json(words_p, []) or []) if words_p.exists() else []
     if not srt_p.exists():
-        srt_text, _ = _build_script_aligned_srt(section_timings)
+        srt_text, _ = _build_script_aligned_srt(section_timings, stt_words=stt_words_now)
         C.atomic_write_text(srt_p, srt_text)
+    elif stt_words_now and section_timings:
+        try:
+            cur_srt_raw = srt_p.read_text(encoding="utf-8", errors="replace")
+            synced_srt = align_existing_srt_to_words(cur_srt_raw, stt_words_now, section_timings, lead_sec=0.085)
+            if synced_srt and synced_srt.strip():
+                C.atomic_write_text(srt_p, synced_srt)
+        except Exception as se:
+            log(f"자막 싱크 자동 정밀 보정 참고: {se}")
 
     # Pretendard 폰트를 work/fonts 로 복사해 Windows libass 경로 이스케이프 없이 네이티브 Pretendard Bold 자막 렌더링
     w_fonts = w / "fonts"
@@ -2634,28 +2860,81 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     ass_p = w / "narration.ass"
     _write_dalbee_ass_from_srt(srt_p, ass_p, fontsize_pt=sub_fontsize, margin_v=sub_margin_v)
     vf_final = "ass='narration.ass':fontsdir='fonts',fps=30,format=yuv420p"
-    log(f"최종 final.mp4 (순흑색 박스 Pretendard Bold 자막 + 로직남 음성 + 1920×1080 30fps) 인코딩 중...")
+    max_vid_kbps = min(2200, max(950, int((86 * 8 * 1024) / max(60.0, vis_dur)) - 196))
+    log(f"최종 final.mp4 (순흑색 박스 Pretendard Bold 자막 + 로직남 음성 + 1920×1080 30fps · {max_vid_kbps}kbps) 인코딩 중...")
     subprocess.run(
         [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
          "-i", str(raw_visual_mp4), "-i", str(mixed_audio),
          "-map", "0:v:0", "-map", "1:a:0",
          "-vf", vf_final,
-         "-c:v", "libx264", "-preset", "fast", "-crf", "19",
+         "-c:v", "libx264", "-preset", "fast", "-crf", "20",
+         "-maxrate", f"{max_vid_kbps}k", "-bufsize", f"{max_vid_kbps * 2}k",
          "-c:a", "copy", str(final_mp4)],
         check=True, cwd=str(w), env=C.env(), creationflags=flags
     )
     final_dur = _probe_duration(final_mp4)
     try:
+        refresh_section_previews_from_final(ep)
+    except Exception:
+        pass
+    try:
         from . import generator as G
+        from . import youtube as Y
         G.sync_youtube_chapter_timings(ep)
+        emb = Y.embed_seo_metadata_into_media(ep)
+        if emb.get("mp4_embedded"):
+            log(f"[내부 SEO 메타태그 삽입 완료] final.mp4 · thumbnail.jpg 내부에 영상 관련 숨김 태그 {emb.get('tag_count', 0)}개 무손실 삽입 완료")
     except Exception:
         pass
     log(f"final.mp4 출력 완료: 길이 {final_dur:.1f}초 ({final_dur/60:.1f}분), 용량 {final_mp4.stat().st_size / 1e6:.1f} MB")
     return f"final.mp4 완성 (길이 {final_dur/60:.1f}분 · {final_mp4.stat().st_size / 1e6:.1f} MB)"
 
 
+def refresh_section_previews_from_final(ep):
+    """완성된 final.mp4(또는 최신 타임라인 세그먼트)에서 각 파트의 실제 렌더링 화면을 preview.jpg로 추출해 동기화한다."""
+    ed = C.ep_dir(ep)
+    final_mp4 = ed / "final.mp4"
+    if not final_mp4.exists() or final_mp4.stat().st_size < 10_000:
+        return 0
+    w = C.work_dir(ep)
+    md = E.read_script(ep)
+    sections = _parse_script_sections_full(md)
+    if not sections:
+        return 0
+    timings = _load_or_estimate_section_timings(ep, sections)
+    final_mt = final_mp4.stat().st_mtime
+    flags = 0x08000000 if os.name == "nt" else 0
+    updated = 0
+    for idx, sec in enumerate(sections):
+        sidx = sec["idx"]
+        sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
+        sc_sub.mkdir(parents=True, exist_ok=True)
+        prev_jpg = sc_sub / "preview.jpg"
+        if prev_jpg.exists() and prev_jpg.stat().st_mtime >= final_mt - 1.0 and prev_jpg.stat().st_size > 2_000:
+            continue
+        t_item = timings[idx] if idx < len(timings) else {"start_sec": 0.0, "duration_sec": 10.0}
+        st_s = float(t_item.get("start_sec") or 0.0)
+        dur_s = float(t_item.get("duration_sec") or 10.0)
+        sample_sec = st_s + min(2.4, max(0.6, dur_s * 0.2))
+        try:
+            subprocess.run(
+                [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                 "-ss", f"{sample_sec:.2f}", "-i", str(final_mp4),
+                 "-frames:v", "1", "-vf", "scale=640:-1", "-q:v", "4", str(prev_jpg)],
+                check=True, env=C.env(), timeout=15, creationflags=flags
+            )
+            updated += 1
+        except Exception:
+            pass
+    return updated
+
+
 def get_section_produce_cards(ep):
     """영상 제작 화면에서 파트별 타임스탬프·매칭된 실사 영상·렌더링된 그래픽 미리보기·기존 편집 피드백을 조회한다."""
+    try:
+        refresh_section_previews_from_final(ep)
+    except Exception:
+        pass
     w = C.work_dir(ep)
     ed = C.ep_dir(ep)
     md = E.read_script(ep)
@@ -2758,7 +3037,7 @@ def _apply_feedback_to_section_spec(ep, sidx, sec, total_secs, feedback_txt, ove
                 f"[현재 한줄 결론] {base_spec.get('conclusion')}\n"
                 f"[해당 파트 대본]\n{sec.get('dialogue','')}\n"
             )
-            ai = G._call_claude_structured(prompt, schema, model=G.STRUCTURED_CRITIC_MODEL, timeout=60, fast_thinking=True)
+            ai = G._call_claude_structured(prompt, schema, model=G.VIDEO_EDIT_MODEL, timeout=120)
             if isinstance(ai, dict):
                 if ai.get("headline"):
                     cur_custom["headline"] = _smart_trim(ai["headline"], 38)
@@ -2785,47 +3064,462 @@ def _apply_feedback_to_section_spec(ep, sidx, sec, total_secs, feedback_txt, ove
     return cur_custom
 
 
+def _extract_replace_pairs(fb_txt):
+    """피드백 문장에서 '기존문구'를 '새문구'로 / 'A' -> 'B' 형태의 직접 치환 쌍을 추출한다."""
+    fb = str(fb_txt or "")
+    pairs = []
+    patterns = [
+        r"['\"「『]([^'\"」』]{1,40})['\"」』]\s*(?:을|를|에서|대신)\s*['\"「『]([^'\"」』]{1,40})['\"」』]\s*(?:으로|로|바꿔|변경|교체|수정)?",
+        r"['\"「『]([^'\"」』]{1,40})['\"」』]\s*(?:->|→|=>)\s*['\"「『]([^'\"」』]{1,40})['\"」』]",
+    ]
+    for pat in patterns:
+        for m in re.finditer(pat, fb):
+            a, b = m.group(1).strip(), m.group(2).strip()
+            if a and b and a != b:
+                pairs.append((a, b))
+    return pairs
+
+
+def _collect_hf_props_texts(node):
+    skip_keys = {"el", "type", "color", "name", "icon", "mode", "variant", "size", "height", "focus", "count", "mark", "src"}
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k in skip_keys:
+                continue
+            yield from _collect_hf_props_texts(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _collect_hf_props_texts(v)
+    elif isinstance(node, str):
+        yield node
+
+
+def _mutate_hf_props_texts(node, pairs=(), size_delta=0):
+    protected = {"el", "type", "color", "name", "icon", "mode", "variant", "src", "mark"}
+    changed = False
+    if isinstance(node, dict):
+        for k, v in list(node.items()):
+            if k == "size" and isinstance(v, (int, float)) and size_delta:
+                nv = max(36, min(160, int(round(v + size_delta))))
+                if nv != v:
+                    node[k] = nv
+                    changed = True
+            elif k in protected:
+                continue
+            elif isinstance(v, str):
+                nv = v
+                for old_s, new_s in pairs:
+                    if old_s in nv:
+                        nv = nv.replace(old_s, new_s)
+                if nv != v:
+                    node[k] = nv
+                    changed = True
+            elif isinstance(v, (dict, list)):
+                if _mutate_hf_props_texts(v, pairs=pairs, size_delta=size_delta):
+                    changed = True
+    elif isinstance(node, list):
+        for item in node:
+            if isinstance(item, (dict, list)) and _mutate_hf_props_texts(item, pairs=pairs, size_delta=size_delta):
+                changed = True
+    return changed
+
+
+def _infer_rework_plan(ep, payload):
+    """단일 자연어 피드백(또는 기존 옵션 payload)을 분석해 수정 범위·파트·자막/배경음 조정값을 자동 판별한다."""
+    fb = str((payload or {}).get("feedback") or "").strip()
+    raw_scope = str((payload or {}).get("scope") or "auto").strip().lower()
+    md = E.read_script(ep)
+    sections = _parse_script_sections_full(md)
+    timings = _load_or_estimate_section_timings(ep, sections)
+    total_secs = max(1, len(sections))
+
+    ed = C.ep_dir(ep)
+    meta = C.read_json(ed / "meta.json", {}) or {}
+    st_ov = dict(meta.get("produce_style_overrides") or {})
+    base_sub = default_sub_style(ep)[0]
+    cur_sub = int(st_ov.get("sub_fontsize") or base_sub)
+    cur_bgm = float(st_ov.get("bgm_volume") if st_ov.get("bgm_volume") is not None else 0.07)
+
+    sub_changed = False
+    bgm_changed = False
+    new_sub = cur_sub
+    new_bgm = cur_bgm
+
+    if payload.get("sub_fontsize") not in (None, ""):
+        new_sub = max(13, min(30, int(payload["sub_fontsize"])))
+        sub_changed = True
+    elif "자막" in fb:
+        m_sz = re.search(r"자막[^\d]{0,8}(\d{2})\b", fb)
+        if m_sz:
+            new_sub = max(13, min(30, int(m_sz.group(1))))
+            sub_changed = True
+        elif any(k in fb for k in ("크게", "키워", "확대", "안 보여", "안보여", "잘 보이게")):
+            new_sub = min(29, cur_sub + 3)
+            sub_changed = True
+        elif any(k in fb for k in ("작게", "줄여", "축소")):
+            new_sub = max(14, cur_sub - 2)
+            sub_changed = True
+
+    bgm_Mention = any(k in fb.lower() for k in ("배경음", "배경음악", "bgm", "브금", "음악 소리", "음악 볼륨"))
+    if payload.get("bgm_volume") not in (None, ""):
+        new_bgm = max(0.0, min(0.25, float(payload["bgm_volume"])))
+        bgm_changed = True
+    elif bgm_Mention:
+        m_bv = re.search(r"(?:배경음|배경음악|bgm|브금|볼륨)[^\d]{0,8}(0\.\d+)", fb, re.I)
+        if m_bv:
+            new_bgm = max(0.0, min(0.25, float(m_bv.group(1))))
+            bgm_changed = True
+        elif any(k in fb for k in ("꺼", "없애", "제거", "무음", "빼")):
+            new_bgm = 0.0
+            bgm_changed = True
+        elif any(k in fb for k in ("작게", "줄여", "낮춰", "시끄러", "커서")):
+            new_bgm = round(max(0.015, cur_bgm * 0.5), 3)
+            bgm_changed = True
+        elif any(k in fb for k in ("크게", "키워", "높여", "올려")):
+            new_bgm = round(min(0.16, max(0.09, cur_bgm * 1.5)), 3)
+            bgm_changed = True
+
+    replace_pairs = _extract_replace_pairs(fb)
+
+    if raw_scope == "subtitle_audio":
+        return {
+            "scope": "subtitle_audio",
+            "section_indices": [],
+            "target_times": [],
+            "sub_changed": True,
+            "bgm_changed": True,
+            "sub_fontsize": new_sub,
+            "bgm_volume": new_bgm,
+            "replace_pairs": replace_pairs,
+        }
+    if raw_scope == "section":
+        sidx = max(0, min(total_secs - 1, int(payload.get("section_idx") or 0)))
+        return {
+            "scope": "section",
+            "section_indices": [sidx],
+            "target_times": [],
+            "sub_changed": sub_changed,
+            "bgm_changed": bgm_changed,
+            "sub_fontsize": new_sub,
+            "bgm_volume": new_bgm,
+            "replace_pairs": replace_pairs,
+        }
+
+    # auto 판별: 시각/파트 언급 확인
+    target_times = []
+    for m_ts in re.finditer(r"(\d{1,2})\s*:\s*(\d{2})", fb):
+        target_times.append(int(m_ts.group(1)) * 60 + int(m_ts.group(2)))
+    for m_kr in re.finditer(r"(\d{1,2})\s*분(?:\s*(\d{1,2})\s*초)?", fb):
+        # '6분짜리' 같은 표현 제외
+        tail = fb[m_kr.end():m_kr.end() + 3]
+        if not tail.startswith("짜리"):
+            target_times.append(int(m_kr.group(1)) * 60 + int(m_kr.group(2) or 0))
+    if not target_times:
+        for m_sc in re.finditer(r"(?:^|\s)(\d{1,3})\s*초", fb):
+            target_times.append(int(m_sc.group(1)))
+
+    explicit_secs = []
+    for t_sec in target_times:
+        best_i = 0
+        for i, st in enumerate(timings):
+            s0 = float(st.get("start_sec") or 0.0)
+            s1 = float(timings[i + 1]["start_sec"]) if i + 1 < len(timings) else float(st.get("end_sec") or (s0 + 30))
+            if s0 - 0.5 <= t_sec < s1:
+                best_i = i
+                break
+            if t_sec >= s1:
+                best_i = i
+        if best_i not in explicit_secs:
+            explicit_secs.append(best_i)
+
+    for m_pt in re.finditer(r"(\d+)\s*(?:번\s*)?(?:파트|구간|섹션|챕터|장)", fb):
+        idx_p = max(0, min(total_secs - 1, int(m_pt.group(1)) - 1))
+        if idx_p not in explicit_secs:
+            explicit_secs.append(idx_p)
+
+    if any(k in fb for k in ("도입부", "오프닝", "초반", "첫 부분", "처음 부분", "맨 앞", "첫번째", "첫 번째")):
+        if 0 not in explicit_secs:
+            explicit_secs.append(0)
+    if any(k in fb for k in ("마무리", "마지막", "끝부분", "엔딩", "맨 끝")):
+        if (total_secs - 1) not in explicit_secs:
+            explicit_secs.append(total_secs - 1)
+    if any(k in fb for k in ("정리 파트", "정리 구간", "요약 파트", "요약 구간")):
+        for i, sc_o in enumerate(sections):
+            if any(w in (sc_o.get("heading") or "") for w in ("정리", "요약")) and i not in explicit_secs:
+                explicit_secs.append(i)
+
+    has_img_clip = bool(re.search(r"IMG_\d{4}", fb, re.I))
+    visual_cue = any(k in fb for k in (
+        "화면", "장면", "그래픽", "도표", "표", "카드", "사진", "스티커", "문구", "제목", "강조", "색", "배경색", "실사", "클립", "교체"
+    )) or has_img_clip or bool(explicit_secs) or bool(target_times)
+
+    # 자막/배경음만 언급했고 특정 구간·화면 지시가 없으면 고속 자막·음향 재합성으로 처리
+    if (sub_changed or bgm_changed or ("자막" in fb and replace_pairs)) and not explicit_secs and not target_times and not has_img_clip:
+        cleaned_check = re.sub(r"자막|배경음악|배경음|bgm|브금|크기|글씨|글자|소리|볼륨|조금|좀|더|크게|작게|키워|줄여|낮춰|높여|해줘|해주세요|부탁|바꿔줘", "", fb, flags=re.I)
+        if not replace_pairs or "자막" in fb:
+            if len(re.sub(r"[\s,.?!0-9'\"]", "", cleaned_check)) <= 4 or ("자막" in fb and replace_pairs and "화면" not in fb):
+                return {
+                    "scope": "subtitle_audio",
+                    "section_indices": [],
+                    "target_times": [],
+                    "sub_changed": sub_changed,
+                    "bgm_changed": bgm_changed,
+                    "sub_fontsize": new_sub,
+                    "bgm_volume": new_bgm,
+                    "replace_pairs": replace_pairs,
+                }
+
+    if explicit_secs:
+        chosen_secs = explicit_secs
+    elif any(k in fb for k in ("전체 화면", "모든 파트", "전 구간", "전체 파트")) and not replace_pairs:
+        chosen_secs = list(range(total_secs))
+    else:
+        # 대본·화면 텍스트 키워드 매칭으로 가장 관련 높은 파트 자동 탐색
+        hf_sec_texts = {}
+        if _visual_engine(ep) == "hf":
+            try:
+                sp_res, _ = HF._load_resolved(ep)
+                for i in range(len(timings)):
+                    idxs = HF.section_scene_indexes(sp_res, i, timings)
+                    hf_sec_texts[i] = " ".join(
+                        t for si in idxs for t in _collect_hf_props_texts(sp_res["scenes"][si].get("props") or {})
+                    )
+            except Exception:
+                pass
+
+        stop_words = {
+            "수정", "수정해줘", "바꿔", "바꿔줘", "변경", "강조", "강조해줘", "조금", "더", "크게", "작게", "부분",
+            "화면", "장면", "영상", "글씨", "글자", "문구", "내용", "넣어", "넣어줘", "빼줘", "재작업", "다시", "해줘", "해주세요",
+        }
+        quotes = [m.group(1).strip() for m in re.finditer(r"['\"「『]([^'\"」』]{2,36})['\"」』]", fb)]
+        tokens = [tok for tok in re.findall(r"[가-힣A-Za-z0-9]{2,}", fb) if tok not in stop_words]
+
+        scores = []
+        for i, sc_o in enumerate(sections):
+            blob_script = f"{sc_o.get('heading', '')} {sc_o.get('dialogue', '')}"
+            blob_hf = hf_sec_texts.get(i, "")
+            sc_val = 0
+            for q in quotes:
+                if q in blob_hf:
+                    sc_val += 10
+                if q in blob_script:
+                    sc_val += 6
+            for tok in tokens:
+                if tok in blob_hf:
+                    sc_val += 3
+                if tok in blob_script:
+                    sc_val += 1
+            scores.append((sc_val, i))
+        scores.sort(key=lambda x: (-x[0], x[1]))
+        top_score = scores[0][0] if scores else 0
+        if top_score > 0:
+            chosen_secs = [i for sc_v, i in scores[:2] if sc_v >= max(2, int(top_score * 0.75))]
+            if not chosen_secs:
+                chosen_secs = [scores[0][1]]
+        else:
+            chosen_secs = [0]
+
+    return {
+        "scope": "section",
+        "section_indices": chosen_secs,
+        "target_times": target_times,
+        "sub_changed": sub_changed,
+        "bgm_changed": bgm_changed,
+        "sub_fontsize": new_sub,
+        "bgm_volume": new_bgm,
+        "replace_pairs": replace_pairs,
+    }
+
+
+def _apply_hf_feedback_to_spec(ep, sec_indices, fb_txt, section_timings, sections, target_times=(), override_video="", log=print):
+    """hf 엔진(hf_spec.json) 사용 회차에서 원본 손 명세를 훼손하지 않고 work/hf_spec_override.json 에 피드백을 반영한다."""
+    w = C.work_dir(ep)
+    raw_spec = HF.load_spec(ep)
+    if not raw_spec:
+        _, _ = HF._load_resolved(ep)
+        raw_spec = HF.load_spec(ep)
+    if not raw_spec:
+        return False
+
+    cand = json.loads(json.dumps(raw_spec))
+    resolved_cur, _, _ = HF.resolve_spec_obj(ep, cand, section_timings)
+
+    target_scene_idxs = []
+    for sidx in sec_indices:
+        if 0 <= sidx < len(section_timings):
+            sec_sc_idxs = HF.section_scene_indexes(resolved_cur, sidx, section_timings)
+            if target_times:
+                s0, s1 = HF._section_range(sidx, section_timings)
+                in_sec_times = [t for t in target_times if s0 - 0.5 <= t <= s1 + 0.5]
+                if in_sec_times:
+                    narrowed = [
+                        si for si in sec_sc_idxs
+                        if any((resolved_cur["scenes"][si]["start"] - 3.0) <= t <= (resolved_cur["scenes"][si]["end"] + 3.0) for t in in_sec_times)
+                    ]
+                    if narrowed:
+                        sec_sc_idxs = narrowed
+            for si in sec_sc_idxs:
+                if si not in target_scene_idxs:
+                    target_scene_idxs.append(si)
+
+    if not target_scene_idxs:
+        return False
+
+    fb = str(fb_txt or "").strip()
+    pairs = _extract_replace_pairs(fb)
+    size_delta = 0
+    if any(k in fb for k in ("글씨 크게", "글자 크게", "폰트 크게", "더 크게", "문구 크게", "키워")):
+        size_delta = 12
+    elif any(k in fb for k in ("글씨 작게", "글자 작게", "폰트 작게", "줄여")):
+        size_delta = -10
+
+    clip_code = ""
+    if override_video:
+        m_ov = re.search(r"(IMG_\d{4})", override_video, re.I)
+        if m_ov:
+            clip_code = m_ov.group(1).upper()
+    if not clip_code:
+        m_fb_c = re.search(r"(IMG_\d{4})", fb, re.I)
+        if m_fb_c:
+            clip_code = m_fb_c.group(1).upper()
+
+    if clip_code:
+        sdr_hits = list((w / "sdr").glob(f"*{clip_code}_sdr.mp4"))
+        if not sdr_hits:
+            _ensure_sdr_clip_for_source(ep, sec_indices[0], f"{clip_code}.MOV", log)
+            # hf _find_clip 은 _override_ 없는 파일명을 찾으므로 표준 이름 사본도 보장
+            ov_hits = list((w / "sdr").glob(f"*{clip_code}_sdr.mp4"))
+            if ov_hits and all("_override_" in p.name for p in ov_hits):
+                shutil.copy2(str(ov_hits[0]), str(w / "sdr" / f"rework_{clip_code}_sdr.mp4"))
+
+    mutated = False
+    for si in target_scene_idxs:
+        sc_raw = cand["scenes"][si]
+        if _mutate_hf_props_texts(sc_raw.get("props") or {}, pairs=pairs, size_delta=size_delta):
+            mutated = True
+        if clip_code and sc_raw.get("real"):
+            reals = sc_raw["real"] if isinstance(sc_raw["real"], list) else [sc_raw["real"]]
+            for r_obj in reals:
+                if isinstance(r_obj, dict) and r_obj.get("clip"):
+                    r_obj["clip"] = clip_code
+                    mutated = True
+
+    # 자연어 문구/강조 수정 지시가 있으면 LLM으로 해당 장면들의 props 텍스트만 안전하게 업데이트
+    if fb and len(fb) >= 4 and len(target_scene_idxs) <= 10:
+        try:
+            from . import generator as G
+            sec_dialogues = "\n".join(
+                f"[{si+1}번 파트: {sections[si].get('heading','')}] {sections[si].get('dialogue','')}"
+                for si in sec_indices if 0 <= si < len(sections)
+            )
+            scenes_payload = [
+                {"id": cand["scenes"][si]["id"], "template": cand["scenes"][si]["template"], "props": cand["scenes"][si]["props"]}
+                for si in target_scene_idxs
+            ]
+            schema = {
+                "type": "object",
+                "properties": {
+                    "updated_scenes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "props": {"type": "object"},
+                            },
+                            "required": ["id", "props"],
+                        },
+                    }
+                },
+                "required": ["updated_scenes"],
+            }
+            prompt = (
+                "사용자가 완성된 유튜브 영상을 보고 아래 수정 피드백을 남겼다.\n"
+                "주어진 HyperFrames 장면 목록(scenes) 중 수정이 필요한 장면의 `props`만 피드백에 맞게 수정해 반환하라.\n"
+                "절대 규칙:\n"
+                "1. 각 장면 `props` 내부의 `el`, `type`, `src`, `mode`, `variant`, `name`, `icon` 키 값은 절대 삭제하거나 이름을 바꾸지 마라(애니메이션 비트 연결용).\n"
+                "2. 화면에 표시되는 텍스트(`title`, `text`, `head`, `sub`, `label`, `note`, `cards` 등)나 글자 크기(`size`), 강조색(`color`)만 피드백에 맞게 간결·직관적으로 고쳐라.\n"
+                "3. 대본에 없는 허위 숫자나 브랜드명·전화번호는 절대 넣지 마라.\n\n"
+                f"[사용자 피드백]\n{fb}\n\n"
+                f"[해당 구간 대본]\n{sec_dialogues}\n\n"
+                f"[현재 장면 JSON]\n{json.dumps(scenes_payload, ensure_ascii=False)}\n"
+            )
+            ai = G._call_claude_structured(prompt, schema, model=G.VIDEO_EDIT_MODEL, timeout=120)
+            if isinstance(ai, dict) and isinstance(ai.get("updated_scenes"), list):
+                by_id = {cand["scenes"][si]["id"]: si for si in target_scene_idxs}
+                for upd in ai["updated_scenes"]:
+                    uid = str(upd.get("id") or "")
+                    if uid in by_id and isinstance(upd.get("props"), dict) and upd["props"]:
+                        trial = json.loads(json.dumps(cand))
+                        trial["scenes"][by_id[uid]]["props"] = upd["props"]
+                        _, _, bad_trial = HF.resolve_spec_obj(ep, trial, section_timings)
+                        if not bad_trial:
+                            cand["scenes"][by_id[uid]]["props"] = upd["props"]
+                            mutated = True
+        except Exception as e:
+            log(f"hf AI 장면 문구 보정 참고: {e}")
+
+    _, _, bad_final = HF.resolve_spec_obj(ep, cand, section_timings)
+    if not bad_final and mutated:
+        C.write_json(w / "hf_spec_override.json", cand)
+        log(f"hf 장면 명세 오버라이드 저장 완료 (대상 장면 {len(target_scene_idxs)}개)")
+        return True
+    return False
+
+
 def start_partial_reedit(ep, payload):
-    """처음부터 다시 만들지 않고(로직남 음성·나머지 파트 100% 보존), 피드백이 접수된 파트 또는 자막/음향만 부분 재편집한다."""
+    """처음부터 다시 만들지 않고(로직남 음성·나머지 파트 100% 보존), 피드백이 접수된 구간 또는 자막/음향만 자동 판별해 재작업한다."""
     if not C.valid_ep(ep):
         return False, "올바른 회차 이름이 아닙니다."
     cur_all = get_stages_state(ep)
     if any(x["state"] == "running" for x in cur_all):
-        return False, "현재 실행 중인 제작 작업이 있습니다. 잠시 후 다시 눌러 주세요."
+        return False, "현재 실행 중인 재작업이 있습니다. 완료될 때까지 잠시만 기다려 주세요."
 
     w = C.work_dir(ep)
     w.mkdir(parents=True, exist_ok=True)
     ed = C.ep_dir(ep)
-    scope = str(payload.get("scope") or "section")
-    sec_idx = int(payload.get("section_idx") or 0)
+    payload = dict(payload or {})
     fb_txt = str(payload.get("feedback") or "").strip()
 
-    # 피드백 내역 영구 기록
+    plan = _infer_rework_plan(ep, payload)
+    scope = plan["scope"]
+    sec_indices = plan["section_indices"]
+    payload["_resolved_scope"] = scope
+    payload["_resolved_sections"] = sec_indices
+    payload["_target_times"] = plan["target_times"]
+    payload["_rebuild_audio"] = bool(plan["bgm_changed"] or scope == "subtitle_audio")
+
     meta_p = ed / "meta.json"
     meta = C.read_json(meta_p, {}) or {}
-    if fb_txt:
-        E.add_feedback(ep, f"영상 부분 재편집 ({'자막/음향' if scope=='subtitle_audio' else f'{sec_idx+1}번 파트'})", fb_txt)
-        efbs = meta.setdefault("edit_feedbacks", {})
-        key = "global" if scope == "subtitle_audio" else str(sec_idx)
-        prev = efbs.get(key) or ""
-        efbs[key] = (prev + "\n" + f"[{C.now_ko()}] {fb_txt}").strip()
+    st_ov = meta.setdefault("produce_style_overrides", {})
+    if plan["sub_changed"] or scope == "subtitle_audio":
+        st_ov["sub_fontsize"] = plan["sub_fontsize"]
+    if plan["bgm_changed"] or (scope == "subtitle_audio" and payload.get("bgm_volume") not in (None, "")):
+        st_ov["bgm_volume"] = plan["bgm_volume"]
 
-    if scope == "subtitle_audio":
-        st_ov = meta.setdefault("produce_style_overrides", {})
-        if payload.get("sub_fontsize"):
-            st_ov["sub_fontsize"] = max(13, min(30, int(payload["sub_fontsize"])))
-        elif "크게" in fb_txt:
-            st_ov["sub_fontsize"] = min(28, int(st_ov.get("sub_fontsize") or default_sub_style(ep)[0]) + 3)
-        elif "작게" in fb_txt:
-            st_ov["sub_fontsize"] = max(14, int(st_ov.get("sub_fontsize") or default_sub_style(ep)[0]) - 2)
-        if payload.get("bgm_volume") is not None and str(payload.get("bgm_volume")) != "":
-            st_ov["bgm_volume"] = max(0.0, min(0.25, float(payload["bgm_volume"])))
-        elif "배경음" in fb_txt and ("작게" in fb_txt or "줄여" in fb_txt):
-            st_ov["bgm_volume"] = 0.035
-        elif "배경음" in fb_txt and ("크게" in fb_txt or "키워" in fb_txt):
-            st_ov["bgm_volume"] = 0.11
-    G_save = meta
-    C.write_json(meta_p, G_save)
+    # 자막 오타·단어 치환이 요청된 경우 narration.srt 텍스트 즉시 반영
+    if plan["replace_pairs"] and ("자막" in fb_txt or scope == "subtitle_audio"):
+        srt_p = w / "narration.srt"
+        if srt_p.exists():
+            srt_raw = srt_p.read_text(encoding="utf-8", errors="replace")
+            srt_new = srt_raw
+            for old_s, new_s in plan["replace_pairs"]:
+                srt_new = srt_new.replace(old_s, new_s)
+            if srt_new != srt_raw:
+                C.atomic_write_text(srt_p, srt_new)
+
+    sec_label = ", ".join(f"{i+1}파트" for i in sec_indices[:4]) + (" 외" if len(sec_indices) > 4 else "")
+    if fb_txt:
+        target_desc = "자막·음향" if scope == "subtitle_audio" else f"{sec_label} 화면"
+        E.add_feedback(ep, f"영상 재작업 ({target_desc})", fb_txt)
+        efbs = meta.setdefault("edit_feedbacks", {})
+        prev_g = efbs.get("latest") or ""
+        efbs["latest"] = f"[{C.now_ko()}] {fb_txt}"
+        for si in (sec_indices or ["global"]):
+            key = str(si)
+            prev = efbs.get(key) or ""
+            efbs[key] = (prev + "\n" + f"[{C.now_ko()}] {fb_txt}").strip()
+    C.write_json(meta_p, meta)
 
     job_f = w / "reedit_job.json"
     C.write_json(job_f, payload)
@@ -2838,16 +3532,20 @@ def start_partial_reedit(ep, payload):
         creationflags=flags
     )
     target_stage = 8 if scope == "subtitle_audio" else 6
-    lbl = "자막·오디오 부분 재합성" if scope == "subtitle_audio" else f"{sec_idx+1}번 파트 핀셋 부분 재편집 (음성·나머지 파트 보존)"
-    _update_stage(ep, target_stage, state="running", pid=proc.pid, started_at=C.now_iso(), ended_at="", msg=f"{lbl} 시작...")
-    return True, f"🔧 {lbl}을 시작했습니다! 처음부터 다시 만들지 않고 수정 구간만 빠르게 반영합니다."
+    lbl = "자막·배경음 빠른 재작업" if scope == "subtitle_audio" else f"피드백 반영 재작업 ({sec_label})"
+    _update_stage(ep, target_stage, state="running", pid=proc.pid, started_at=C.now_iso(), ended_at="", msg=f"{lbl} 진행 중...")
+    return True, f"🔄 {lbl}을 시작했습니다! 완료되면 영상이 자동으로 새로고침됩니다."
 
 
 def _cli_reedit(ep, job_path):
     w = C.work_dir(ep)
     job = C.read_json(Path(job_path), {}) or {}
-    scope = str(job.get("scope") or "section")
-    sec_idx = int(job.get("section_idx") or 0)
+    scope = str(job.get("_resolved_scope") or job.get("scope") or "section")
+    sec_indices = job.get("_resolved_sections")
+    if not isinstance(sec_indices, list) or not sec_indices:
+        sec_indices = [int(job.get("section_idx") or 0)]
+    target_times = job.get("_target_times") or []
+    rebuild_audio = bool(job.get("_rebuild_audio", False))
     fb_txt = str(job.get("feedback") or "").strip()
     ov_vid = str(job.get("override_video") or "").strip()
     b_ratio = str(job.get("broll_ratio") or "").strip()
@@ -2863,39 +3561,55 @@ def _cli_reedit(ep, job_path):
 
         def _log6(msg):
             with open(lf6, "a", encoding="utf-8") as f:
-                f.write(f"[{C.now_iso()}] [부분수정] {msg}\n")
+                f.write(f"[{C.now_iso()}] [재작업] {msg}\n")
 
         try:
-            sec_obj = sections[min(max(0, sec_idx), len(sections) - 1)]
-            _update_stage(ep, 6, state="running", pid=os.getpid(), msg=f"[{sec_idx+1}번 파트 부분 수정] 피드백 반영 및 화면 장면 재렌더링 중...")
-            _apply_feedback_to_section_spec(ep, sec_idx, sec_obj, len(sections), fb_txt, override_video=ov_vid, broll_ratio=b_ratio)
-            stills, unsplash_imgs, hf_cli = _prepare_scene_render_context(ep)
-            _render_single_section_assets(ep, sec_obj, len(sections), stills, unsplash_imgs, hf_cli, _log6)
-            _update_stage(ep, 6, state="done", ended_at=C.now_iso(), msg=f"{sec_idx+1}번 파트 화면 장면 부분 수정 완료", pid=None)
+            valid_secs = [min(max(0, int(si)), len(sections) - 1) for si in sec_indices]
+            valid_secs = list(dict.fromkeys(valid_secs))
+            sec_lbl = ", ".join(f"{si+1}파트" for si in valid_secs[:4])
+            _update_stage(ep, 6, state="running", pid=os.getpid(), msg=f"피드백 반영 중 ({sec_lbl} 화면 재렌더링)...")
 
-            # 8단계: 오직 수정된 섹션의 seg 파일만 다시 만들고 나머지는 그대로 재결합!
+            if _visual_engine(ep) == "hf":
+                _apply_hf_feedback_to_spec(
+                    ep, valid_secs, fb_txt, section_timings, sections,
+                    target_times=target_times, override_video=ov_vid, log=_log6
+                )
+            else:
+                for si in valid_secs:
+                    sec_obj = sections[si]
+                    _apply_feedback_to_section_spec(ep, si, sec_obj, len(sections), fb_txt, override_video=ov_vid, broll_ratio=b_ratio)
+
+            stills, unsplash_imgs, hf_cli = _prepare_scene_render_context(ep)
+            for si in valid_secs:
+                sec_obj = sections[si]
+                _render_single_section_assets(ep, sec_obj, len(sections), stills, unsplash_imgs, hf_cli, _log6)
+            _update_stage(ep, 6, state="done", ended_at=C.now_iso(), msg=f"{sec_lbl} 화면 재렌더링 완료", pid=None)
+
+            # 8단계: 오직 수정된 파트의 seg 파일만 다시 만들고 나머지는 그대로 재결합!
             lf8 = log_file(ep, 8)
 
             def _log8(msg):
                 with open(lf8, "a", encoding="utf-8") as f:
                     f.write(f"[{C.now_iso()}] [부분합성] {msg}\n")
 
-            _update_stage(ep, 8, state="running", pid=os.getpid(), started_at=C.now_iso(), ended_at="", msg=f"[{sec_idx+1}번 파트만 교체] 나머지 파트·로직남 음성 그대로 고속 재합성 중...")
+            _update_stage(ep, 8, state="running", pid=os.getpid(), started_at=C.now_iso(), ended_at="", msg=f"수정된 구간({sec_lbl})을 전체 영상에 합치는 중...")
             sdr_clips = sorted((w / "sdr").glob("*.mp4")) if (w / "sdr").exists() else []
-            st_item = section_timings[min(sec_idx, len(section_timings) - 1)]
-            running_t = float(st_item.get("start_sec") or 0.0)
-            _render_single_section_timeline_beats(ep, sec_idx, st_item, section_timings, sections, sdr_clips, running_t, _log8)
+            trans_acc = []
+            for si in valid_secs:
+                st_item = section_timings[min(si, len(section_timings) - 1)]
+                running_t = float(st_item.get("start_sec") or 0.0)
+                _, sec_tr, _ = _render_single_section_timeline_beats(ep, si, st_item, section_timings, sections, sdr_clips, running_t, _log8)
+                trans_acc.extend(sec_tr)
 
             all_segs = sorted((w / "timeline").glob("seg_*.mp4"))
             if not all_segs:
-                # 아직 전체 seg가 없었던 경우 전체 8단계 실행
                 res_msg = _run_stage_impl(ep, 8, _log8)
             else:
-                res_msg = _remux_final_video(ep, section_timings, all_segs, [], _log8, rebuild_audio=False)
-            _update_stage(ep, 8, state="done", ended_at=C.now_iso(), msg=f"[{sec_idx+1}번 파트 부분 수정 반영 완료] {res_msg}", pid=None)
-            E.set_status(ep, "제작 완료", f"{sec_idx+1}번 파트 부분 재편집 반영 완료")
+                res_msg = _remux_final_video(ep, section_timings, all_segs, trans_acc, _log8, rebuild_audio=rebuild_audio)
+            _update_stage(ep, 8, state="done", ended_at=C.now_iso(), msg=f"피드백 재작업 완료 · {res_msg}", pid=None)
+            E.set_status(ep, "제작 완료", f"피드백 재작업 완료 ({sec_lbl})")
         except Exception as e:
-            _log6(f"부분 수정 오류: {e}")
+            _log6(f"재작업 오류: {e}")
             _update_stage(ep, 6, state="error", ended_at=C.now_iso(), msg=str(e)[:220], pid=None)
             _update_stage(ep, 8, state="error", ended_at=C.now_iso(), msg=str(e)[:220], pid=None)
             sys.exit(1)
@@ -2905,17 +3619,17 @@ def _cli_reedit(ep, job_path):
 
         def _log8(msg):
             with open(lf8, "a", encoding="utf-8") as f:
-                f.write(f"[{C.now_iso()}] [자막·음향 부분수정] {msg}\n")
+                f.write(f"[{C.now_iso()}] [자막·음향 재작업] {msg}\n")
 
         try:
-            _update_stage(ep, 8, state="running", pid=os.getpid(), started_at=C.now_iso(), ended_at="", msg="자막·배경음 설정 반영 고속 재합성 중 (1~7단계 보존)...")
+            _update_stage(ep, 8, state="running", pid=os.getpid(), started_at=C.now_iso(), ended_at="", msg="자막·배경음 피드백 반영 고속 재합성 중...")
             all_segs = sorted((w / "timeline").glob("seg_*.mp4"))
             if all_segs:
                 res_msg = _remux_final_video(ep, section_timings, all_segs, [], _log8, rebuild_audio=True)
             else:
                 res_msg = _run_stage_impl(ep, 8, _log8)
-            _update_stage(ep, 8, state="done", ended_at=C.now_iso(), msg=f"[자막·음향 부분 수정 완료] {res_msg}", pid=None)
-            E.set_status(ep, "제작 완료", "자막·음향 부분 재편집 반영 완료")
+            _update_stage(ep, 8, state="done", ended_at=C.now_iso(), msg=f"자막·음향 재작업 완료 · {res_msg}", pid=None)
+            E.set_status(ep, "제작 완료", "자막·음향 피드백 재작업 완료")
         except Exception as e:
             _log8(f"오류: {e}")
             _update_stage(ep, 8, state="error", ended_at=C.now_iso(), msg=str(e)[:220], pid=None)

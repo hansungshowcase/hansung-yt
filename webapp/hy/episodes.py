@@ -73,16 +73,32 @@ def summary(ep):
     md = read_script(ep)
     label, line = status_of(md)
     d = C.ep_dir(ep)
+    final_p = d / "final.mp4"
+    has_final = final_p.exists() and final_p.stat().st_size > 10_000
+    final_mtime = final_p.stat().st_mtime if has_final else 0
+    final_mb = round(final_p.stat().st_size / 1e6, 1) if has_final else 0.0
+    dur_sec = 0.0
+    st_json = d / "work" / "section_timing.json"
+    if st_json.exists():
+        timings = C.read_json(st_json, []) or []
+        if timings and isinstance(timings, list):
+            dur_sec = float(timings[-1].get("end_sec") or 0.0)
     return {
         "ep": ep,
         "title": title_of(md),
-        "status": label,
+        "status": "제작 완료" if (has_final and label in ("컨펌 대기", "컨펌 완료", "제작 중")) else label,
         "status_line": line,
-        "kind": STATUS_KIND.get(label, "unk"),
+        "kind": "done" if has_final else STATUS_KIND.get(label, "unk"),
         "has_thumb": (d / "thumbnail.jpg").exists(),
-        "has_final": (d / "final.mp4").exists(),
+        "has_final": has_final,
+        "final_mtime": final_mtime,
+        "final_mb": final_mb,
+        "final_dur_sec": round(dur_sec, 1),
         "chars": dialogue_chars(md),
-        "mtime": script_path(ep).stat().st_mtime if script_path(ep).exists() else 0,
+        "mtime": max(
+            script_path(ep).stat().st_mtime if script_path(ep).exists() else 0,
+            final_mtime,
+        ),
     }
 
 
