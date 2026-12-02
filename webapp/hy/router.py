@@ -31,10 +31,14 @@ def classify_episode(keyword: str, notes: str = "") -> EpisodeRoute:
         cat = "cafe_bakery"
         packs = ["common_core", "cafe_bakery"]
         cross_banned = ("정육 전용", "핏물", "마블링", "한우", "돼지고기", "생고기", "덩어리 재고")
-    elif re.search(r"다단|오픈형|오픈쇼케이스|반찬|밀키트|마트", target_for_cat):
-        cat = "open_multideck"
-        packs = ["common_core", "open_multideck"]
-        cross_banned = ("케이크", "드라이에이징")
+    elif re.search(r"다단|오픈형|오픈쇼케이스|반찬|밀키트|마트", full):
+        if re.search(r"앞문|미닫이|슬라이딩|유리문|도어형", full):
+            cat = "sliding_multideck"
+            packs = ["common_core", "sliding_multideck", "open_multideck"]
+        else:
+            cat = "open_multideck"
+            packs = ["common_core", "open_multideck", "sliding_multideck"]
+        cross_banned = ("케이크", "드라이에이징", "원육", "마블링", "핏물")
     elif re.search(r"정육|식육|한우|한돈|고기|평대", full):
         cat = "meat_counter"
         packs = ["common_core", "meat_counter"]

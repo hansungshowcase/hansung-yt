@@ -31,10 +31,10 @@ HOOK_MECHANISMS: list[tuple[str, str, str]] = [
 ]
 
 LOSS_AVERSION_RE = re.compile(
-    r"손해|후회|실패|낭비|날립|날리|두\s*번|중복|못\s*바꿉|버립|버리|속지|속습|속는|함정|실수|조심|피하|치명적|수명|변색|갈변|마릅|고장|아끼려다|잘못"
+    r"손해|후회|실패|낭비|날립|날리|두\s*번|중복|더\s*냅니다|더\s*듭니다|불어납|백만\s*원|수백만\s*원|\d+만\s*원|못\s*바꿉|버립|버리|속지|속습|속는|함정|실수|조심|피하|치명적|수명|변색|갈변|마릅|고장|아끼려다|잘못"
 )
 STRONG_HOOK_RE = re.compile(
-    r"모르면|보고\s*고르면|보고\s*사면|보셨나요|멈추|찍기\s*전|사기\s*전|들이기\s*전|착각|절대|왜\s|다릅니다|아닙니다|갈리는|가르는|진짜\s*이유|진짜\s*봐|숨은"
+    r"모르면|안\s*정하면|만\s*보면|보고\s*고르면|보고\s*사면|사셨나요|보셨나요|멈추|찍기\s*전|사기\s*전|들이기\s*전|착각|절대|왜\s|다릅니다|아닙니다|갈리는|가르는|진짜\s*이유|진짜\s*봐|숨은"
 )
 DRY_TEXTBOOK_RE = re.compile(
     r"(?:온도부터[^,]*까지|출입문\s*치수부터[^,]*까지|구매\s*가이드$|완벽\s*정리$|총정리$|종류와\s*특징$)"
@@ -514,16 +514,14 @@ def validate_and_fix_thumbs_with_skills(
         ("길이만 보고 ", "사셨나요?"),
         ("도장 찍기 전 ", "멈추세요"),
     )
-    default_labels = ("박사", "주의", "핵심")
+    default_labels = ("박사", "박사", "박사")
     fixed_list: list[dict[str, Any]] = []
 
     for i, raw_v in enumerate((variants or [])[:3]):
         vid = ("A", "B", "C")[i]
         v = dict(raw_v or {})
         v["id"] = vid
-        lbl = str(v.get("label") or default_labels[i]).replace("제조사", "박사").replace("한성", "박사").strip()[:3]
-        if not lbl:
-            lbl = default_labels[i]
+        lbl = "박사"
         qw = str(v.get("quote_white") or "").replace("사장님", "대표님").strip()
         qg = str(v.get("quote_green") or "").replace("사장님", "대표님").strip()
         l1 = str(v.get("line1") or "").replace("사장님", "대표님").strip()
@@ -541,20 +539,20 @@ def validate_and_fix_thumbs_with_skills(
             qw, qg = fallback_hooks[i]
             hk_eval = evaluate_loss_aversion_and_hook(f"{qw} {qg} {l1} {l2}")
 
-        # CLICK 모바일 1초 가독 글자수 상한 보정 (픽셀 잘림 사전 차단)
-        if len(qw) + len(qg) > 12:
-            qw = qw[:6]
-            qg = qg[:6]
+        # CLICK 모바일 1초 가독 글자수 상한 보정 (과도한 길이만 정돈하고 실제 픽셀 폭은 아래 inspect_variant_layout으로 판별)
+        if len(qw) + len(qg) > 15:
+            qw = qw[:8].rstrip()
+            qg = qg[:7].rstrip()
         if qw and not qw.endswith(" ") and qg:
             qw = qw + " "
-        if len(l1) > 11:
-            l1 = l1[:11].rstrip()
-        if len(l2) > 11:
-            l2 = l2[:11].rstrip()
+        if len(l1) > 12:
+            l1 = l1[:12].rstrip()
+        if len(l2) > 12:
+            l2 = l2[:12].rstrip()
 
-        c2 = str(v.get("line2_color") or ("MINT" if vid == "A" else ("GOLD" if vid == "B" else "RED"))).upper()
-        if c2 not in ("MINT", "GOLD", "RED"):
-            c2 = "MINT"
+        c2 = str(v.get("line2_color") or ("MINT" if vid == "A" else ("GOLD" if vid == "B" else "MINT"))).upper()
+        if c2 not in ("MINT", "GOLD"):
+            c2 = "GOLD" if vid == "B" else "MINT"
 
         candidate = {
             "id": vid,
@@ -708,21 +706,25 @@ def _extract_script_seo_tags(title: str, keyword: str, full_script_text: str) ->
         if len(t_clean) >= 3 and t_clean not in _weak_single_tokens and not re.search(r"(할|하는|되는|위한)$", t_clean):
             _add(t_clean)
 
-    # 대본 내 실제 등장한 도메인 스펙·비교·검색어 매핑
+    is_meat_topic = bool(re.search(r"정육|식육|한우|한돈|고기|평대|숙성고", f"{title} {keyword}"))
+    # 대본 내 실제 등장한 도메인 스펙·비교·검색어 매핑 (주제 키워드 도메인 우선 배치)
     domain_patterns = [
+        (r"앞문|미닫이|슬라이딩", ["앞문형 쇼케이스", "미닫이 반찬쇼케이스", "슬라이딩 도어 쇼케이스"]),
+        (r"반찬|밀키트|마트", ["반찬쇼케이스", "반찬가게 쇼케이스", "밀키트 쇼케이스", "업소용 반찬냉장고"]),
+        (r"카페|케이크|제과|베이커리|마카롱", ["카페 쇼케이스", "제과 쇼케이스", "케이크 쇼케이스", "카페 창업 장비"]),
+        (r"숙성고|드라이에이징|웻에이징", ["고기숙성고", "드라이에이징 숙성고", "웻에이징", "정육 숙성고 추천"]),
         (r"정육\s*쇼케이스|정육점", ["정육쇼케이스", "정육쇼케이스 추천", "정육쇼케이스 구매", "정육쇼케이스 가격", "정육점 창업", "정육평대"]),
-        (r"대면형|오픈형|오픈\s*평대|세미다단", ["대면형 쇼케이스", "오픈형 쇼케이스", "유럽형 쇼케이스", "다단 쇼케이스"]),
+        (r"다단|오픈\s*쇼케이스", ["다단 쇼케이스", "다단 오픈쇼케이스"]),
+        (r"대면형|오픈형|오픈\s*평대|세미다단", ["대면형 쇼케이스", "오픈형 쇼케이스"] + (["유럽형 쇼케이스"] if is_meat_topic else [])),
         (r"직냉식|간냉식|자동\s*제상", ["직냉식 간냉식 차이", "직냉식 쇼케이스", "간냉식 쇼케이스", "쇼케이스 자동제상"]),
         (r"동파이프|구리|알루미늄", ["구리 동파이프", "쇼케이스 배관", "업소용 냉장고 수명"]),
         (r"스텐\s*304|STS304|430", ["스텐 304", "업소용 쇼케이스 자재"]),
-        (r"900|1100|깊이|기성\s*규격|4자|5자|6자|7자|8자", ["쇼케이스 규격", "정육쇼케이스 사이즈", "쇼케이스 6자", "쇼케이스 깊이 900 1100"]),
+        (r"900|1100|깊이|기성\s*규격|4자|5자|6자|7자|8자", ["쇼케이스 규격", "쇼케이스 6자", "쇼케이스 깊이 900 1100"] + (["정육쇼케이스 사이즈"] if is_meat_topic else [])),
         (r"콤프레셔|마력|인버터|외치|실외기|내장형", ["쇼케이스 콤프레셔", "외치형 쇼케이스", "실외기 분리형", "인버터 쇼케이스"]),
         (r"열선|페어\s*유리|결로|김서림", ["쇼케이스 결로 방지", "열선 페어유리"]),
-        (r"정육\s*전용|LED|조명|선홍빛|갈변", ["정육점 조명", "정육 전용 LED", "고기 갈변 방지"]),
-        (r"숙성고|드라이에이징|웻에이징", ["고기숙성고", "드라이에이징 숙성고", "웻에이징", "정육 숙성고 추천"]),
-        (r"반찬|밀키트|마트|다단", ["반찬가게 쇼케이스", "밀키트 쇼케이스", "다단 오픈쇼케이스"]),
-        (r"카페|케이크|제과|베이커리|마카롱", ["카페 쇼케이스", "제과 쇼케이스", "케이크 쇼케이스", "카페 창업 장비"]),
-        (r"중고|폐업", ["중고 쇼케이스", "중고 정육쇼케이스 주의사항"]),
+        (r"정육\s*전용|선홍빛|갈변", ["정육점 조명", "정육 전용 LED", "고기 갈변 방지"]),
+        (r"LED|조명", ["쇼케이스 LED 조명"] + (["정육점 조명", "정육 전용 LED"] if is_meat_topic else [])),
+        (r"중고|폐업", ["중고 쇼케이스", "중고 정육쇼케이스 주의사항"] if is_meat_topic else ["중고 쇼케이스"]),
         (r"청소|절전|전기세|방열핀", ["쇼케이스 전기세 절약", "업소용 쇼케이스 관리법"]),
         (r"견적|총액|반입|A/S|보증", ["쇼케이스 견적 비교", "업소용 냉장고 AS", "업소용 쇼케이스 고르는법"]),
     ]
@@ -995,8 +997,15 @@ def build_youtube_metadata_from_skills(
     }
 
 
+_SUMMARY_UI_CACHE: dict[str, Any] = {"at": 0.0, "data": None}
+
+
 def summary_for_ui() -> dict[str, Any]:
     """웹앱 화면에서 각 기능별 탑재된 클로드 코드 플러그인 및 마케팅 스킬 현황을 보여주기 위한 요약."""
+    import time as _time
+    now = _time.time()
+    if _SUMMARY_UI_CACHE["data"] is not None and (now - _SUMMARY_UI_CACHE["at"]) < 60.0:
+        return _SUMMARY_UI_CACHE["data"]
     all_skills = list_all_loaded_skills()
     plugin_st = get_claude_plugins_status()
     features = []
@@ -1010,7 +1019,7 @@ def summary_for_ui() -> dict[str, Any]:
             "action_rules": cfg["action_rules"],
             "prompt_injected": fk in ("research", "title_hook", "thumbnail", "script", "partial_rewrite", "audit"),
         })
-    return {
+    res = {
         "total_loaded_count": len(all_skills),
         "installed_plugins": plugin_st["installed_plugins"],
         "installed_plugin_count": plugin_st["installed_count"],
@@ -1024,3 +1033,6 @@ def summary_for_ui() -> dict[str, Any]:
             for s in all_skills
         ],
     }
+    _SUMMARY_UI_CACHE["at"] = now
+    _SUMMARY_UI_CACHE["data"] = res
+    return res

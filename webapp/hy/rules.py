@@ -356,32 +356,46 @@ def find_violating_sections(ep):
     return sorted(gate["section_issues"].items(), key=lambda x: x[0])
 
 
+_THUMB_QUAL_CACHE: dict = {}
+
+
 def check_thumbnail_quality(ep):
     """3-3: 1280x720 크기 + 글자 잘림·겹침(꼬리표 vs 따옴표 문구) + 쇼케이스 실물 사진 포함 자동 검사."""
+    import json as _json
     ed = C.ep_dir(ep)
     th_p = ed / "thumbnail.jpg"
     if not th_p.exists():
         return False, "thumbnail.jpg 파일 없음"
     try:
+        st = th_p.stat()
+        meta_p = ed / "meta.json"
+        meta = C.read_json(meta_p, {}) if meta_p.exists() else {}
+        chosen = str(meta.get("chosen_thumb") or "A").upper()
+        t_vars = meta.get("thumb_variants") or []
+        tv = next((v for v in t_vars if str(v.get("id")).upper() == chosen), t_vars[0] if t_vars else None)
+        cache_key = (st.st_mtime_ns, st.st_size, chosen, _json.dumps(tv, sort_keys=True, ensure_ascii=False) if tv else "")
+        cached = _THUMB_QUAL_CACHE.get(ep)
+        if cached and cached[0] == cache_key:
+            return cached[1]
+
         import numpy as np
         from PIL import Image
         with Image.open(th_p) as im:
             w, h = im.size
             arr = np.asarray(im.convert("RGB"), dtype=np.float32)
         if (w, h) != (1280, 720):
-            return False, f"크기 불일치 ({w}×{h}, 1280×720 필수)"
+            res = (False, f"크기 불일치 ({w}×{h}, 1280×720 필수)")
+            _THUMB_QUAL_CACHE[ep] = (cache_key, res)
+            return res
 
         left_std = float(arr[120:420, 40:380].std())
         right_std = float(arr[120:420, 900:1240].std())
         center_std = float(arr[140:400, 500:780].std())
         if max(left_std, right_std, center_std) < 16.0:
-            return False, "쇼케이스 실물 사진이 감지되지 않음 (배경만 있음)"
+            res = (False, "쇼케이스 실물 사진이 감지되지 않음 (배경만 있음)")
+            _THUMB_QUAL_CACHE[ep] = (cache_key, res)
+            return res
 
-        meta_p = ed / "meta.json"
-        meta = C.read_json(meta_p, {}) if meta_p.exists() else {}
-        chosen = str(meta.get("chosen_thumb") or "A").upper()
-        t_vars = meta.get("thumb_variants") or []
-        tv = next((v for v in t_vars if str(v.get("id")).upper() == chosen), t_vars[0] if t_vars else None)
         if tv:
             import sys
             if str(C.TOOLS) not in sys.path:
@@ -389,8 +403,12 @@ def check_thumbnail_quality(ep):
             import thumb_jisik as tj
             chk = tj.inspect_variant_layout(tv)
             if not chk["ok"]:
-                return False, chk["reason"]
-        return True, "1280×720 정상 · 글자 잘림/겹침 없음 · 실물 사진 확인됨"
+                res = (False, chk["reason"])
+                _THUMB_QUAL_CACHE[ep] = (cache_key, res)
+                return res
+        res = (True, "1280×720 정상 · 글자 잘림/겹침 없음 · 실물 사진 확인됨")
+        _THUMB_QUAL_CACHE[ep] = (cache_key, res)
+        return res
     except Exception as e:
         return False, f"썸네일 검사 오류: {e}"
 

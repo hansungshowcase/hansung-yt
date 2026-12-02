@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-FONTS = Path(r"C:\Users\123123\AgentWork\logicnam_insta\fonts")
+_LOCAL_FONTS = Path(r"C:\Users\123123\AgentWork\logicnam_insta\fonts")
+FONTS = _LOCAL_FONTS if _LOCAL_FONTS.exists() else (Path(__file__).resolve().parent.parent / "webapp" / "fonts")
 F_BLACK = str(FONTS / "Pretendard-Black.otf")
 F_XB = str(FONTS / "Pretendard-ExtraBold.otf")
 

@@ -217,7 +217,7 @@ def extract_sdr_stills_from_videos(ep, video_paths):
     st_dir.mkdir(parents=True, exist_ok=True)
     out_files = []
     flags = 0x08000000 if os.name == "nt" else 0
-    for idx, vp in enumerate(video_paths[:8]):
+    for idx, vp in enumerate(video_paths[:14]):
         vp = Path(vp)
         dst = st_dir / f"still_{idx+1:02d}_{vp.stem}.jpg"
         th_candidate = C.SOURCE / "thumbs" / f"{vp.parent.name}__{vp.stem}.jpg"
@@ -282,19 +282,19 @@ def render_jisik_thumbnail_variant(ep, variant, out_path, stills=None):
     if len(stills) >= 1:
         p_left = Image.open(stills[0])
         iw, ih = p_left.size
-        p_left_crop = p_left.crop((int(iw * 0.08), int(ih * 0.18), int(iw * 0.92), int(ih * 0.92)))
+        p_left_crop = p_left.crop((int(iw * 0.04), int(ih * 0.06), int(iw * 0.96), int(ih * 0.94)))
         tj.side_subject(cv, p_left_crop, (0, 0, 450, 720), fade_side="right")
 
     if len(stills) >= 2:
         p_right = Image.open(stills[min(1, len(stills) - 1)])
         iw, ih = p_right.size
-        p_right_crop = p_right.crop((int(iw * 0.08), int(ih * 0.15), int(iw * 0.92), int(ih * 0.90)))
+        p_right_crop = p_right.crop((int(iw * 0.04), int(ih * 0.06), int(iw * 0.96), int(ih * 0.94)))
         tj.side_subject(cv, p_right_crop, (830, 0, 1280, 720), fade_side="left")
 
     if len(stills) >= 1:
         p_center = Image.open(stills[min(2, len(stills) - 1)])
         iw, ih = p_center.size
-        p_center_crop = p_center.crop((0, int(ih * 0.35), iw, int(ih * 0.92)))
+        p_center_crop = p_center.crop((int(iw * 0.12), int(ih * 0.12), int(iw * 0.88), int(ih * 0.88)))
         tj.magnifier(cv, p_center_crop, (640, 272), 168)
         tj.burst(cv, (640, 272), 192, 245, n=3, spread=(205, 245))
         tj.burst(cv, (640, 272), 192, 245, n=3, spread=(-35, 5))
@@ -359,7 +359,7 @@ META_PKG_SCHEMA = {
                     "quote_green": {"type": "string"},
                     "line1": {"type": "string"},
                     "line2": {"type": "string"},
-                    "line2_color": {"type": "string", "enum": ["MINT", "GOLD", "RED"]},
+                    "line2_color": {"type": "string", "enum": ["MINT", "GOLD"]},
                 },
                 "required": ["id", "label", "quote_white", "quote_green", "line1", "line2", "line2_color"],
             },
@@ -562,35 +562,57 @@ def _call_claude_cli_only(prompt, sys_msg, model=CLAUDE_FALLBACK_MODEL, schema=N
     if not exe:
         raise RuntimeError("Claude CLI 실행 파일을 찾을 수 없습니다.")
     flags = 0x08000000 if os.name == "nt" else 0
-    cmd = [
-        exe, "-p",
-        "--output-format", "json" if schema else "text",
-        "--strict-mcp-config",
-        "--model", model,
-        "--max-turns", "4" if schema else "2",
-        "--tools", "",
-        "--append-system-prompt", sys_msg,
-        "--settings", json.dumps({"hooks": {}, "env": {"CLAUDE_CODE_EFFORT_LEVEL": "high"}}),
-    ]
-    if schema:
-        cmd.extend(["--json-schema", json.dumps(schema, ensure_ascii=False, separators=(",", ":"))])
-    r = subprocess.run(
-        cmd, input=prompt, capture_output=True, text=True,
-        encoding="utf-8", errors="replace", timeout=timeout,
-        cwd=str(C.ROOT), env=C.env(), creationflags=flags
-    )
-    if r.returncode == 0 and (r.stdout or "").strip():
-        raw = r.stdout.strip()
-        if not schema:
-            return raw
-        out = json.loads(raw)
-        if isinstance(out, dict) and isinstance(out.get("structured_output"), dict):
-            return out["structured_output"]
-        if isinstance(out, dict) and "result" in out:
-            res = out["result"]
-            return res if isinstance(res, dict) else json.loads(res)
-        return out
-    last_err = (r.stderr or r.stdout or "")[:240]
+    schema_json = json.dumps(schema, ensure_ascii=False, separators=(",", ":")) if schema else None
+
+    attempts = [(model, "medium")]
+    if str(model or "").lower() != "claude-sonnet-4-6":
+        attempts.append(("claude-sonnet-4-6", "medium"))
+
+    last_err = ""
+    for cur_model, effort_lv in attempts:
+        cmd = [
+            exe, "-p",
+            "--safe-mode",
+            "--no-session-persistence",
+            "--output-format", "json" if schema else "text",
+            "--strict-mcp-config",
+            "--model", cur_model,
+            "--max-turns", "4" if schema else "2",
+            "--tools", "",
+            "--system-prompt", sys_msg,
+            "--settings", json.dumps({"hooks": {}, "env": {"CLAUDE_CODE_EFFORT_LEVEL": effort_lv}}),
+        ]
+        if schema_json:
+            cmd.extend(["--json-schema", schema_json])
+        try:
+            r = subprocess.run(
+                cmd, input=prompt, capture_output=True, text=True,
+                encoding="utf-8", errors="replace", timeout=timeout,
+                cwd=str(C.ROOT), env=C.env(), creationflags=flags
+            )
+        except subprocess.TimeoutExpired:
+            last_err = f"{cur_model} 응답 시간 초과({timeout}초)"
+            continue
+        except Exception as e:
+            last_err = f"{cur_model} 실행 오류: {e}"
+            continue
+
+        if r.returncode == 0 and (r.stdout or "").strip():
+            raw = r.stdout.strip()
+            if not schema:
+                return raw
+            try:
+                out = json.loads(raw)
+                if isinstance(out, dict) and isinstance(out.get("structured_output"), dict):
+                    return out["structured_output"]
+                if isinstance(out, dict) and "result" in out:
+                    res = out["result"]
+                    return res if isinstance(res, dict) else json.loads(res)
+                return out
+            except Exception as e:
+                last_err = f"{cur_model} JSON 파싱 오류: {e}"
+                continue
+        last_err = (r.stderr or r.stdout or f"종료 코드 {r.returncode}").strip()[:200]
     raise RuntimeError(f"Claude 호출 오류: {last_err}")
 
 
@@ -1033,11 +1055,12 @@ def _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md, model
    - 불필요한 채널 꼬리표(`ㅣ쇼케이스 클래스`, `EP.01`, `(쇼케이스 박사)` 등)는 **절대 붙이지 말고** 클릭하고 싶은 **순수 핵심 제목만** 작성하라.
    - **5개 후보 전부 기본적으로 손실회피 심리(모르면 돈 날림·두 번 지출·재구매 불가·고기 손실) 또는 강력한 후킹(흔한 착각 반박·결정적 격차·계약 직전 제동)**이 살아 있어야 한다! 밋밋한 교과서식 나열(`~온도부터 자재까지`, `~체크리스트 정리`)은 절대 쓰지 마라.
    - 금지어("전기세 폭탄", "절대 놓치면 안 될"), 자사명("한성쇼케이스", "김포 공장"), 주제 외 '중고' 단어 금지.
-2. `thumb_variants` (3개: A, B, C):
-   - **3안 전부 건조한 부품명 나열을 금지**하고, 0.8초 만에 손실회피·위기감·반전 후킹이 꽂히는 카피로 설계하라 (제목 문구 복붙 금지!).
-   - `label`: 2~3자 (`"박사"`, `"주의"`, `"핵심"` 등 — `"제조사"` 금지)
-   - `quote_white`(6자 이내) + `quote_green`(5자 이내): 합계 11자 이내의 손실회피·후킹 말풍선
-   - `line1`(10자 이내), `line2`(10자 이내, 작은따옴표 강조), `line2_color`(`"MINT"|"GOLD"|"RED"`)
+2. `thumb_variants` (3개: A, B, C — 반드시 EP01 컨펌 썸네일 문법과 100% 동일한 톤·직관성 유지!):
+   - `label`: A·B·C 3안 모두 무조건 **`"박사"`** 로 고정하라 (`"주의"`, `"착각"`, `"핵심"`, `"제조사"` 등 다른 단어 절대 금지!).
+   - `quote_white`(6자 이내) + `quote_green`(5자 이내): 상단 말풍선 손실회피·호기심 훅 (예: `"가격만 보면 " + "후회합니다"`, `"겉모습만 보면 " + "손해 봅니다"`, `"같은 6자인데 " + "왜 다를까?"`).
+   - `line1`(11자 이내, 초록색): **이 영상이 무슨 장비인지 0.3초 만에 알 수 있게 핵심 장비명/사양 키워드를 반드시 명시하라!** (예: `"반찬 쇼케이스 사기 전"`, `"반찬 쇼케이스 구매 전"`, `"앞문 미닫이 · 외치형"` — 장비명이 빠진 `"목공 전에 안 정하면"`, `"본체값 말고"` 같은 모호한 문구 절대 금지!)
+   - `line2`(11자 이내, 작은따옴표 강조): 명쾌한 핵심 기준·숫자 제시 (예: `"꼭 봐야 할 '4가지'"`, `"핵심 스펙 '4가지'"`, `"사양서 보는 '기준'"`).
+   - `line2_color`: `"MINT"` 또는 `"GOLD"` 위주로 배정 (A=`"MINT"`, B=`"GOLD"`, C=`"MINT"` 권장 — 자극적인 빨간색 `"RED"` 지양).
 3. `section_visuals`: 아래 `0`번부터 `{len(parsed_sections)-1}`번 섹션까지 각각 2줄씩 @dalbeehq 레퍼런스 스타일(딥 다크 스튜디오 플로팅 UI 비교 도식/체크표 + 보유 쇼케이스 실사 클로즈업)을 정직하게 매칭하라 ("김포 공장", 전화번호, 판매문구, '사장님' 절대 금지).
 4. `grounds` (3~5개) 및 `verify_questions` (1~3개): 리서치 노트의 확인된 사실 근거와 대표님 확인 사항 정리.
 
@@ -1095,7 +1118,7 @@ def _evaluate_script_with_critic(ep, keyword, notes, md, research_brief):
 
 ---
 [검증된 팩트 기준 요약]
-{research_brief[:3200]}
+{(research_brief or '')[:5200]}
 
 ---
 [심사 대상 대본 (섹션 인덱스 0 ~ {len(blocks)-1})]
@@ -1238,13 +1261,16 @@ def _run_chief_editor_gate_loop(ep, keyword="", notes="", research_brief="", max
 
     try:
         meta = get_meta(ep)
+        hard_cnt = R.inspect_episode_hard_gate_v2(ep, keyword=keyword, notes=notes)["total_issue_count"]
+        critic_ok = bool(hard_cnt == 0 and _is_critic_passing(last_critic, min_total=88))
         meta["quality_audit"] = {
             "updated_at": C.now_ko(),
             "writer_model": PRIMARY_WRITER_MODEL,
             "critic_model": STRUCTURED_CRITIC_MODEL,
             "intent_mode": route.intent_mode,
             "category": route.category,
-            "hard_issue_count": R.inspect_episode_hard_gate_v2(ep, keyword=keyword, notes=notes)["total_issue_count"],
+            "hard_issue_count": hard_cnt,
+            "critic_passed": critic_ok,
             "critic_total_score": last_critic.get("total_score"),
             "critic_scores": last_critic.get("scores"),
             "diagnosis": last_critic.get("overall_diagnosis"),
@@ -1300,6 +1326,9 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
         cidx = int(pkg.get("chosen_title_index") or 0)
         if not (0 <= cidx < len(cands)):
             cidx = 0
+        if scored_titles and not scored_titles[cidx].get("hook_passed"):
+            best_i = max(range(len(scored_titles)), key=lambda i: (1 if scored_titles[i].get("hook_passed") else 0, scored_titles[i].get("score", 0)))
+            cidx = best_i
         chosen_title = cands[cidx]
 
         raw_t_vars = pkg.get("thumb_variants") or []
@@ -1355,18 +1384,23 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             try:
                 subprocess.run(
                     [C.PYTHON, "-X", "utf8", str(C.TOOLS / "make_report.py"), ep],
-                    cwd=str(C.ROOT), env=C.env(), capture_output=True, timeout=25
+                    cwd=str(C.ROOT), env=C.env(), capture_output=True, timeout=25,
+                    creationflags=0x08000000 if os.name == "nt" else 0,
                 )
             except Exception:
                 pass
 
         meta = get_meta(ep)
         meta["rule_warnings"] = warnings
-        q_score = (meta.get("quality_audit") or {}).get("critic_total_score")
+        qa_obj = meta.get("quality_audit") or {}
+        q_score = qa_obj.get("critic_total_score")
+        q_passed = qa_obj.get("critic_passed", True)
         score_badge = f" (편집장 품질 점수 {q_score}/100점)" if q_score else ""
         meta["gen_state"] = "done"
         if warnings:
             meta["gen_msg"] = "생성 완료 — 확인 필요 항목: " + " / ".join(warnings)
+        elif not q_passed:
+            meta["gen_msg"] = f"카본 집필 + 클로드 마케팅 스킬 반영 완료 — 편집장 추가 검수 권장{score_badge}"
         else:
             meta["gen_msg"] = f"카본 집필 + 클로드 마케팅 스킬 주입 + 편집장 2중 품질 게이트 통과 완료!{score_badge}"
         save_meta(ep, meta)
@@ -1588,7 +1622,7 @@ THUMB_REGEN_SCHEMA = {
                     "quote_green": {"type": "string"},
                     "line1": {"type": "string"},
                     "line2": {"type": "string"},
-                    "line2_color": {"type": "string", "enum": ["MINT", "GOLD", "RED"]},
+                    "line2_color": {"type": "string", "enum": ["MINT", "GOLD"]},
                 },
                 "required": ["id", "label", "quote_white", "quote_green", "line1", "line2", "line2_color"],
             },
@@ -1710,12 +1744,12 @@ def regenerate_thumbs_with_skills(ep, angle_hint="", force=False):
    - 상단 말풍선(`quote_white` + `quote_green`)과 하단 2줄(`line1`, `line2`)이 합쳐져 **"지금 안 보면 손해 본다 / 내가 놓친 함정이 있다"**는 직관적 후킹을 만들어야 한다.
 2. **Show vs Tell (제목 복붙 절대 금지!)**:
    - 제목(`{chosen_title}`) 문장을 그대로 베끼지 말고, 썸네일은 위기감·반전 질문을 던져 제목과 시너지를 내라.
-3. **모바일 168×94 가독성 글자수 엄수 (픽셀 잘림 방지)**:
-   - `label`: 2~3자 (`"박사"`, `"주의"`, `"핵심"` 등 — `"제조사"` 금지)
-   - `quote_white`(5자 이내) + `quote_green`(5자 이내): 합쳐서 **10자 이내**의 강렬한 상단 말풍선 훅 (예: `"모르고 사면 " + "돈 날립니다"`, `"길이만 보고 " + "사셨나요?"`, `"도장 찍기 전 " + "멈추세요"`)
-   - `line1`: **9자 이내** (첫째 줄)
-   - `line2`: **9자 이내** (둘째 줄, 핵심 숫자나 단어에 작은따옴표 `' '` 강조)
-   - `line2_color`: `"MINT"` | `"GOLD"` | `"RED"`
+3. **EP01 기준 썸네일 고정 문법 및 모바일 가독성 글자수 엄수**:
+   - `label`: A·B·C 3안 모두 무조건 **`"박사"`** 로 고정 (`"주의"`, `"착각"`, `"핵심"`, `"제조사"` 금지)
+   - `quote_white`(6자 이내) + `quote_green`(5자 이내): 합쳐서 **11자 이내**의 상단 말풍선 훅 (예: `"가격만 보면 " + "후회합니다"`, `"겉모습만 보면 " + "손해 봅니다"`, `"같은 6자인데 " + "왜 다를까?"`)
+   - `line1`: **11자 이내** — 반드시 **핵심 장비명(`반찬 쇼케이스 사기 전`, `반찬 쇼케이스 구매 전`) 또는 대표 사양 쌍(`앞문 미닫이 · 외치형`)**을 넣어 무슨 장비 영상인지 즉시 보이게 하라! (장비명 없는 모호한 문구 금지)
+   - `line2`: **11자 이내** — 핵심 숫자나 기준에 작은따옴표 `' '` 강조 (예: `"꼭 봐야 할 '4가지'"`, `"핵심 스펙 '4가지'"`, `"사양서 보는 '기준'"`)
+   - `line2_color`: `"MINT"` | `"GOLD"` (A=`"MINT"`, B=`"GOLD"`, C=`"MINT"` 기본 권장)
 4. **A / B / C 3가지 손실회피·후킹 카피 각도**:
    - `A`안 (`손실회피·돈낭비 경고`): 싸다고 덥석 샀다가 고기 버리거나 두 번 돈 쓰는 손실 직격
    - `B`안 (`착각반박·함정폭로`): 겉모습·가로 치수만 보고 고르는 흔한 착각 반박 후킹
@@ -2069,7 +2103,7 @@ def trigger_youtube_seo_on_confirm(ep):
     return pkg
 
 
-def save_custom_youtube_seo(ep, description="", tags="", comment="", confirm_updates=None):
+def save_custom_youtube_seo(ep, description="", tags="", comment="", confirm_updates=None, async_embed=False):
     """웹앱 화면에서 직접 수정한 유튜브 설명란(챕터 포함)·검색 태그·고정 첫 댓글 및 SEO 컨펌 상태를 meta.json에 저장한다."""
     if not C.valid_ep(ep):
         raise ValueError(f"존재하지 않는 회차입니다: {ep}")
@@ -2100,7 +2134,10 @@ def save_custom_youtube_seo(ep, description="", tags="", comment="", confirm_upd
     save_meta(ep, meta)
     try:
         from . import youtube as Y
-        Y.embed_seo_metadata_into_media(ep)
+        if async_embed:
+            threading.Thread(target=Y.embed_seo_metadata_into_media, args=(ep,), daemon=True).start()
+        else:
+            Y.embed_seo_metadata_into_media(ep)
     except Exception:
         pass
     return yt_meta

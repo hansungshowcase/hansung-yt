@@ -166,11 +166,21 @@ def _parse_script_sections_full(md):
     return sections
 
 
+_DURATION_CACHE: dict = {}
+
+
 def _probe_duration(media_path):
-    """ffprobe 로 영상/음성 파일 길이(초)를 실측한다."""
+    """ffprobe 로 영상/음성 파일 길이(초)를 실측한다 (mtime·size 메모리 캐시)."""
     p = Path(media_path)
     if not p.exists():
         return 0.0
+    try:
+        st = p.stat()
+        ck = (str(p), st.st_mtime_ns, st.st_size)
+        if ck in _DURATION_CACHE:
+            return _DURATION_CACHE[ck]
+    except OSError:
+        ck = None
     flags = 0x08000000 if os.name == "nt" else 0
     try:
         r = subprocess.run(
@@ -179,7 +189,10 @@ def _probe_duration(media_path):
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             env=C.env(), creationflags=flags, timeout=15
         )
-        return max(0.0, float((r.stdout or "0").strip()))
+        dur = max(0.0, float((r.stdout or "0").strip()))
+        if ck is not None:
+            _DURATION_CACHE[ck] = dur
+        return dur
     except Exception:
         return 0.0
 
@@ -350,12 +363,21 @@ def _pid_alive(pid):
         pid = int(pid)
         if pid <= 0:
             return False
-        r = subprocess.run(
-            ["tasklist", "/FI", f"PID eq {pid}", "/NH"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-            creationflags=0x08000000 if os.name == "nt" else 0
-        )
-        return str(pid) in (r.stdout or "")
+        if os.name == "nt":
+            import ctypes
+            k32 = ctypes.windll.kernel32
+            h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return False
+            try:
+                code = ctypes.c_ulong(0)
+                if k32.GetExitCodeProcess(h, ctypes.byref(code)):
+                    return code.value == 259  # STILL_ACTIVE
+                return False
+            finally:
+                k32.CloseHandle(h)
+        os.kill(pid, 0)
+        return True
     except Exception:
         return False
 

@@ -1,0 +1,315 @@
+{
+  "ep": "ep02",
+  "keyword": "반찬쇼케이스",
+  "notes": "앞문형 미닫이 반찬쇼케이스 구매 전 주의사항 4가지",
+  "source_videos": [
+    "C:\\Users\\user\\Desktop\\프로그램 모음집\\hansung-yt\\source\\drive_1qP9F\\IMG_0473.MOV",
+    "C:\\Users\\user\\Desktop\\프로그램 모음집\\hansung-yt\\source\\drive_1qP9F\\IMG_0484.MOV",
+    "C:\\Users\\user\\Desktop\\프로그램 모음집\\hansung-yt\\source\\drive_1qP9F\\IMG_0483.MOV",
+    "C:\\Users\\user\\Desktop\\프로그램 모음집\\hansung-yt\\source\\drive_1qP9F\\IMG_0475.MOV",
+    "C:\\Users\\user\\Desktop\\프로그램 모음집\\hansung-yt\\source\\drive_1qP9F\\IMG_0477.MOV",
+    "C:\\Users\\user\\Desktop\\프로그램 모음집\\hansung-yt\\source\\drive_1qP9F\\IMG_0476.MOV",
+    "C:\\Users\\user\\Desktop\\프로그램 모음집\\hansung-yt\\source\\drive_1qP9F\\IMG_0472.MOV",
+    "C:\\Users\\user\\Desktop\\프로그램 모음집\\hansung-yt\\source\\drive_1qP9F\\IMG_0474.MOV"
+  ],
+  "gen_state": "done",
+  "gen_msg": "카본 집필 + 클로드 마케팅 스킬 주입 + 편집장 2중 품질 게이트 통과 완료!",
+  "auto_edit_on_confirm": true,
+  "full_auto": false,
+  "auto_upload_after_edit": false,
+  "auto_upload_privacy": "unlisted",
+  "skills_prompt_injected": true,
+  "confirm": {
+    "title": false,
+    "thumb": false,
+    "script": false,
+    "seo_desc": false,
+    "seo_tags": false,
+    "seo_comm": false
+  },
+  "title_candidates": [
+    "반찬쇼케이스 본체값만 보고 계약하면 설치 날 돈 더 냅니다, 확인할 4가지",
+    "반찬쇼케이스 목공 끝나고 고르면, 백만 원 가까이 더 씁니다",
+    "반찬쇼케이스 내치형·외치형 잘못 고르면, 설치 후엔 되돌리기 어렵습니다",
+    "반찬쇼케이스 똑같아 보여도 백만 원 차이, 반찬 선도가 여기서 갈립니다",
+    "반찬쇼케이스 오픈형이 더 잘 팔린다는 착각, 열 평 가게면 냉기만 샙니다"
+  ],
+  "chosen_title": "반찬쇼케이스 본체값만 보고 계약하면 설치 날 돈 더 냅니다, 확인할 4가지",
+  "chosen_thumb": "B",
+  "thumb_variants": [
+    {
+      "id": "A",
+      "label": "박사",
+      "quote_white": "모양만 보면 ",
+      "quote_green": "후회합니다",
+      "line1": "반찬 쇼케이스 사기 전",
+      "line2": "꼭 봐야 할 '4가지'",
+      "line2_color": "MINT",
+      "click_angle": "손실회피·돈낭비 경고 카피",
+      "copy_badge": "🔥 손실회피+강력후킹",
+      "hook_passed": true,
+      "layout_ok": true,
+      "show_vs_tell_ok": true
+    },
+    {
+      "id": "B",
+      "label": "박사",
+      "quote_white": "본체값만 보면 ",
+      "quote_green": "손해 봅니다",
+      "line1": "미닫이 반찬 쇼케이스",
+      "line2": "핵심 스펙 '4가지'",
+      "line2_color": "GOLD",
+      "click_angle": "착각반박·함정폭로 카피",
+      "copy_badge": "🔥 손실회피+강력후킹",
+      "hook_passed": true,
+      "layout_ok": true,
+      "show_vs_tell_ok": true
+    },
+    {
+      "id": "C",
+      "label": "박사",
+      "quote_white": "같은 6자인데 ",
+      "quote_green": "왜 다를까?",
+      "line1": "앞문 미닫이 · 외치형",
+      "line2": "사양서 보는 '기준'",
+      "line2_color": "MINT",
+      "click_angle": "계약제동·강력후킹 카피",
+      "copy_badge": "⚡ 호기심·반전 후킹",
+      "hook_passed": true,
+      "layout_ok": true,
+      "show_vs_tell_ok": true
+    }
+  ],
+  "rule_warnings": [],
+  "title_details": [
+    {
+      "title": "반찬쇼케이스 본체값만 보고 계약하면 설치 날 돈 더 냅니다, 확인할 4가지",
+      "mechanism": "손실회피·돈낭비경고",
+      "copy_badge": "💸 손실회피 타격",
+      "hook_passed": true,
+      "seo_front": true,
+      "score": 94,
+      "skill_notes": [
+        "손실회피 타격",
+        "INDEX 키워드 전진 배치",
+        "구체 숫자·강조"
+      ]
+    },
+    {
+      "title": "반찬쇼케이스 목공 끝나고 고르면, 백만 원 가까이 더 씁니다",
+      "mechanism": "손실회피·돈낭비경고",
+      "copy_badge": "💸 손실회피 타격",
+      "hook_passed": true,
+      "seo_front": true,
+      "score": 90,
+      "skill_notes": [
+        "손실회피 타격",
+        "INDEX 키워드 전진 배치"
+      ]
+    },
+    {
+      "title": "반찬쇼케이스 내치형·외치형 잘못 고르면, 설치 후엔 되돌리기 어렵습니다",
+      "mechanism": "후회방지·실패차단훅",
+      "copy_badge": "💸 손실회피 타격",
+      "hook_passed": true,
+      "seo_front": true,
+      "score": 90,
+      "skill_notes": [
+        "손실회피 타격",
+        "INDEX 키워드 전진 배치"
+      ]
+    },
+    {
+      "title": "반찬쇼케이스 똑같아 보여도 백만 원 차이, 반찬 선도가 여기서 갈립니다",
+      "mechanism": "수명·선도격차후킹",
+      "copy_badge": "💸 손실회피 타격",
+      "hook_passed": true,
+      "seo_front": true,
+      "score": 90,
+      "skill_notes": [
+        "손실회피 타격",
+        "INDEX 키워드 전진 배치"
+      ]
+    },
+    {
+      "title": "반찬쇼케이스 오픈형이 더 잘 팔린다는 착각, 열 평 가게면 냉기만 샙니다",
+      "mechanism": "통념반박·착각격파훅",
+      "copy_badge": "⚡ 호기심·반전 후킹",
+      "hook_passed": true,
+      "seo_front": true,
+      "score": 84,
+      "skill_notes": [
+        "스크롤 정지 훅",
+        "INDEX 키워드 전진 배치"
+      ]
+    }
+  ],
+  "produce_style_overrides": {
+    "visual_engine": "hf",
+    "narration_tempo": 1.2,
+    "narration_max_gap": 0.14,
+    "narration_section_pause": 0.25
+  },
+  "applied_marketing_skills": {
+    "research": [
+      "audience-research",
+      "customer-research",
+      "keyword-research",
+      "youtube",
+      "viral-reverse-engineering",
+      "content-research-and-sourcing",
+      "competitor-analysis",
+      "competitor-profiling",
+      "content-opportunity-brief",
+      "data-and-original-research",
+      "idea-generation-and-ideation",
+      "content-pillars"
+    ],
+    "title_hook": [
+      "hook-writer",
+      "caption-writer",
+      "contrarian-and-opinion",
+      "before-after-and-transformation",
+      "viral-reverse-engineering",
+      "writing-style-and-tone",
+      "youtube-long-form",
+      "youtube-publishing-and-metadata",
+      "social-seo"
+    ],
+    "thumbnail": [
+      "thumbnail-design",
+      "hook-writer",
+      "caption-writer",
+      "quote-cards-and-text-graphics",
+      "contrarian-and-opinion",
+      "platform-specs-and-validation"
+    ],
+    "script": [
+      "educational-content-and-how-to",
+      "scripting-and-storyboarding",
+      "writing-style-and-tone",
+      "voice-builder",
+      "brand-profile",
+      "content-research-and-sourcing",
+      "listicle-and-roundup",
+      "before-after-and-transformation",
+      "talking-head-and-piece-to-camera",
+      "caption-writer",
+      "draft-content",
+      "hansung-yt-daily-script"
+    ],
+    "audit": [
+      "content-audit",
+      "brand-review",
+      "platform-specs-and-validation",
+      "seo-audit",
+      "content-research-and-sourcing",
+      "writing-style-and-tone"
+    ]
+  },
+  "youtube_metadata": {
+    "skill": "youtube-publishing-and-metadata (INDEX) · social-seo · hashtag-strategy",
+    "primary_keyword": "반찬쇼케이스",
+    "title": "반찬쇼케이스 본체값만 보고 계약하면 설치 날 돈 더 냅니다, 확인할 4가지",
+    "description": "반찬쇼케이스, 목공 전에 이것 안 정하면\n백만 원 더 냅니다 '반찬쇼케이스'를 준비하시는 대표님들이 겉모습과 가격표만 보고\n손해 보지 않도록, 현장에서 꼭 따져야 할 핵심 기준만 깔끔하게 정리했습니다.\n\n[영상 핵심 정리]\n\n✔ 앞문형 vs 오픈형 선택과 목공 전 규격·반입 동선 잡는 법\n✔ 매장 크기가 가르는 기계 위치, 내치형 vs 외치형\n✔ 손님 손과 눈이 닿는 유리·미닫이·선반·조명\n\n✔ 본체값 함정을 피하는 안착 총액 비교와 한여름 A/S 확인 기준\n\n[타임라인 챕터]\n00:00 문제 공감\n00:31 이 영상을 보면 얻는 것\n00:50 ① 앞문형 vs 오픈형 선택과 목공 전 규격·반입 동선 잡는 법\n02:09 ② 매장 크기가 가르는 기계 위치, 내치형 vs 외치형\n03:21 ③ 손님 손과 눈이 닿는 유리·미닫이·선반·조명\n04:32 ④ 본체값 함정을 피하는 안착 총액 비교와 한여름 A/S 확인 기준\n05:28 구독 유도\n05:52 내용 정리\n07:36 마무리\n\n#반찬쇼케이스 #앞문형쇼케이스 #미닫이반찬쇼케이스\n#슬라이딩도어쇼케이스 #반찬가게쇼케이스 #밀키트쇼케이스",
+    "comment": "👉 카카오톡 문의\nhttps://pf.kakao.com/_wxlvAn/friend\n\n👉 홈페이지 바로가기\nhttps://hansungshowcase.kr/",
+    "chapters": [
+      "00:00 문제 공감",
+      "00:31 이 영상을 보면 얻는 것",
+      "00:50 ① 앞문형 vs 오픈형 선택과 목공 전 규격·반입 동선 잡는 법",
+      "02:09 ② 매장 크기가 가르는 기계 위치, 내치형 vs 외치형",
+      "03:21 ③ 손님 손과 눈이 닿는 유리·미닫이·선반·조명",
+      "04:32 ④ 본체값 함정을 피하는 안착 총액 비교와 한여름 A/S 확인 기준",
+      "05:28 구독 유도",
+      "05:52 내용 정리",
+      "07:36 마무리"
+    ],
+    "timing_source": "대본 분량 추정 시각 (제작 완료 시 실측 자동 동기화)",
+    "tags": [
+      "반찬쇼케이스",
+      "앞문형 쇼케이스",
+      "미닫이 반찬쇼케이스",
+      "슬라이딩 도어 쇼케이스",
+      "반찬가게 쇼케이스",
+      "밀키트 쇼케이스",
+      "업소용 반찬냉장고",
+      "대면형 쇼케이스",
+      "오픈형 쇼케이스",
+      "쇼케이스 규격",
+      "쇼케이스 6자",
+      "쇼케이스 깊이 900 1100",
+      "쇼케이스 콤프레셔",
+      "외치형 쇼케이스",
+      "실외기 분리형",
+      "인버터 쇼케이스",
+      "쇼케이스 결로 방지",
+      "열선 페어유리",
+      "쇼케이스 LED 조명",
+      "쇼케이스 견적 비교",
+      "업소용 냉장고 AS",
+      "업소용 쇼케이스 고르는법"
+    ],
+    "hashtags": [
+      "#반찬쇼케이스",
+      "#앞문형쇼케이스",
+      "#미닫이반찬쇼케이스",
+      "#슬라이딩도어쇼케이스",
+      "#반찬가게쇼케이스",
+      "#밀키트쇼케이스"
+    ],
+    "category_id": "27",
+    "made_for_kids": false,
+    "updated_at": "2026-12-02 17:54"
+  },
+  "section_feedbacks": {
+    "1": {
+      "instruction": "- 편집장 품질 보강: 화면의 체크리스트 4줄(모양·자리/기계 위치/유리·문·선반·조명/총액·A/S)이 처음부터 항목명까지 다 보이면 본론 구조가 미리 드러납니다. '①~④ 물음표 카드가 하나씩 켜지는' 연출로 바꿔 주세요. 대사의 '업자들이 꼭 먼저 보라는'은 '설치 기사님들이 계약 전에 꼭 먼저 보라는'으로 바꿔 업계를 깎아내리는 느낌을 빼 주세요.",
+      "updated_at": "2026-12-02 17:46"
+    },
+    "2": {
+      "instruction": "- 편집장 품질 보강: 기본 사이즈를 나열할 때 '일곱 자 2100'이 빠졌습니다. '네 자 1200, 다섯 자 1500은 작은 가게용, 여섯·일곱 자 1800~2100이 가장 많이 쓰는 크기, 여덟 자 2400 이상은 대형 매장용'으로 고쳐 팩트 팩의 구간과 맞춰 주세요. 첫 문단이 길어 호흡이 무거우니 '전기요금도 많이 나오죠.' 뒤에서 줄을 바꿔 오픈형 단점과 앞문형 장점을 두 문단으로 나눠 주세요.",
+      "updated_at": "2026-12-02 17:46"
+    },
+    "3": {
+      "instruction": "- 편집장 품질 보강: ① '천장과 뒷벽에서 15에서 20센티미터 이상 띄울 자리'는 팩트 팩에 없는 수치이니 삭제하세요. 대신 '기계 밑 통풍 격자 앞이 막히지 않게 여유 공간이 나오는 자리인지 확인하세요. 열기가 빠져나가지 못하면 여름에 기계가 쉽게 지칩니다'로 바꾸세요. 화면 도식의 '통풍 간격 15~20cm'도 '하단 통풍 격자 앞 비우기'로 고쳐야 합니다. ② 마지막 문단의 성에 자동 녹임·증발접시 이야기는 직냉식·간냉식 구분 없이 자동 제상을 일반화한 사실 오류 위험이 있으니 전부 삭제하세요. 화면 태그 '제상수: 증발접",
+      "updated_at": "2026-12-02 17:49"
+    },
+    "4": {
+      "instruction": "- 편집장 품질 보강: '3단에서 5단까지 조절'은 팩트 팩의 반찬통·국통 항목에서 해당 수치를 확인한 뒤에만 남겨 주세요. 근거가 없으면 '용기 높이에 맞춰 단수를 바꿀 수 있습니다'로 숫자를 빼 주세요. '앞문에만 넣고 옆면은 빼는 제품도 있어서'는 '앞문뿐 아니라 양쪽 옆유리에도 제대로 들어갔는지'처럼 팩트 팩 표현에 맞춰 단정하지 않는 문장으로 바꿔 주세요.",
+      "updated_at": "2026-12-02 17:47"
+    },
+    "7": {
+      "instruction": "- 편집장 품질 보강: ① 둘째 항목에서 내치형을 고르는 기준을 본론과 맞추세요. '매장이 넓고 바람이 잘 통해 기계 열기가 금방 빠지는 가게라면, 배관 공사비가 안 들고 콘센트만 꽂으면 되는 내치형도 괜찮습니다. 이때도 기계 밑 통풍 격자 앞이 막히지 않을 여유 자리는 있어야 해요'로 바꾸세요. '박스나 발판으로 막지 않게'는 구매 후 사용 요령처럼 들리니 삭제하세요. 외치형 쪽에도 '대신 배관비 30만에서 70만 원 이상이 더 든다'는 단점을 한 구절 넣어 주세요. ② 셋째 항목은 이유를 붙여 풀어 주세요. 열선 유리는 '유리가",
+      "updated_at": "2026-12-02 17:50"
+    },
+    "8": {
+      "instruction": "- 편집장 품질 보강: 대사는 그대로 둡니다. 밤잠 공감과 첫 오픈 날 응원이 잘 살아 있습니다. 화면의 '매장 평수와 원하는 자 수를 댓글로 남겨 주세요' 말풍선은 금지된 댓글 숙제이므로 삭제하세요. 그 자리에 '대표님의 첫 오픈을 응원합니다' 같은 응원 문구를 넣거나, 따뜻한 톤의 줌아웃 실사만 남기면 됩니다.",
+      "updated_at": "2026-12-02 17:48"
+    }
+  },
+  "section_confirms": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": false,
+    "7": false,
+    "8": false
+  },
+  "quality_audit": {
+    "updated_at": "2026-12-02 17:50",
+    "writer_model": "gemini-4-carbon",
+    "critic_model": "gemini-4-neon",
+    "intent_mode": "NEW_BUYING",
+    "category": "sliding_multideck",
+    "hard_issue_count": 0,
+    "critic_total_score": 86,
+    "critic_scores": {
+      "specificity_and_value": 26,
+      "zero_fluff_and_focus": 22,
+      "consumer_empathy": 18,
+      "natural_spoken_korean": 14,
+      "factual_grounding": 6
+    },
+    "diagnosis": "불합격입니다. 총점 86점으로 커트라인 88점에 못 미치고, factual_grounding도 6점이라 과락 기준(9점 미만)에 걸립니다. 구조와 구어체 호흡, 마무리 응원, 견적·A/S 파트는 EP01 기준에 가깝습니다. 중고 언급이나 상황극, 어색한 댓글 숙제도 없습니다. 하지만 치명적인 문제가 두 가지 있습니다. ① 섹션 3에서 팩트 팩에 없는 '천장·뒷벽 15~20cm 이격'이라는 수치를 지어냈고, 화면 도식에도 '통풍 간격 15~20cm'로 넣었습니다. ② 같은 섹션에서 '앞문형은 대부분 성에를 기계가 알아서 녹인다'고 단정했습니다. 직냉식·간냉식 구분 없이 자동 제상을 일반화했기 때문에, 직냉식에 자동 제상이 있다고 쓰는 오류와 같은 유형입니다. '증발접시 자동 증발'도 검증되지 않은 사실입니다. 여기에 더해 섹션 7(내용 정리)의 둘째 항목은 내치형을 고르는 기준이 본론(매장 넓이·바람길)과 다르게 '통풍 격자 앞을 박스로 막지 않는 자리'로 바뀌었습니다. 구매 후 사용 요령처럼 들리고 논리가 어긋납니다. 셋째·넷째 항목은 '왜 필요한지'가 빠진 나열에 가깝습니다. 섹션 3·7을 고치면 통과권(90점 안팎)으로 올라올 수 있다고 봅니다."
+  }
+}

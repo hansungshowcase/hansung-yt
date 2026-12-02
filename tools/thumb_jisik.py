@@ -114,10 +114,10 @@ def grade(img, contrast=1.15, sat=1.08, bright=1.0):
 
 
 def side_subject(canvas, photo, box, fade_side, fade_px=170):
-    """Real photo as a left/right 'subject' panel, edge faded into the dark background (like the people in the reference)."""
+    """Real photo as a left/right 'subject' panel, aspect-preserved via cover() and edge faded into dark background."""
     x0, y0, x1, y1 = box
     w, h = x1 - x0, y1 - y0
-    ph = grade(photo).resize((w, h), Image.LANCZOS).convert("RGBA")
+    ph = grade(cover(photo, w, h)).convert("RGBA")
     m = np.ones((h, w), np.float32)
     ramp = np.clip(np.arange(w, dtype=np.float32) / fade_px, 0, 1)
     if fade_side == "right":

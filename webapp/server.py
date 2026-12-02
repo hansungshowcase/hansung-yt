@@ -215,7 +215,7 @@ textarea{min-height:104px;resize:vertical;line-height:1.65}
 
 /* Script Reader: Clean Cards, Left Accent Only, Minimal Controls */
 .script-wrap{max-height:520px;overflow-y:auto;border:1px solid var(--bd-subtle);border-radius:12px;background:var(--bg-input);padding:10px 12px}
-.sec-card{background:var(--bg-surface);border:1px solid var(--bd-subtle);border-left:3px solid var(--accent);border-radius:10px;padding:12px 15px;margin:8px 0;transition:border-color .14s}
+.sec-card{background:var(--bg-surface);border:1px solid var(--bd-subtle);border-left:3px solid var(--accent);border-radius:10px;padding:12px 15px;margin:8px 0;transition:border-color .14s;content-visibility:auto;contain-intrinsic-size:auto 200px}
 .sec-card.done{border-left-color:#4ADE80}
 .sec-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--bd-subtle);flex-wrap:wrap}
 .sec-title{font-size:15px;font-weight:700;color:var(--tx-primary);margin:0;letter-spacing:-.015em}
@@ -264,7 +264,7 @@ button.btn-unready:hover:not(:disabled){background:rgba(245,158,11,.20);border-c
 /* Drive Picker Drawer */
 .drv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;max-height:340px;overflow:auto;padding:10px;background:var(--bg-input);border:1px solid var(--bd-subtle);border-radius:12px;margin:8px 0}
 .drv-card{display:flex;flex-direction:column;gap:6px;font-size:13.5px;background:var(--bg-surface);padding:8px;border-radius:10px;border:1.5px solid var(--bd-subtle);cursor:pointer}
-.drv-card:has(input:checked){border-color:var(--accent);background:rgba(212,242,90,.06)}
+.drv-card.on{border-color:var(--accent);background:rgba(212,242,90,.06)}
 .drv-card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#0a0b0e}
 
 .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);padding:12px 22px;border-radius:12px;font-weight:800;font-size:15px;display:none;z-index:80;box-shadow:0 10px 30px rgba(0,0,0,.6)}
@@ -339,8 +339,13 @@ document.addEventListener('DOMContentLoaded', function(){
     }
   }catch(e){}
 });
-async function safeReload(targetUrl){
+async function safeReload(targetUrl, immediate){
   if(!targetUrl) _saveScrollState();
+  if(immediate){
+    if(targetUrl) location.href=targetUrl;
+    else location.reload();
+    return;
+  }
   for(var i=0;i<25;i++){
     try{
       var r=await fetch(P+'/ping?_='+Date.now(),{cache:'no-store'});
@@ -350,7 +355,7 @@ async function safeReload(targetUrl){
         return;
       }
     }catch(e){}
-    await new Promise(function(res){setTimeout(res, 350);});
+    await new Promise(function(res){setTimeout(res, 250);});
   }
 }
 async function api(path, body, after){
@@ -359,34 +364,22 @@ async function api(path, body, after){
     var j=await r.json();
     if(!j.ok){toast(j.error||'요청 실패',true);return j;}
     if(j.message)toast(j.message,false);
-    if(after==='reload')setTimeout(function(){safeReload();}, 220);
-    else if(typeof after==='string' && after.startsWith('/'))setTimeout(function(){safeReload(after);}, 220);
+    if(after==='reload')safeReload(null, true);
+    else if(typeof after==='string' && after.startsWith('/'))safeReload(after, true);
     return j;
   }catch(e){
     toast('일시적 통신 지연입니다. 다시 한 번 눌러 주세요.', true);
     return null;
   }
 }
-function _syncScriptConfirmDom(doneCnt, totalSecs, allSecsOk){
-  var cntBd=document.getElementById('sec_cnt_bd');
-  if(cntBd){
-    cntBd.textContent='확정 '+doneCnt+'/'+totalSecs;
-    cntBd.className='status-chip '+(allSecsOk?'ok':'wait');
-  }
-  var allBtn=document.getElementById('btn_confirm_all_script');
-  if(allBtn){
-    allBtn.setAttribute('data-confirmed', allSecsOk?'1':'0');
-    allBtn.className=(allSecsOk?'ok':'pri')+' sm';
-    allBtn.textContent=allSecsOk?'전체 확정됨':'전체 파트 확정';
-  }
-  window._cScript = !!allSecsOk;
+function _syncProduceBtnsDom(){
+  var ready = !!(window._cTitle && window._cThumb && window._cScript);
   ['btn_produce_start', 'btn_produce_top', 'btn_run_all_main'].forEach(function(bid){
     var prodBtn=document.getElementById(bid);
     if(prodBtn && !window._anyStageRunning){
-      var ready = !!window._cScript;
       prodBtn.disabled = !ready;
       if(!ready){
-        prodBtn.textContent = '대본 확정 후 제작 가능';
+        prodBtn.textContent = window._cScript ? '제목·썸네일 확정 후 제작 가능' : '제목·썸네일·대본 확정 후 제작 가능';
       } else if(window._hasFinal){
         prodBtn.textContent = '전체 다시 렌더링';
       } else {
@@ -394,6 +387,121 @@ function _syncScriptConfirmDom(doneCnt, totalSecs, allSecsOk){
       }
     }
   });
+  var vStep = document.querySelector('#sec-video .step-num');
+  if(vStep && !window._hasFinal && !window._anyStageRunning){
+    vStep.className = 'step-num' + (ready ? ' cur' : '');
+  }
+}
+function _syncPartConfirmDom(part, isOk){
+  if(part === 'title') window._cTitle = !!isOk;
+  else if(part === 'thumb'){ window._cThumb = !!isOk; window._thumbLocked = !!isOk; }
+  var secId = part === 'title' ? 'sec-title' : 'sec-thumb';
+  var det = document.getElementById(secId);
+  if(det){
+    var sn = det.querySelector('summary .step-num');
+    if(sn) sn.className = 'step-num ' + (isOk ? 'ok' : 'cur');
+    var chip = det.querySelector('summary .status-chip');
+    if(chip){
+      chip.className = 'status-chip ' + (isOk ? 'ok' : 'wait');
+      chip.textContent = isOk ? '확정' : '미확정';
+    }
+  }
+  var btn = document.getElementById(part === 'title' ? 'btn_confirm_title' : 'btn_confirm_thumb');
+  if(btn){
+    btn.setAttribute('data-confirmed', isOk ? '1' : '0');
+    btn.className = (isOk ? 'ok' : 'pri') + ' sm';
+    btn.textContent = isOk ? '✓ 확정됨 (해제)' : (part === 'title' ? '제목 확정' : '선택 썸네일 확정');
+  }
+  var navIt = document.getElementById(part === 'title' ? 'nav_title_it' : 'nav_thumb_it');
+  var navSub = document.getElementById(part === 'title' ? 'nav_title_sub' : 'nav_thumb_sub');
+  if(navIt) navIt.classList.toggle('done', !!isOk);
+  if(navSub) navSub.textContent = isOk ? '확정' : '대기';
+  _syncProduceBtnsDom();
+  if(typeof _syncSeoAndUploadDom === 'function') _syncSeoAndUploadDom();
+}
+async function togglePartConfirm(btn, ep, part, autoEdit){
+  var curOk = (part === 'title') ? !!window._cTitle : !!window._cThumb;
+  var nextVal = !curOk;
+  _syncPartConfirmDom(part, nextVal);
+  var det = document.getElementById(part === 'title' ? 'sec-title' : 'sec-thumb');
+  if(det && nextVal) det.open = false;
+  var j = await api(P+'/api/ep/confirm_part', {ep: ep, part: part, val: nextVal, auto_edit: autoEdit}, null);
+  if(!j || !j.ok){
+    _syncPartConfirmDom(part, curOk);
+    if(det) det.open = !curOk;
+    return;
+  }
+  if(j.started_pipeline){
+    window._prodWasRunning = true;
+    safeReload(null, true);
+  }
+}
+function _applySelectedTitleDom(title){
+  var inp = document.getElementById('title_inp');
+  if(inp) inp.value = title;
+  var sumTxt = document.querySelector('#sec-title summary .sum-text');
+  if(sumTxt) sumTxt.textContent = title;
+  var headTitle = document.querySelector('.ep-head-title');
+  if(headTitle) headTitle.textContent = title;
+  var sb = document.getElementById('btn_save_title');
+  if(sb) sb.className = 'sm';
+  document.querySelectorAll('#sec-title .cand-item').forEach(function(row){
+    var rt = row.getAttribute('data-title') || '';
+    var isSel = (rt === title);
+    row.classList.toggle('on', isSel);
+    var rad = row.querySelector('.cand-radio');
+    if(rad) rad.textContent = isSel ? '✓' : '';
+    var lbl = row.querySelector('.cand-lbl');
+    if(lbl){
+      lbl.style.fontWeight = isSel ? '700' : '500';
+      lbl.style.color = isSel ? 'var(--tx-primary)' : 'var(--tx-secondary)';
+    }
+    var chip = row.querySelector('.status-chip');
+    if(isSel && !chip){
+      var sp = document.createElement('span');
+      sp.className = 'status-chip ok';
+      sp.textContent = '선택됨';
+      row.appendChild(sp);
+    } else if(!isSel && chip){
+      chip.remove();
+    }
+  });
+  if(window._cTitle) _syncPartConfirmDom('title', false);
+}
+function selectTitleCandidate(el, ep, title){
+  _applySelectedTitleDom(title);
+  api(P+'/api/ep/select_title', {ep: ep, title: title}, null);
+}
+function saveTitleInput(ep){
+  var inp = document.getElementById('title_inp');
+  var title = inp ? inp.value.trim() : '';
+  if(!title){ toast('제목을 입력해 주세요.', true); return; }
+  _applySelectedTitleDom(title);
+  api(P+'/api/ep/select_title', {ep: ep, title: title}, null);
+}
+function _syncScriptConfirmDom(doneCnt, totalSecs, allSecsOk){
+  var cntBd=document.getElementById('sec_cnt_bd');
+  if(cntBd){
+    cntBd.textContent='확정 '+doneCnt+'/'+totalSecs;
+    cntBd.className='status-chip '+(allSecsOk?'ok':'wait');
+  }
+  var sDet=document.getElementById('sec-script');
+  if(sDet){
+    var sn=sDet.querySelector('summary .step-num');
+    if(sn) sn.className='step-num '+(allSecsOk?'ok':'cur');
+  }
+  var navSc=document.getElementById('nav_script_it');
+  var navScSub=document.getElementById('nav_script_sub');
+  if(navSc) navSc.classList.toggle('done', !!allSecsOk);
+  if(navScSub) navScSub.textContent = allSecsOk ? '확정' : '대기';
+  var allBtn=document.getElementById('btn_confirm_all_script');
+  if(allBtn){
+    allBtn.setAttribute('data-confirmed', allSecsOk?'1':'0');
+    allBtn.className=(allSecsOk?'ok':'pri')+' sm';
+    allBtn.textContent=allSecsOk?'전체 확정됨':'전체 파트 확정';
+  }
+  window._cScript = !!allSecsOk;
+  _syncProduceBtnsDom();
   if(typeof _syncSeoAndUploadDom === 'function') _syncSeoAndUploadDom();
 }
 async function toggleSectionConfirm(btn, ep, idx, totalSecs){
@@ -442,10 +550,48 @@ function selectThumbVariant(ep, vid){
   if(window._thumbLocked){
     if(!confirm('현재 확정(잠금)된 썸네일이 있습니다. 잠금을 해제하고 '+vid+'안으로 변경할까요?')) return;
     doUnlock = true;
+    _syncPartConfirmDom('thumb', false);
   }
-  api(P+'/api/ep/select_thumb', {ep:ep, variant_id:vid, unlock:doUnlock}, 'reload');
+  var vmap = window._thumbVarsMap || {};
+  var info = vmap[vid];
+  if(info){
+    document.querySelectorAll('#sec-thumb .thumb-opt').forEach(function(card){
+      var cv = card.getAttribute('data-vid') || '';
+      var on = (cv === vid);
+      card.classList.toggle('v-on', on);
+      var bEl = card.querySelector('.th-vid-lbl');
+      if(bEl) bEl.style.color = on ? 'var(--accent)' : 'var(--tx-primary)';
+      var stEl = card.querySelector('.th-sel-badge');
+      if(stEl){
+        stEl.className = on ? 'th-sel-badge status-chip ok' : 'th-sel-badge';
+        stEl.style.fontSize = on ? '' : '12px';
+        stEl.style.color = on ? '' : 'var(--tx-muted)';
+        stEl.textContent = on ? '선택됨' : '클릭해 선택';
+      }
+    });
+    var mini = document.querySelector('#sec-thumb summary .mini-th');
+    if(mini && info.url) mini.src = info.url;
+    var sumTxt = document.querySelector('#sec-thumb summary .sum-text');
+    if(sumTxt) sumTxt.textContent = vid + '안';
+    var sumSub = document.querySelector('#sec-thumb summary .sum-sub');
+    if(sumSub) sumSub.textContent = ((info.line1||'') + ' ' + (info.line2||'')).trim();
+    var vp = document.getElementById('prod_vplayer');
+    if(vp && info.url) vp.poster = info.url;
+    var edSum = document.getElementById('th_edit_sum');
+    if(edSum) edSum.textContent = '선택한 ' + vid + '안 문구 직접 수정';
+    var rBtn = document.getElementById('btn_rerender_thumb');
+    if(rBtn) rBtn.setAttribute('data-vid', vid);
+    var fMap = {th_qw: info.quote_white, th_qg: info.quote_green, th_l1: info.line1, th_l2: info.line2, th_lbl: info.label, th_col: info.line2_color};
+    Object.keys(fMap).forEach(function(fid){
+      var el = document.getElementById(fid);
+      if(el && fMap[fid] !== undefined) el.value = fMap[fid];
+    });
+  }
+  api(P+'/api/ep/select_thumb', {ep:ep, variant_id:vid, unlock:doUnlock}, info ? null : 'reload');
 }
 function rerenderThumbVariant(ep, vid){
+  var rBtn = document.getElementById('btn_rerender_thumb');
+  var curVid = (rBtn && rBtn.getAttribute('data-vid')) ? rBtn.getAttribute('data-vid') : vid;
   var doUnlock = false;
   if(window._thumbLocked){
     if(!confirm('현재 확정(잠금)된 썸네일입니다. 잠금을 해제하고 수정한 문구를 반영할까요?')) return;
@@ -453,7 +599,7 @@ function rerenderThumbVariant(ep, vid){
   }
   toast('썸네일 다시 생성 중...');
   api(P+'/api/ep/rerender_thumb', {
-    ep:ep, variant_id:vid, unlock:doUnlock,
+    ep:ep, variant_id:curVid, unlock:doUnlock,
     label:document.getElementById('th_lbl').value,
     quote_white:document.getElementById('th_qw').value,
     quote_green:document.getElementById('th_qg').value,
@@ -493,7 +639,12 @@ function fillPresetTopic(kw, notes){
 }
 window._curFolder='';
 function updateSelectedCount(){
-  var n=document.querySelectorAll('input[name="drv_vid"]:checked').length;
+  var n=0;
+  document.querySelectorAll('input[name="drv_vid"]').forEach(function(c){
+    if(c.checked) n++;
+    var card=c.closest && c.closest('.drv-card');
+    if(card) card.classList.toggle('on', c.checked);
+  });
   var el=document.getElementById('sel_vid_cnt');
   if(el)el.textContent=n;
 }
@@ -771,8 +922,12 @@ function toggleCreateDrawer(forceOpen){
   var show = (typeof forceOpen === 'boolean') ? forceOpen : (el.style.display === 'none');
   el.style.display = show ? 'block' : 'none';
   if(show){
+    el.querySelectorAll('img[data-src]').forEach(function(im){
+      im.src = im.getAttribute('data-src');
+      im.removeAttribute('data-src');
+    });
     window.scrollTo({top:0, behavior:'smooth'});
-    setTimeout(function(){ var kw=document.getElementById('new_kw'); if(kw) kw.focus(); }, 120);
+    setTimeout(function(){ var kw=document.getElementById('new_kw'); if(kw) kw.focus(); }, 80);
   }
 }
 """
@@ -793,13 +948,25 @@ def _fmt_mtime_ko(ts_val):
     return datetime.fromtimestamp(float(ts_val)).strftime("%m/%d %H:%M")
 
 
+def _is_ep_uploaded(ep):
+    rec = Y.get_publish_record(ep) or {}
+    if rec.get("url") or rec.get("state") == "published":
+        return True
+    meta = G.get_meta(ep) or {}
+    yt = meta.get("youtube") or {}
+    return bool(yt.get("url") or yt.get("state") == "published")
+
+
 def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
     poll_js = ""
     if auto_poll_sec > 0:
         poll_js = f"setTimeout(function(){{if(!document.activeElement||['INPUT','TEXTAREA','SELECT'].indexOf(document.activeElement.tagName)<0)safeReload();}}, {int(auto_poll_sec * 1000)});"
     eps = E.list_eps()
+    working_eps = [e for e in eps if not _is_ep_uploaded(e)]
+    uploaded_eps = [e for e in eps if _is_ep_uploaded(e)]
+
     if not cur_ep or cur_ep not in eps:
-        cur_ep = eps[-1] if eps else "ep01"
+        cur_ep = working_eps[-1] if working_eps else (eps[-1] if eps else "ep01")
     cur_sum = E.summary(cur_ep) if eps else {"has_final": False}
     meta = G.get_meta(cur_ep) if eps else {}
     cfm = meta.get("confirm") or {}
@@ -812,10 +979,23 @@ def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
     posty_ok = bool(yt_st.get("posty_connected"))
     yt_ch = yt_st.get("channel") or {}
 
-    ep_links = "".join(
-        f"<a href='{PREFIX}/ep/{esc(e)}/produce' class='{'on' if e == cur_ep else ''}'>{esc(e.upper())}</a>"
-        for e in eps
-    )
+    if working_eps:
+        ep_links = "".join(
+            f"<a href='{PREFIX}/ep/{esc(e)}/produce' class='{'on' if (e == cur_ep and nav != 'history') else ''}'>{esc(e.upper())}</a>"
+            for e in working_eps
+        )
+    else:
+        ep_links = "<span class='muted' style='font-size:12.5px;padding:4px 6px'>진행 중인 회차 없음</span>"
+
+    uploaded_pills_html = ""
+    if uploaded_eps:
+        up_pills = "".join(
+            f"<a href='{PREFIX}/ep/{esc(e)}/produce' class='{'on' if (e == cur_ep and nav != 'history') else ''}' style='border-color:var(--ok-bd);color:{'var(--accent-ink)' if (e == cur_ep and nav != 'history') else '#B7F4C8'}' title='업로드 완료 회차 보기'>✓ {esc(e.upper())}</a>"
+            for e in reversed(uploaded_eps)
+        )
+        uploaded_pills_html = f"<div class='side-ep-list' style='margin-top:5px'>{up_pills}</div>"
+
+    step_base = f"{PREFIX}/ep/{esc(cur_ep)}" if nav == "history" else ""
 
     if yt_ok:
         acct_email = yt_ch.get("account_email") or "qhdl30@gmail.com"
@@ -877,21 +1057,29 @@ def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
   </div>
 
   <div class="sec-lbl">{esc(cur_ep.upper())} 작업 순서 (한 화면)</div>
-  <a href="#sec-title" class="nav-it {'done' if cfm.get('title') else ''}">
-    <span class="num-tag">01</span><span>제목</span><span class="sub">{'확정' if cfm.get('title') else '대기'}</span>
+  <a href="{step_base}#sec-title" id="nav_title_it" class="nav-it {'done' if cfm.get('title') else ''}">
+    <span class="num-tag">01</span><span>제목</span><span id="nav_title_sub" class="sub">{'확정' if cfm.get('title') else '대기'}</span>
   </a>
-  <a href="#sec-thumb" class="nav-it {'done' if cfm.get('thumb') else ''}">
-    <span class="num-tag">02</span><span>썸네일</span><span class="sub">{'확정' if cfm.get('thumb') else '대기'}</span>
+  <a href="{step_base}#sec-thumb" id="nav_thumb_it" class="nav-it {'done' if cfm.get('thumb') else ''}">
+    <span class="num-tag">02</span><span>썸네일</span><span id="nav_thumb_sub" class="sub">{'확정' if cfm.get('thumb') else '대기'}</span>
   </a>
-  <a href="#sec-script" class="nav-it {'done' if cfm.get('script') else ''}">
-    <span class="num-tag">03</span><span>대본</span><span class="sub">{'확정' if cfm.get('script') else '대기'}</span>
+  <a href="{step_base}#sec-script" id="nav_script_it" class="nav-it {'done' if cfm.get('script') else ''}">
+    <span class="num-tag">03</span><span>대본</span><span id="nav_script_sub" class="sub">{'확정' if cfm.get('script') else '대기'}</span>
   </a>
-  <a href="#sec-video" class="nav-it {'on' if any_run else ('done' if cur_sum.get('has_final') else '')}">
+  <a href="{step_base}#sec-video" class="nav-it {'on' if any_run else ('done' if cur_sum.get('has_final') else '')}">
     <span class="num-tag">04</span><span>완성 영상 · 수정</span><span class="sub">{vid_sub}</span>
   </a>
-  <a href="#sec-seo-upload" id="nav_seo_it" class="nav-it {seo_cls_nav}">
+  <a href="{step_base}#sec-seo-upload" id="nav_seo_it" class="nav-it {seo_cls_nav}">
     <span class="num-tag">05</span><span>SEO · 업로드</span><span id="nav_seo_sub" class="sub">{seo_sub_nav}</span>
   </a>
+
+  <div class="side-ep" style="margin-top:8px">
+    <div class="sec-lbl" style="padding-top:0">업로드 내역</div>
+    <a href="{PREFIX}/history" class="nav-it {'on' if nav == 'history' else ('done' if uploaded_eps else '')}">
+      <span class="num-tag">✓</span><span>업로드 내역</span><span class="sub">{len(uploaded_eps)}건</span>
+    </a>
+    {uploaded_pills_html}
+  </div>
 
   {side_acct_box}
 </nav>
@@ -914,23 +1102,32 @@ def page_wrap(title, body_html, nav="home", cur_ep="ep01", auto_poll_sec=0):
 
 # ---------------- 공통: 드라이브 수집 영상 목록 ----------------
 
+_DRV_VIDS_CACHE = {"at": 0.0, "data": None}
+_BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+
+
 def _list_drive_source_videos():
-    """source/drive_*/ 에 내려받은 영상들을 최신 폴더 순으로 정렬해 반환."""
+    """source/drive_*/ 에 내려받은 영상들을 최신 폴더 순으로 정렬해 반환 (30초 메모리 캐시)."""
+    now = time.time()
+    if _DRV_VIDS_CACHE["data"] is not None and (now - _DRV_VIDS_CACHE["at"]) < 30.0:
+        return _DRV_VIDS_CACHE["data"]
     files = sorted(
         list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")) + list(C.SOURCE.glob("drive_*/*.mov")),
         key=lambda p: (0 if "1qP9F" in p.parent.name else 1, -p.stat().st_mtime, p.name)
     )
     seen = set()
     out = []
+    thumbs_dir = C.SOURCE / "thumbs"
+    existing_thumbs = {p.name for p in thumbs_dir.glob("*.jpg")} if thumbs_dir.is_dir() else set()
     for f in files:
-        key = str(f.resolve()).lower()
+        key = str(f).lower()
         if key in seen:
             continue
         seen.add(key)
         rel = str(f.relative_to(C.SOURCE)).replace("\\", "/")
         sz_mb = f.stat().st_size / 1e6
         th_name = f"{f.parent.name}__{f.stem}.jpg"
-        has_th = (C.SOURCE / "thumbs" / th_name).exists()
+        has_th = th_name in existing_thumbs
         folder_label = "정육쇼케이스" if "1qP9F" in f.parent.name else (
             "정육평대" if "10uD6" in f.parent.name else "현장 영상"
         )
@@ -947,11 +1144,15 @@ def _list_drive_source_videos():
         for item in raw_cat:
             fl = str(item.get("folder_label") or "")
             item["folder_label"] = re.sub(r"\([^)]*\)", "", fl).strip() or "현장 영상"
+        _DRV_VIDS_CACHE["at"] = now
+        _DRV_VIDS_CACHE["data"] = raw_cat
         return raw_cat
+    _DRV_VIDS_CACHE["at"] = now
+    _DRV_VIDS_CACHE["data"] = out
     return out
 
 
-def _render_create_form_card(preselect_rel=""):
+def _render_create_form_card(preselect_rel="", eager_thumbs=False):
     """영상 선택 + 키워드 + 간략한 내용 → 제목·썸네일 문구 3개·대본 생성 폼."""
     src_vids = _list_drive_source_videos()
     cnt_1qp = sum(1 for v in src_vids if "1qP9F" in str(v.get("folder") or ""))
@@ -959,16 +1160,19 @@ def _render_create_form_card(preselect_rel=""):
     init_checked_cnt = 0
     drv_cards = []
     for i, v in enumerate(src_vids):
-        is_chk = (v["rel"] == preselect_rel) if preselect_rel else (i < 6)
+        is_chk = (v["rel"] == preselect_rel) if preselect_rel else False
         if is_chk:
             init_checked_cnt += 1
-        th_box = (
-            f"<img src='{v['thumb']}' alt='{esc(v['name'])}' loading='lazy'>"
-            if v["thumb"]
-            else "<div style='aspect-ratio:16/9;background:#101218;border-radius:7px;display:flex;align-items:center;justify-content:center' class='muted'>🎬 영상</div>"
-        )
+        if v["thumb"]:
+            th_box = (
+                f"<img src='{v['thumb']}' alt='{esc(v['name'])}' loading='lazy' decoding='async'>"
+                if eager_thumbs
+                else f"<img src='{_BLANK_GIF}' data-src='{v['thumb']}' alt='{esc(v['name'])}' decoding='async'>"
+            )
+        else:
+            th_box = "<div style='aspect-ratio:16/9;background:#101218;border-radius:7px;display:flex;align-items:center;justify-content:center' class='muted'>🎬 영상</div>"
         drv_cards.append(f"""
-        <label class="drv-card" data-folder="{esc(v['folder'], True)}">
+        <label class="drv-card {'on' if is_chk else ''}" data-folder="{esc(v['folder'], True)}">
           {th_box}
           <div class="row" style="justify-content:space-between;gap:6px">
             <input type="checkbox" name="drv_vid" value="{esc(v['rel'], True)}" data-folder="{esc(v['folder'], True)}" {"checked" if is_chk else ""} onchange="updateSelectedCount()">
@@ -1091,16 +1295,17 @@ def _split_script_sections(md):
     return head, clean_blocks
 
 
-def _img_src_or_data_uri(ep, filename, ts_now):
+def _img_src_or_data_uri(ep, filename, ts_now=None):
+    p = C.ep_dir(ep) / filename
     if os.environ.get("VERCEL"):
         import base64
-        p = C.ep_dir(ep) / filename
         if not p.exists():
             p = C.ep_dir(ep) / "thumbnail.jpg"
         if p.exists() and p.stat().st_size < 600_000:
             b64 = base64.b64encode(p.read_bytes()).decode("ascii")
             return f"data:image/jpeg;base64,{b64}"
-    return f"{PREFIX}/media/{esc(ep)}/{esc(filename)}?t={ts_now}"
+    ver = (p.stat().st_mtime_ns // 1_000_000) if p.exists() else (ts_now or 0)
+    return f"{PREFIX}/media/{esc(ep)}/{esc(filename)}?v={ver}"
 
 
 def _extract_section_dialogue_text(blk):
@@ -1251,14 +1456,19 @@ def _render_posty_and_upload_panel(ep, s, yt_meta):
 
 def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_anchor=""):
     eps = E.list_eps()
-    create_html = _render_create_form_card(preselect_rel).replace(
-        "{DRAWER_DISPLAY}", "block" if (open_create or not eps) else "none"
+    working_eps = [e for e in eps if not _is_ep_uploaded(e)]
+    show_drawer = bool(open_create or not eps)
+    create_html = _render_create_form_card(preselect_rel, eager_thumbs=show_drawer).replace(
+        "{DRAWER_DISPLAY}", "block" if show_drawer else "none"
     )
     if not eps:
         return page_wrap("새 영상 만들기", create_html, nav="home", cur_ep="ep01")
 
     if not ep or not C.valid_ep(ep) or ep not in eps:
-        ep = eps[-1]
+        if working_eps:
+            ep = working_eps[-1]
+        else:
+            return render_history(open_create=open_create, preselect_rel=preselect_rel)
 
     md = E.read_script(ep)
     s = E.summary(ep)
@@ -1286,9 +1496,9 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         is_sel = (c == cur_clean_title or c == s["title"])
         js_c = json.dumps(c, ensure_ascii=False)
         cand_rows_list.append(
-            f"""<div class="cand-item {'on' if is_sel else ''}" onclick="document.getElementById('title_inp').value={esc(js_c, True)};api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:{esc(js_c, True)}}},'reload')">
+            f"""<div class="cand-item {'on' if is_sel else ''}" data-title="{esc(c, True)}" onclick="selectTitleCandidate(this,'{esc(ep)}',{esc(js_c, True)})">
               <span class="cand-radio">{'✓' if is_sel else ''}</span>
-              <span style="font-weight:{'700' if is_sel else '500'};flex:1;color:{'var(--tx-primary)' if is_sel else 'var(--tx-secondary)'}">{esc(c)}</span>
+              <span class="cand-lbl" style="font-weight:{'700' if is_sel else '500'};flex:1;color:{'var(--tx-primary)' if is_sel else 'var(--tx-secondary)'}">{esc(c)}</span>
               {f'<span class="status-chip ok">선택됨</span>' if is_sel else ''}
             </div>"""
         )
@@ -1299,7 +1509,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     chosen_tid = str(meta.get("chosen_thumb") or "A").upper()
     cur_tv = next((v for v in t_vars if str(v.get("id")).upper() == chosen_tid), t_vars[0] if t_vars else {
         "id": "A", "label": "박사", "quote_white": "모르고 사면 ", "quote_green": "돈 날립니다",
-        "line1": "정육 쇼케이스 사기 전", "line2": "놓치면 후회 '4가지'", "line2_color": "MINT"
+        "line1": f"{(meta.get('keyword') or '쇼케이스')[:7]} 구매 전", "line2": "놓치면 후회 '4가지'", "line2_color": "MINT"
     })
     ts_now = int(time.time())
     if not (C.ep_dir(ep) / "thumbnail_A.jpg").exists():
@@ -1311,6 +1521,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     chosen_thumb_caption = f"{cur_tv.get('line1','')} {cur_tv.get('line2','')}".strip()
 
     var_cards = []
+    thumb_vars_js_map = {}
     for idx, v in enumerate(t_vars[:3]):
         vid = str(v.get("id") or ("A", "B", "C")[idx]).upper()
         vf_name = f"thumbnail_{vid}.jpg"
@@ -1319,13 +1530,22 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         q_txt = f"{v.get('quote_white','')}{v.get('quote_green','')}".strip()
         l1_txt = str(v.get("line1") or "").strip()
         l2_txt = str(v.get("line2") or "").strip()
+        thumb_vars_js_map[vid] = {
+            "url": img_url,
+            "label": str(v.get("label") or "박사"),
+            "quote_white": str(v.get("quote_white") or ""),
+            "quote_green": str(v.get("quote_green") or ""),
+            "line1": l1_txt,
+            "line2": l2_txt,
+            "line2_color": str(v.get("line2_color") or "MINT"),
+        }
         var_cards.append(f"""
-        <div class="thumb-opt {'v-on' if is_on else ''}" onclick="selectThumbVariant('{esc(ep)}','{esc(vid)}')">
+        <div class="thumb-opt {'v-on' if is_on else ''}" data-vid="{esc(vid)}" onclick="selectThumbVariant('{esc(ep)}','{esc(vid)}')">
           <div class="row" style="justify-content:space-between">
-            <b style="font-size:14.5px;color:{'var(--accent)' if is_on else 'var(--tx-primary)'}">{esc(vid)}안</b>
-            {f'<span class="status-chip ok">선택됨</span>' if is_on else '<span style="font-size:12px;color:var(--tx-muted)">클릭해 선택</span>'}
+            <b class="th-vid-lbl" style="font-size:14.5px;color:{'var(--accent)' if is_on else 'var(--tx-primary)'}">{esc(vid)}안</b>
+            {f'<span class="th-sel-badge status-chip ok">선택됨</span>' if is_on else '<span class="th-sel-badge" style="font-size:12px;color:var(--tx-muted)">클릭해 선택</span>'}
           </div>
-          <img src="{img_url}" alt="썸네일 {esc(vid)}">
+          <img src="{img_url}" alt="썸네일 {esc(vid)}" decoding="async">
           <div style="font-size:13px;line-height:1.45">
             {f'<div style="color:var(--tx-muted);font-size:12px">"{esc(q_txt)}"</div>' if q_txt else ''}
             <div style="font-weight:700;color:var(--ok-tx)">{esc(l1_txt)}</div>
@@ -1413,7 +1633,8 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     mins_est = round(s["chars"] / 6.9 / 60, 1) if s["chars"] else 0
     dur_badge_txt = f"{s['chars']:,}자 · 완성 영상 {dur_ko}" if (s["has_final"] and dur_ko) else f"{s['chars']:,}자 · 예상 약 {mins_est}분"
     poster_file = f"thumbnail_{chosen_tid}.jpg" if (C.ep_dir(ep) / f"thumbnail_{chosen_tid}.jpg").exists() else "thumbnail.jpg"
-    poster_attr = f'poster="{PREFIX}/media/{esc(ep)}/{poster_file}?t={ts_now}"' if (s["has_thumb"] or (C.ep_dir(ep) / poster_file).exists()) else ""
+    poster_url = _img_src_or_data_uri(ep, poster_file, ts_now)
+    poster_attr = f'poster="{poster_url}"' if (s["has_thumb"] or (C.ep_dir(ep) / poster_file).exists()) else ""
 
     if any_running:
         run_msg = running_stage["msg"] if running_stage else "영상을 작업하고 있습니다..."
@@ -1477,18 +1698,19 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         </div>
         """
     else:
+        all_pre_ok = bool(c_title and c_thumb and c_script)
         step4_video_card = f"""
         <div class="card sec-anchor" id="sec-video">
           <div class="row" style="justify-content:space-between;gap:12px">
             <div class="row" style="gap:10px">
-              <span class="step-num {'cur' if c_script else ''}">04</span>
+              <span class="step-num {'cur' if all_pre_ok else ''}">04</span>
               <div>
                 <h2 class="sec-heading">완성 영상</h2>
-                <div class="muted" style="font-size:13.5px;margin-top:2px">대본을 확정하면 이 자리에서 전체 영상을 제작하고 바로 미리볼 수 있습니다.</div>
+                <div class="muted" style="font-size:13.5px;margin-top:2px">제목·썸네일·대본을 확정하면 이 자리에서 전체 영상을 제작하고 바로 미리볼 수 있습니다.</div>
               </div>
             </div>
-            <button type="button" id="btn_run_all_main" class="pri" style="min-height:44px;font-size:15px;padding:0 22px" {"disabled" if (any_running or not c_script) else ""} onclick="startFullOrderedProduce('{esc(ep)}')">
-              {"영상 제작 중..." if any_running else ("영상 제작 시작" if c_script else "대본 확정 후 제작 가능")}
+            <button type="button" id="btn_run_all_main" class="pri" style="min-height:44px;font-size:15px;padding:0 22px" {"disabled" if (any_running or not all_pre_ok) else ""} onclick="startFullOrderedProduce('{esc(ep)}')">
+              {"영상 제작 중..." if any_running else ("영상 제작 시작" if all_pre_ok else ("제목·썸네일 확정 후 제작 가능" if c_script else "제목·썸네일·대본 확정 후 제작 가능"))}
             </button>
           </div>
           {live_progress_html}
@@ -1535,7 +1757,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         </div>
         <div class="row" style="gap:6px">
           <button type="button" class="ghost" onclick="var b=this;b.disabled=true;b.textContent='작성 중...';toast('대본 기준으로 설명·타임라인·태그를 다시 작성합니다...');api(P+'/api/ep/generate_seo',{{ep:'{esc(ep)}',use_llm:true}},'reload').catch(function(){{b.disabled=false;b.textContent='자동 재작성';}})">자동 재작성</button>
-          <button type="button" class="sm" onclick="api(P+'/api/ep/save_seo',{{ep:'{esc(ep)}',description:document.getElementById('ep_seo_desc').value,tags:document.getElementById('ep_seo_tags').value,comment:document.getElementById('ep_seo_comm').value}},'reload')">SEO 저장</button>
+          <button type="button" class="sm" onclick="api(P+'/api/ep/save_seo',{{ep:'{esc(ep)}',description:document.getElementById('ep_seo_desc').value,tags:document.getElementById('ep_seo_tags').value,comment:document.getElementById('ep_seo_comm').value}},null)">SEO 저장</button>
           <button type="button" id="btn_confirm_all_seo" data-confirmed="{'1' if all_seo_ok else '0'}" class="{'ok' if all_seo_ok else 'pri'} sm" onclick="toggleAllSeoConfirm(this,'{esc(ep)}')">
             {"✓ SEO 전체 컨펌됨" if all_seo_ok else "SEO 전체 컨펌"}
           </button>
@@ -1599,7 +1821,10 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     elif gen_state == "error":
         gen_banner = f"""
         <div class="card" style="background:var(--dan-bg);border-color:var(--dan-bd)">
-          <div style="font-size:15.5px;font-weight:700;color:var(--dan-tx)">{esc(meta.get('gen_msg') or '생성 실패, 다시 시도해 주세요.')}</div>
+          <div class="row" style="justify-content:space-between;gap:12px">
+            <div style="font-size:15px;font-weight:700;color:var(--dan-tx);flex:1">{esc(meta.get('gen_msg') or '생성 실패, 다시 시도해 주세요.')}</div>
+            <button type="button" class="pri sm" onclick="this.disabled=true;this.textContent='⏳ 다시 생성 중...';toast('제목·썸네일·대본 생성을 다시 시작합니다...');api(P+'/api/ep/regenerate_with_skills',{{ep:'{esc(ep)}'}},'reload')">🔄 다시 생성하기</button>
+          </div>
         </div>
         """
 
@@ -1630,10 +1855,11 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     should_focus_scroll = bool(focus_anchor) and not (focus_anchor == "sec-video" and c_title and c_thumb and c_script)
     focus_js = f"window.addEventListener('DOMContentLoaded',function(){{var t=document.getElementById('{esc(focus_anchor)}');if(t)setTimeout(function(){{t.scrollIntoView({{behavior:'smooth'}});}},80);}});" if should_focus_scroll else ""
 
+    all_pre_cfm = bool(c_title and c_thumb and c_script)
     script_prod_btn_html = (
         ""
         if s["has_final"]
-        else f"""<button type="button" id="btn_produce_start" class="pri sm" {"disabled" if (any_running or not c_script) else ""} onclick="startFullOrderedProduce('{esc(ep)}')">{"렌더링 중..." if any_running else ("영상 제작 시작" if c_script else "대본 확정 후 제작")}</button>"""
+        else f"""<button type="button" id="btn_produce_start" class="pri sm" {"disabled" if (any_running or not all_pre_cfm) else ""} onclick="startFullOrderedProduce('{esc(ep)}')">{"렌더링 중..." if any_running else ("영상 제작 시작" if all_pre_cfm else ("제목·썸네일 확정 후 제작" if c_script else "제목·썸네일·대본 확정 후 제작"))}</button>"""
     )
 
     body = f"""
@@ -1654,8 +1880,8 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
       <div class="step-body">
         <div class="row" style="margin-bottom:10px">
           <input type="text" id="title_inp" value="{esc(cur_clean_title or s['title'], True)}" style="flex:1;font-weight:700;font-size:15.5px;margin:0" oninput="var sb=document.getElementById('btn_save_title');if(sb)sb.className='pri sm'">
-          <button type="button" id="btn_save_title" class="sm" onclick="api(P+'/api/ep/select_title',{{ep:'{esc(ep)}',title:document.getElementById('title_inp').value.trim()}},'reload')">수정 저장</button>
-          <button type="button" class="{'ok' if c_title else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'title',val:{'false' if c_title else 'true'},auto_edit:{auto_edit_js}}},'reload')">
+          <button type="button" id="btn_save_title" class="sm" onclick="saveTitleInput('{esc(ep)}')">수정 저장</button>
+          <button type="button" id="btn_confirm_title" data-confirmed="{'1' if c_title else '0'}" class="{'ok' if c_title else 'pri'} sm" onclick="togglePartConfirm(this,'{esc(ep)}','title',{auto_edit_js})">
             {"✓ 확정됨 (해제)" if c_title else "제목 확정"}
           </button>
         </div>
@@ -1687,14 +1913,14 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
       <div class="step-body">
         <div class="row" style="justify-content:space-between;margin-bottom:4px">
           <span class="muted" style="font-size:13px">원하는 시안 카드를 클릭해 선택하세요.</span>
-          <button type="button" class="{'ok' if c_thumb else 'pri'} sm" onclick="api(P+'/api/ep/confirm_part',{{ep:'{esc(ep)}',part:'thumb',val:{'false' if c_thumb else 'true'},auto_edit:{auto_edit_js}}},'reload')">
+          <button type="button" id="btn_confirm_thumb" data-confirmed="{'1' if c_thumb else '0'}" class="{'ok' if c_thumb else 'pri'} sm" onclick="togglePartConfirm(this,'{esc(ep)}','thumb',{auto_edit_js})">
             {"✓ 확정됨 (해제)" if (thumb_locked or c_thumb) else "선택 썸네일 확정"}
           </button>
         </div>
         <div class="alt-grid">{"".join(var_cards)}</div>
         <div class="r2" style="margin-top:10px;gap:10px">
           <details class="sub-drawer" style="margin:0">
-            <summary>선택한 {esc(chosen_tid)}안 문구 직접 수정</summary>
+            <summary id="th_edit_sum">선택한 {esc(chosen_tid)}안 문구 직접 수정</summary>
             <div class="in">
               <div class="r2">
                 <div><label class="field-lbl">상단 앞부분</label><input type="text" id="th_qw" value="{esc(cur_tv.get('quote_white',''), True)}"></div>
@@ -1707,7 +1933,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
               <input type="hidden" id="th_lbl" value="{esc(cur_tv.get('label','박사'), True)}">
               <input type="hidden" id="th_col" value="{esc(cur_tv.get('line2_color','MINT'), True)}">
               <div class="row" style="margin-top:8px;justify-content:flex-end">
-                <button type="button" class="pri sm" onclick="rerenderThumbVariant('{esc(ep)}','{esc(chosen_tid)}')">문구 반영하기</button>
+                <button type="button" id="btn_rerender_thumb" data-vid="{esc(chosen_tid)}" class="pri sm" onclick="rerenderThumbVariant('{esc(ep)}','{esc(chosen_tid)}')">문구 반영하기</button>
               </div>
             </div>
           </details>
@@ -1764,6 +1990,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     window._alreadyPublished={'true' if rec.get('url') else 'false'};
     window._finalMetaSummary={json.dumps(f"{ep.upper()} 완성 영상 ({dur_ko} · {s['final_mb']:.1f} MB)" if s['has_final'] else f"{ep.upper()} 영상 미완성", ensure_ascii=False)};
     window._thumbLocked={'true' if thumb_locked else 'false'};
+    window._thumbVarsMap={json.dumps(thumb_vars_js_map, ensure_ascii=False)};
     window._anyStageRunning={'true' if any_running else 'false'};
     window._hasFinal={'true' if s['has_final'] else 'false'};
     window._prodEp = '{esc(ep)}';
@@ -1809,7 +2036,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     async function pollProduceStatusOnce(){{
       if(!window._prodWasRunning) return;
       try {{
-        var r = await fetch(P+'/api/stages?ep='+encodeURIComponent(window._prodEp)+'&_='+Date.now(), {{cache:'no-store'}});
+        var r = await fetch(P+'/api/stages?ep='+encodeURIComponent(window._prodEp)+'&lite=1&_='+Date.now(), {{cache:'no-store'}});
         if(!r.ok) return;
         var d = await r.json();
         if(!d || !d.ok) return;
@@ -1861,8 +2088,80 @@ def render_produce(ep):
     return render_unified_episode(ep=ep, focus_anchor="sec-video")
 
 
-def render_history():
-    return render_unified_episode(focus_anchor="sec-seo-upload")
+def render_history(open_create=False, preselect_rel=""):
+    eps = E.list_eps()
+    working_eps = [e for e in eps if not _is_ep_uploaded(e)]
+    uploaded_eps = list(reversed([e for e in eps if _is_ep_uploaded(e)]))
+    create_html = _render_create_form_card(preselect_rel, eager_thumbs=bool(open_create)).replace(
+        "{DRAWER_DISPLAY}", "block" if open_create else "none"
+    )
+    priv_ko = {"public": "전체 공개", "unlisted": "일부공개", "private": "비공개"}
+    ts_now = int(time.time())
+    cards = []
+    for e in uploaded_eps:
+        s = E.summary(e)
+        meta = G.get_meta(e) or {}
+        rec = Y.get_publish_record(e) or meta.get("youtube") or {}
+        chosen_tid = str(meta.get("chosen_thumb") or "A").upper()
+        th_file = f"thumbnail_{chosen_tid}.jpg" if (C.ep_dir(e) / f"thumbnail_{chosen_tid}.jpg").exists() else "thumbnail.jpg"
+        th_url = _img_src_or_data_uri(e, th_file, ts_now)
+        yt_url = str(rec.get("url") or "").strip()
+        yt_title = str(rec.get("title") or meta.get("chosen_title") or s.get("title") or e.upper()).strip()
+        pub_at = str(rec.get("published_at") or rec.get("updated_at") or "").strip()
+        priv = priv_ko.get(str(rec.get("privacy") or "public"), str(rec.get("privacy") or "업로드 완료"))
+        ch_title = str(rec.get("channel_title") or "쇼케이스 연구소").strip()
+        dur_lbl = _fmt_dur_ko(s.get("final_dur_sec"))
+        yt_btn = (
+            f"<a href='{esc(yt_url)}' target='_blank' rel='noopener' class='btn ok sm'>유튜브에서 보기 ↗</a>"
+            if yt_url
+            else ""
+        )
+        cards.append(f"""
+        <div class="card" id="up-{esc(e)}" style="display:grid;grid-template-columns:280px minmax(0,1fr);gap:18px;align-items:center">
+          <a href="{esc(yt_url or (PREFIX + '/ep/' + e + '/produce'))}" {"target='_blank' rel='noopener'" if yt_url else ""} style="display:block">
+            <img src="{th_url}" alt="{esc(e.upper())} 썸네일" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1px solid var(--bd-default);display:block">
+          </a>
+          <div style="min-width:0">
+            <div class="row" style="gap:8px;margin-bottom:6px">
+              <span class="status-chip ok">✓ {esc(e.upper())} 업로드 완료</span>
+              <span class="status-chip">{esc(priv)}</span>
+              {f"<span class='muted' style='font-size:13px'>{esc(pub_at)}</span>" if pub_at else ""}
+              {f"<span class='muted' style='font-size:13px'>· {esc(dur_lbl)}</span>" if dur_lbl else ""}
+            </div>
+            <h3 style="margin:0 0 6px;font-size:18px;font-weight:800;color:var(--tx-primary);line-height:1.4">{esc(yt_title)}</h3>
+            <div class="muted" style="font-size:13.5px;margin-bottom:12px">
+              채널: {esc(ch_title)}
+              {f" · <a href='{esc(yt_url)}' target='_blank' rel='noopener'>{esc(yt_url)}</a>" if yt_url else ""}
+            </div>
+            <div class="row" style="gap:8px">
+              {yt_btn}
+              <a href="{PREFIX}/ep/{esc(e)}/produce" class="btn sm">스튜디오 상세 보기</a>
+            </div>
+          </div>
+        </div>
+        """)
+
+    empty_html = (
+        "<div class='card muted' style='text-align:center;padding:36px 20px'>아직 유튜브에 업로드 완료된 회차가 없습니다.</div>"
+        if not cards
+        else "".join(cards)
+    )
+    body = f"""
+    {create_html}
+    <div class="page-hd">
+      <div>
+        <h1>유튜브 업로드 내역</h1>
+        <div class="ph-sub">업로드가 완료된 영상들은 작업 회차에서 분리되어 이곳에 보관됩니다 (총 {len(uploaded_eps)}건).</div>
+      </div>
+      <div class="row" style="gap:8px">
+        {f"<a href='{PREFIX}/ep/{esc(working_eps[-1])}/produce' class='btn sm'>← 현재 작업 회차({esc(working_eps[-1].upper())})로 이동</a>" if working_eps else ""}
+        <button type="button" class="pri sm" onclick="toggleCreateDrawer(true)">+ 새 영상 만들기</button>
+      </div>
+    </div>
+    {empty_html}
+    """
+    cur_ref = working_eps[-1] if working_eps else (eps[-1] if eps else "ep01")
+    return page_wrap("업로드 내역", body, nav="history", cur_ep=cur_ref)
 
 
 def render_accounts():
@@ -1919,6 +2218,7 @@ def _drive_sync_once(trigger="자동 감시"):
         _log(f"드라이브 새 영상 {new_cnt}개 자동 내려받기를 시작합니다...")
         got = D.download_new(log=_log)
         _ensure_all_source_thumbs()
+        _DRV_VIDS_CACHE["at"] = 0.0
         auto_msg = ""
         if got > 0 and C.get_automation_config().get("auto_plan_on_new_drive"):
             try:
@@ -2008,8 +2308,19 @@ def _save_script_txt_to_desktop(ep):
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def log_message(self, fmt, *args):
         return
+
+    def _send_redirect(self, url: str, code: int = 302):
+        try:
+            self.send_response(code)
+            self.send_header("Location", url)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            pass
 
     def _same_origin_ok(self):
         req_host = (self.headers.get("Host") or "").split(":")[0].lower()
@@ -2052,6 +2363,63 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             pass
 
+    def _serve_static_file(self, fpath: Path, ctype: str, allow_range: bool = False, max_age: int = 86400):
+        try:
+            st = fpath.stat()
+            fsize = st.st_size
+            etag = f'W/"{st.st_mtime_ns:x}-{fsize:x}"'
+            rng = self.headers.get("Range") if allow_range else None
+            inm = (self.headers.get("If-None-Match") or "").strip()
+            if not rng and inm and inm == etag:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", f"public, max-age={max_age}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if allow_range and rng and rng.startswith("bytes="):
+                s_str, e_str = rng[6:].split("-", 1)
+                start_b = int(s_str) if s_str else 0
+                if e_str:
+                    end_b = int(e_str)
+                else:
+                    # Cap open-ended video Range probes (bytes=0-) to 4 MiB so <video preload="metadata">
+                    # and timeline seeks return in <10ms without pumping 75~355 MB down one socket.
+                    max_open = 4 * 1024 * 1024
+                    end_b = min(fsize - 1, start_b + max_open - 1) if fsize > max_open else (fsize - 1)
+                start_b = max(0, min(start_b, fsize - 1)) if fsize > 0 else 0
+                end_b = max(start_b, min(end_b, fsize - 1)) if fsize > 0 else 0
+                rem = (end_b - start_b + 1) if fsize > 0 else 0
+                self.send_response(206)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", f"public, max-age={max_age}")
+                self.send_header("Content-Range", f"bytes {start_b}-{end_b}/{fsize}")
+                self.send_header("Content-Length", str(rem))
+                self.end_headers()
+                with open(fpath, "rb") as fp:
+                    fp.seek(start_b)
+                    while rem > 0:
+                        chunk = fp.read(min(262144, rem))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        rem -= len(chunk)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            if allow_range:
+                self.send_header("Accept-Ranges", "bytes")
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", f"public, max-age={max_age}")
+            self.send_header("Content-Length", str(fsize))
+            self.end_headers()
+            with open(fpath, "rb") as fp:
+                shutil.copyfileobj(fp, self.wfile, length=262144)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError, ValueError):
+            pass
+
     def do_GET(self):
         pu = urlparse(self.path)
         path = unquote(pu.path.rstrip("/") or "/")
@@ -2061,10 +2429,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True, "ts": time.time()})
 
         if path == "/":
-            self.send_response(302)
-            self.send_header("Location", PREFIX)
-            self.end_headers()
-            return
+            return self._send_redirect(PREFIX)
         if path == PREFIX:
             return self._send_html(render_home())
         if path == PREFIX + "/compare":
@@ -2091,10 +2456,7 @@ class Handler(BaseHTTPRequestHandler):
             auth_url, err = Y.build_oauth_url(state=origin)
             if not auth_url:
                 return self._send_html(page_wrap("유튜브 연결 오류", f"<div class='card' style='border-color:#a32d2d'><b>{esc(err)}</b><div style='margin-top:10px'><a class='btn sm' href='{PREFIX}/accounts'>← 계정 연결 화면으로 돌아가기</a></div></div>", nav="accounts"))
-            self.send_response(302)
-            self.send_header("Location", auth_url)
-            self.end_headers()
-            return
+            return self._send_redirect(auth_url)
         if path == PREFIX + "/oauth/callback":
             code = (qs.get("code") or [""])[0]
             err = (qs.get("error") or [""])[0]
@@ -2107,10 +2469,7 @@ class Handler(BaseHTTPRequestHandler):
                 if state_origin and state_origin.startswith("https://") and "vercel.app" in state_origin:
                     import urllib.parse
                     payload = urllib.parse.quote(json.dumps(st_data, ensure_ascii=False))
-                    self.send_response(302)
-                    self.send_header("Location", f"{state_origin}{PREFIX}/oauth/sync?data={payload}")
-                    self.end_headers()
-                    return
+                    return self._send_redirect(f"{state_origin}{PREFIX}/oauth/sync?data={payload}")
                 done_html = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>연결 완료</title></head>
                 <body style="background:#0E0F12;color:#fff;font-family:sans-serif;text-align:center;padding:60px 20px">
                 <h2 style="color:#D4F25A">{esc(msg)}</h2>
@@ -2155,9 +2514,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True, "config": C.get_automation_config()})
         if path == PREFIX + "/api/stages":
             ep = (qs.get("ep") or ["ep01"])[0]
-            G.ensure_episode_exists(ep)
+            if not (C.EPISODES / ep).is_dir():
+                G.ensure_episode_exists(ep)
             if not C.valid_ep(ep):
                 return self._send_json({"ok": False, "error": "회차 없음"}, 404)
+            if (qs.get("lite") or [""])[0] == "1":
+                return self._send_json({
+                    "ok": True,
+                    "ep": ep,
+                    "summary": E.summary(ep),
+                    "stages": S.get_stages_state(ep),
+                })
             return self._send_json({
                 "ok": True,
                 "ep": ep,
@@ -2169,27 +2536,25 @@ class Handler(BaseHTTPRequestHandler):
             })
 
         if path.startswith(PREFIX + "/ep/"):
-            rest = path[len(PREFIX + "/ep/"):].split("/")
-            ep = rest[0]
-            q_kw = (qs.get("kw") or [""])[0]
-            q_notes = (qs.get("notes") or [""])[0]
-            G.ensure_episode_exists(ep, keyword=q_kw, notes=q_notes)
-            if len(rest) == 1:
-                return self._send_html(render_ep_detail(ep))
-            if len(rest) == 2 and rest[1] == "produce":
-                return self._send_html(render_produce(ep))
+            rest = [seg for seg in path[len(PREFIX + "/ep/"):].split("/") if seg]
+            if rest:
+                ep = rest[0]
+                q_kw = (qs.get("kw") or [""])[0]
+                q_notes = (qs.get("notes") or [""])[0]
+                if C.valid_ep(ep) and (q_kw or q_notes or not (C.EPISODES / ep).is_dir()):
+                    G.ensure_episode_exists(ep, keyword=q_kw, notes=q_notes)
+                if len(rest) == 1:
+                    return self._send_html(render_ep_detail(ep))
+                if len(rest) >= 2 and rest[1] == "produce":
+                    return self._send_html(render_produce(ep))
+                if len(rest) >= 2 and rest[1].startswith("produce") and C.valid_ep(ep):
+                    return self._send_redirect(f"{PREFIX}/ep/{ep}/produce")
 
         if path.startswith(PREFIX + "/source_thumb/"):
             fn = Path(path[len(PREFIX + "/source_thumb/"):]).name
             fpath = (C.SOURCE / "thumbs" / fn).resolve()
             if fpath.is_file() and (C.SOURCE / "thumbs").resolve() in fpath.parents:
-                data = fpath.read_bytes()
-                self.send_response(200)
-                self.send_header("Content-Type", "image/jpeg")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-                return
+                return self._serve_static_file(fpath, "image/jpeg", allow_range=False, max_age=86400)
             self.send_error(404)
             return
 
@@ -2200,63 +2565,26 @@ class Handler(BaseHTTPRequestHandler):
             fpath = (base / "/".join(parts)).resolve()
             if fpath.is_file() and base in fpath.parents:
                 ctype = mimetypes.guess_type(str(fpath))[0] or "application/octet-stream"
-                data = fpath.read_bytes()
-                self.send_response(200)
-                self.send_header("Content-Type", ctype)
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-                return
+                return self._serve_static_file(fpath, ctype, allow_range=True, max_age=3600)
             self.send_error(404)
             return
 
         if path.startswith(PREFIX + "/media/"):
             rel = path[len(PREFIX + "/media/"):]
             parts = [p for p in rel.split("/") if p and p not in (".", "..")]
-            if len(parts) >= 2:
-                G.ensure_episode_exists(parts[0])
             if len(parts) >= 2 and C.valid_ep(parts[0]):
+                if not (C.EPISODES / parts[0]).is_dir():
+                    G.ensure_episode_exists(parts[0])
                 base = C.ep_dir(parts[0]).resolve()
                 fpath = (base / "/".join(parts[1:])).resolve()
                 if fpath.is_file() and (base in fpath.parents or fpath == base):
                     ctype = mimetypes.guess_type(str(fpath))[0] or "application/octet-stream"
-                    fsize = fpath.stat().st_size
-                    rng = self.headers.get("Range")
-                    if rng and rng.startswith("bytes="):
-                        try:
-                            s_str, e_str = rng[6:].split("-", 1)
-                            start_b = int(s_str) if s_str else 0
-                            end_b = int(e_str) if e_str else (fsize - 1)
-                            start_b = max(0, min(start_b, fsize - 1))
-                            end_b = max(start_b, min(end_b, fsize - 1))
-                            chunk_len = end_b - start_b + 1
-                            with open(fpath, "rb") as fp:
-                                fp.seek(start_b)
-                                chunk = fp.read(chunk_len)
-                            self.send_response(206)
-                            self.send_header("Content-Type", ctype)
-                            self.send_header("Accept-Ranges", "bytes")
-                            self.send_header("Content-Range", f"bytes {start_b}-{end_b}/{fsize}")
-                            self.send_header("Content-Length", str(len(chunk)))
-                            self.end_headers()
-                            self.wfile.write(chunk)
-                            return
-                        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError, ValueError):
-                            return
-                    data = fpath.read_bytes()
-                    self.send_response(200)
-                    self.send_header("Content-Type", ctype)
-                    self.send_header("Accept-Ranges", "bytes")
-                    self.send_header("Content-Length", str(len(data)))
-                    self.end_headers()
-                    self.wfile.write(data)
-                    return
+                    is_vid = ctype.startswith("video/") or ctype.startswith("audio/")
+                    return self._serve_static_file(fpath, ctype, allow_range=is_vid, max_age=86400)
             self.send_error(404)
             return
 
-        self.send_response(302)
-        self.send_header("Location", PREFIX)
-        self.end_headers()
+        return self._send_redirect(PREFIX)
 
     def do_POST(self):
         if not self._same_origin_ok():
@@ -2389,11 +2717,8 @@ class Handler(BaseHTTPRequestHandler):
                 all_ready = bool(cfm.get("title") and cfm.get("thumb") and cfm.get("script"))
                 if all_ready:
                     E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 전체 파트 컨펌 완료")
-                    try:
-                        G.trigger_youtube_seo_on_confirm(ep)
-                        auto_msg += " · 유튜브 SEO 설명·챕터 타임라인·메타태그 자동 생성 완료"
-                    except Exception:
-                        pass
+                    threading.Thread(target=G.trigger_youtube_seo_on_confirm, args=(ep,), daemon=True).start()
+                    auto_msg += " · 유튜브 SEO 설명·챕터 타임라인·메타태그 자동 생성 시작"
                     if C.get_automation_config().get("auto_edit_on_confirm", True):
                         ok_p, p_msg = S.start_pipeline(ep, 1)
                         if ok_p:
@@ -2433,32 +2758,28 @@ class Handler(BaseHTTPRequestHandler):
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
                 if part == "thumb" and val:
-                    try:
-                        Y.embed_seo_metadata_into_media(ep)
-                    except Exception:
-                        pass
+                    threading.Thread(target=Y.embed_seo_metadata_into_media, args=(ep,), daemon=True).start()
 
                 part_ko = {"title": "제목", "thumb": "썸네일", "script": "대본 전체 파트"}[part]
                 all_ready = bool(cfm.get("title") and cfm.get("thumb") and cfm.get("script"))
                 if all_ready:
                     E.set_status(ep, "컨펌 완료", "제목 · 썸네일 · 대본 확정 완료")
-                    msg = f"{part_ko} 확정 완료!"
-                    try:
-                        G.trigger_youtube_seo_on_confirm(ep)
-                        msg += " 유튜브 SEO 설명·챕터 타임라인·메타태그 자동 생성 완료!"
-                    except Exception:
-                        pass
+                    msg = f"{part_ko} 확정 완료! 유튜브 SEO 패키지 자동 업데이트 중..."
+                    threading.Thread(target=G.trigger_youtube_seo_on_confirm, args=(ep,), daemon=True).start()
+                    started_pipeline = False
                     if auto_edit:
                         ok_p, p_msg = S.start_pipeline(ep, 1)
                         if ok_p:
+                            started_pipeline = True
                             msg += f" ({p_msg})"
-                    return self._send_json({"ok": True, "val": val, "all_ready": True, "message": msg})
+                    return self._send_json({"ok": True, "val": val, "all_ready": True, "started_pipeline": started_pipeline, "message": msg})
                 if not val and E.summary(ep)["status"] == "컨펌 완료":
                     E.set_status(ep, "컨펌 대기", f"{part_ko} 확정 해제됨")
                 return self._send_json({
                     "ok": True,
                     "val": val,
                     "all_ready": False,
+                    "started_pipeline": False,
                     "message": f"{part_ko} {'확정 완료!' if val else '확정 해제됨.'}"
                 })
 
@@ -2498,18 +2819,21 @@ class Handler(BaseHTTPRequestHandler):
                     else {part: val}
                 )
                 if val and any(data.get(k) is not None for k in ("description", "tags", "comment")):
-                    G.save_custom_youtube_seo(
+                    pkg_saved = G.save_custom_youtube_seo(
                         ep,
                         description=data.get("description"),
                         tags=data.get("tags"),
                         comment=data.get("comment"),
                         confirm_updates=upd,
+                        async_embed=True,
                     )
+                    tag_cnt = len(pkg_saved.get("tags") or [])
                 else:
                     meta = G.get_meta(ep)
                     cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
                     cfm.update(upd)
                     G.save_meta(ep, meta)
+                    tag_cnt = len(((meta.get("youtube_metadata") or {}).get("tags")) or [])
                 missing_now = Y.get_missing_upload_confirms(ep)
                 label_map = {
                     "seo_desc": "유튜브 설명란",
@@ -2517,17 +2841,17 @@ class Handler(BaseHTTPRequestHandler):
                     "seo_comm": "고정 첫 댓글",
                     "all": "유튜브 SEO 전체(설명란·내부 태그·고정 댓글)",
                 }
-                emb_now = Y.probe_embedded_seo_metadata(ep)
+                has_mp4 = (C.ep_dir(ep) / "final.mp4").exists()
                 msg = "" if silent else (
                     f"{label_map[part]} {'컨펌 완료!' if val else '컨펌 해제됨.'}"
-                    + (f" (파일 내부 태그 {emb_now['tag_count']}개 삽입됨)" if val and part in ("seo_tags", "all") and emb_now.get("embedded") else "")
+                    + (f" (파일 내부 태그 {tag_cnt}개 반영)" if val and part in ("seo_tags", "all") and has_mp4 and tag_cnt else "")
                     + (" · 전 항목 컨펌 완료" if not missing_now else "")
                 )
                 return self._send_json({
                     "ok": True,
                     "val": val,
                     "missing": missing_now,
-                    "embedded_count": emb_now.get("tag_count", 0),
+                    "embedded_count": tag_cnt if has_mp4 else 0,
                     "message": msg,
                 })
 
@@ -2552,6 +2876,7 @@ class Handler(BaseHTTPRequestHandler):
                     description=data.get("description"),
                     tags=data.get("tags"),
                     comment=data.get("comment"),
+                    async_embed=True,
                 )
                 return self._send_json({
                     "ok": True,
@@ -2770,9 +3095,19 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class ImmortalThreadingHTTPServer(ThreadingHTTPServer):
-    allow_reuse_address = True
+    allow_reuse_address = (os.name != "nt")
     daemon_threads = True
     request_queue_size = 64
+
+    def server_bind(self):
+        if os.name == "nt":
+            import socket as _sock
+            if hasattr(_sock, "SO_EXCLUSIVEADDRUSE"):
+                try:
+                    self.socket.setsockopt(_sock.SOL_SOCKET, _sock.SO_EXCLUSIVEADDRUSE, 1)
+                except OSError:
+                    pass
+        super().server_bind()
 
     def handle_error(self, request, client_address):
         exc = sys.exc_info()[1]
@@ -2784,14 +3119,22 @@ class ImmortalThreadingHTTPServer(ThreadingHTTPServer):
 def main():
     C.STATE.mkdir(parents=True, exist_ok=True)
     C.LOGS.mkdir(parents=True, exist_ok=True)
-    threading.Thread(target=_drive_auto_watcher_loop, daemon=True).start()
+    watcher_started = False
     while True:
         try:
             srv = ImmortalThreadingHTTPServer((HOST, PORT), Handler)
+            if not watcher_started:
+                threading.Thread(target=_drive_auto_watcher_loop, daemon=True).start()
+                watcher_started = True
             print(f"Hansung YouTube WebApp listening on http://{HOST}:{PORT}{PREFIX}", flush=True)
             srv.serve_forever(poll_interval=0.5)
         except KeyboardInterrupt:
             break
+        except OSError as e:
+            if getattr(e, "winerror", None) in (10048, 10013) or getattr(e, "errno", None) in (98, 48, 13):
+                return
+            traceback.print_exc()
+            time.sleep(0.5)
         except Exception:
             traceback.print_exc()
             time.sleep(0.5)

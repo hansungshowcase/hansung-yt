@@ -669,74 +669,83 @@ def sync_chosen_thumbnail(ep):
     return dst if dst.exists() else None
 
 
+import threading as _yt_threading
+_EMBED_LOCK = _yt_threading.Lock()
+
+
 def embed_seo_metadata_into_media(ep):
     """업로드 전 final.mp4(MP4 컨테이너 ilst + Windows Xtra 태그) 및 썸네일 JPG(EXIF XPKeywords) 파일 내부에 보이지 않는 영상 SEO 태그를 무손실 삽입한다."""
     if not C.valid_ep(ep):
         return {"ok": False, "mp4_embedded": False, "thumb_embedded": False, "tag_count": 0, "tags": []}
-    sync_chosen_thumbnail(ep)
-    pkg = build_video_metadata(ep)
-    title = str(pkg.get("title") or "").strip()[:100]
-    kw = str(pkg.get("keyword") or title).strip()[:100]
-    desc = str(pkg.get("description") or "").strip()
-    tags = [str(t).strip() for t in (pkg.get("tags") or []) if str(t).strip()]
-    kw_csv = ", ".join(tags)
-    first_para = desc.split("\n\n")[0].replace("\n", " ").strip()[:240] if desc else title
+    with _EMBED_LOCK:
+        sync_chosen_thumbnail(ep)
+        pkg = build_video_metadata(ep)
+        title = str(pkg.get("title") or "").strip()[:100]
+        kw = str(pkg.get("keyword") or title).strip()[:100]
+        desc = str(pkg.get("description") or "").strip()
+        tags = [str(t).strip() for t in (pkg.get("tags") or []) if str(t).strip()]
+        kw_csv = ", ".join(tags)
+        first_para = desc.split("\n\n")[0].replace("\n", " ").strip()[:240] if desc else title
 
-    ed = C.ep_dir(ep)
-    final_mp4 = ed / "final.mp4"
-    mp4_ok = False
-    flags = 0x08000000 if os.name == "nt" else 0
+        ed = C.ep_dir(ep)
+        final_mp4 = ed / "final.mp4"
+        mp4_ok = False
+        flags = 0x08000000 if os.name == "nt" else 0
 
-    if final_mp4.exists() and final_mp4.stat().st_size > 10_000 and tags:
-        orig_mtime = final_mp4.stat().st_mtime
-        tmp_mp4 = ed / f"_seo_tag_tmp_{os.getpid()}.mp4"
-        try:
-            subprocess.run(
-                [
-                    C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
-                    "-i", str(final_mp4), "-map", "0", "-c", "copy", "-movflags", "+faststart",
-                    "-metadata", f"title={title}",
-                    "-metadata", f"subtitle={kw}",
-                    "-metadata", f"keywords={kw_csv}",
-                    "-metadata", f"comment={kw_csv}",
-                    "-metadata", f"description={first_para}",
-                    "-metadata", f"synopsis={desc[:1500]}",
-                    "-metadata", "genre=Education",
-                    "-metadata:s:v:0", "language=kor",
-                    "-metadata:s:a:0", "language=kor",
-                    str(tmp_mp4),
-                ],
-                check=True, env=C.env(), timeout=45, creationflags=flags,
-            )
-            _inject_mp4_xtra_faststart_safe(tmp_mp4, tags, subtitle=kw)
-            os.replace(str(tmp_mp4), str(final_mp4))
-            try:
-                os.utime(str(final_mp4), (orig_mtime, orig_mtime))
-            except Exception:
-                pass
-            _EMBED_PROBE_CACHE.pop(ep, None)
-            mp4_ok = True
-        except Exception:
-            tmp_mp4.unlink(missing_ok=True)
+        if final_mp4.exists() and final_mp4.stat().st_size > 10_000 and tags:
+            cur_probe = probe_embedded_seo_metadata(ep)
+            if cur_probe.get("embedded") and cur_probe.get("keywords") == kw_csv and cur_probe.get("title") == title:
+                mp4_ok = True
+            else:
+                orig_mtime = final_mp4.stat().st_mtime
+                tmp_mp4 = ed / f"_seo_tag_tmp_{os.getpid()}.mp4"
+                try:
+                    subprocess.run(
+                        [
+                            C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                            "-i", str(final_mp4), "-map", "0", "-c", "copy", "-movflags", "+faststart",
+                            "-metadata", f"title={title}",
+                            "-metadata", f"subtitle={kw}",
+                            "-metadata", f"keywords={kw_csv}",
+                            "-metadata", f"comment={kw_csv}",
+                            "-metadata", f"description={first_para}",
+                            "-metadata", f"synopsis={desc[:1500]}",
+                            "-metadata", "genre=Education",
+                            "-metadata:s:v:0", "language=kor",
+                            "-metadata:s:a:0", "language=kor",
+                            str(tmp_mp4),
+                        ],
+                        check=True, env=C.env(), timeout=45, creationflags=flags,
+                    )
+                    _inject_mp4_xtra_faststart_safe(tmp_mp4, tags, subtitle=kw)
+                    os.replace(str(tmp_mp4), str(final_mp4))
+                    try:
+                        os.utime(str(final_mp4), (orig_mtime, orig_mtime))
+                    except Exception:
+                        pass
+                    _EMBED_PROBE_CACHE.pop(ep, None)
+                    mp4_ok = True
+                except Exception:
+                    tmp_mp4.unlink(missing_ok=True)
 
-    thumb_ok = False
-    for tn in ("thumbnail.jpg", "thumbnail_A.jpg", "thumbnail_B.jpg", "thumbnail_C.jpg"):
-        tp = ed / tn
-        if tp.exists():
-            try:
-                if _embed_jpeg_exif_lossless(tp, title=title, subject=kw, tags_list=tags, comment=first_para) and tn == "thumbnail.jpg":
-                    thumb_ok = True
-            except Exception:
-                pass
+        thumb_ok = False
+        for tn in ("thumbnail.jpg", "thumbnail_A.jpg", "thumbnail_B.jpg", "thumbnail_C.jpg"):
+            tp = ed / tn
+            if tp.exists():
+                try:
+                    if _embed_jpeg_exif_lossless(tp, title=title, subject=kw, tags_list=tags, comment=first_para) and tn == "thumbnail.jpg":
+                        thumb_ok = True
+                except Exception:
+                    pass
 
-    return {
-        "ok": mp4_ok or thumb_ok,
-        "mp4_embedded": mp4_ok,
-        "thumb_embedded": thumb_ok,
-        "tag_count": len(tags),
-        "tags": tags,
-        "title": title,
-    }
+        return {
+            "ok": mp4_ok or thumb_ok,
+            "mp4_embedded": mp4_ok,
+            "thumb_embedded": thumb_ok,
+            "tag_count": len(tags),
+            "tags": tags,
+            "title": title,
+        }
 
 
 def probe_embedded_seo_metadata(ep):
