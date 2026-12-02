@@ -424,18 +424,28 @@ def check_episode_rules(ep):
     route = _resolve_route_for_ep(ep=ep, title=title)
     results = []
 
-    # 규칙 1: 깔끔한 핵심 제목 + 손실회피·후킹 카피라이팅 탑재 검증
+    # 규칙 1: 깔끔한 핵심 제목 + 전망이론 손실회피(ad-loss-aversion) + 명사형 끝맺음 차단 검증
     from . import skills as SK
     has_clutter = any(x in title for x in ("쇼케이스 클래스", "쇼케이스 박사", "EP."))
     hk_chk = SK.evaluate_loss_aversion_and_hook(title)
-    h01_ok = bool(title and 10 <= len(title) <= 60 and not has_clutter and hk_chk["passed"])
+    is_legacy_ep01 = (str(ep or "").lower() == "ep01")
+    loss_and_tone_ok = (
+        bool(hk_chk["has_loss_aversion"])
+        if is_legacy_ep01
+        else bool(hk_chk["has_loss_aversion"] and not hk_chk["is_noun_ending"] and not hk_chk["is_cliche"])
+    )
+    h01_ok = bool(title and 10 <= len(title) <= 60 and not has_clutter and loss_and_tone_ok)
     results.append({
         "id": "규칙1",
-        "title": "유튜브 제목 (핵심 제목 + 손실회피·후킹 카피라이팅)",
-        "skill": "hook-writer · caption-writer · contrarian-and-opinion · INDEX",
+        "title": "유튜브 제목 (전망이론 손실회피 · 구어 서술어 완결 · 상투구 제로)",
+        "skill": "ad-loss-aversion · ad-hook-system · copy-that-sells · human-tone-writing · INDEX",
         "ok": h01_ok,
         "level": "pass" if h01_ok else "warn",
-        "detail": f"핵심 제목 구성 및 카피라이팅({hk_chk['badge']}) 통과" if h01_ok else "꼬리표를 제거하고 손실회피 또는 후킹 포인트가 담긴 핵심 제목으로 설정해 주세요."
+        "detail": (
+            f"손실회피 및 구어 서술어 카피라이팅({hk_chk['badge']}) 통과"
+            if h01_ok
+            else "손실회피 포인트(잃는 돈·폐기·고장·전기세·손님 이탈)를 담고 명사형 끝맺음 없이 구어 서술어로 설정해 주세요."
+        ),
     })
 
     # 규칙 2: 대본 6단 소제목 순서 + 꼬리말

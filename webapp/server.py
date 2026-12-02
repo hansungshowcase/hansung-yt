@@ -1491,14 +1491,22 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     cur_clean_title = SK.strip_title_clutter(s["title"])
     if cur_clean_title and cur_clean_title not in cands:
         cands = [cur_clean_title] + cands
+    detail_map = {
+        SK.strip_title_clutter(str(it.get("title") or "")): it
+        for it in (meta.get("title_details") or [])
+        if isinstance(it, dict) and it.get("title")
+    }
     cand_rows_list = []
     for idx, c in enumerate(cands):
         is_sel = (c == cur_clean_title or c == s["title"])
         js_c = json.dumps(c, ensure_ascii=False)
+        det = detail_map.get(c) or {}
+        mech_lbl = str(det.get("mechanism") or SK.classify_title_hook_mechanism(c, fallback_idx=idx)).strip()
         cand_rows_list.append(
             f"""<div class="cand-item {'on' if is_sel else ''}" data-title="{esc(c, True)}" onclick="selectTitleCandidate(this,'{esc(ep)}',{esc(js_c, True)})">
               <span class="cand-radio">{'✓' if is_sel else ''}</span>
               <span class="cand-lbl" style="font-weight:{'700' if is_sel else '500'};flex:1;color:{'var(--tx-primary)' if is_sel else 'var(--tx-secondary)'}">{esc(c)}</span>
+              {f'<span class="mech-chip" style="font-size:11.5px;font-weight:700;color:var(--tx-muted);background:var(--bg-elevated);border:1px solid var(--bd-subtle);padding:2px 8px;border-radius:99px;white-space:nowrap">{esc(mech_lbl)}</span>' if mech_lbl else ''}
               {f'<span class="status-chip ok">선택됨</span>' if is_sel else ''}
             </div>"""
         )
@@ -1887,11 +1895,11 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         </div>
         <div class="cand-list">{cand_rows}</div>
         <details class="sub-drawer">
-          <summary>다른 톤으로 제목 후보 5개 다시 뽑기</summary>
+          <summary>다른 톤으로 제목 후보 5개 다시 뽑기 (손실회피 5대 지렛대)</summary>
           <div class="in">
             <div class="row" style="gap:8px;padding-top:6px">
-              <input type="text" id="title_regen_hint" placeholder="원하는 방향 (선택 — 예: 가격 비교 강조 / 초보 창업자 시선)" style="flex:1;margin:0">
-              <button type="button" class="sm" onclick="var btn=this;var h=document.getElementById('title_regen_hint').value.trim();btn.disabled=true;btn.textContent='생성 중...';toast('제목 후보 5개를 새로 생성 중입니다...');api(P+'/api/ep/regenerate_titles',{{ep:'{esc(ep)}',hint:h}},'reload').catch(function(){{btn.disabled=false;btn.textContent='5개 다시 뽑기';}})">5개 다시 뽑기</button>
+              <input type="text" id="title_regen_hint" placeholder="강조할 손실 포인트 (선택 — 비워두면 추가금·여름폐기·철거불가·전기세·손님이탈 5각도로 생성)" style="flex:1;margin:0">
+              <button type="button" class="sm" onclick="var btn=this;var h=document.getElementById('title_regen_hint').value.trim();btn.disabled=true;btn.textContent='생성 중...';toast('손실회피(ad-loss-aversion) + 카피라이팅 스킬로 새 제목 5개를 생성 중입니다...');api(P+'/api/ep/regenerate_titles',{{ep:'{esc(ep)}',hint:h}},'reload').catch(function(){{btn.disabled=false;btn.textContent='5개 다시 뽑기';}})">5개 다시 뽑기</button>
             </div>
           </div>
         </details>
@@ -2681,7 +2689,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({
                     "ok": True,
                     "titles": scored,
-                    "message": f"마케팅 스킬(hook-writer·CHAIN·INDEX)로 새 핵심 제목 {len(scored)}개를 생성했습니다. 원하는 제목을 골라 확정해 주세요!"
+                    "message": f"전망이론 손실회피 스킬(ad-loss-aversion·4 U's·서술어 완결)로 새 제목 {len(scored)}개를 생성했습니다!"
                 })
 
             if path == PREFIX + "/api/ep/regenerate_thumbs":

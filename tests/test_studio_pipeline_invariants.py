@@ -70,6 +70,46 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         kw_starts = sum(1 for t in titles if t.startswith("반찬쇼케이스"))
         self.assertLessEqual(kw_starts, 2)
 
+    def test_loss_aversion_skills_wired_and_noun_ending_cliches_blocked(self):
+        bundle = SK.get_feature_skill_bundle("title_hook")
+        self.assertEqual(
+            bundle["skills"][:4],
+            ["ad-loss-aversion", "ad-hook-system", "copy-that-sells", "human-tone-writing"],
+        )
+        for sname in ("ad-loss-aversion", "ad-hook-system", "copy-that-sells", "human-tone-writing"):
+            doc = SK.load_skill_doc(sname)
+            self.assertTrue(doc["exists"], f"Missing marketing skill: {sname}")
+
+        block = SK.build_skill_prompt_block(["title_hook"], include_raw_excerpts=True, max_skills_per_feature=6, excerpt_chars=650)
+        for must_phrase in ("잃는 게 2배 아프다", "현상 유지 편향", "후회 회피", "심적 회계", "명사형 끝맺음 금지"):
+            self.assertIn(must_phrase, block)
+
+        bland_ep02_titles = [
+            "'부가세는 별도입니다' 반찬쇼케이스 최저가 견적이 뒤집히는 순간",
+            "냉장고를 들였는데 가게가 더워진다? 반찬쇼케이스 밑에서 벌어지는 일",
+            "기계값 몇만 원 깎을 때가 아닙니다, 반찬쇼케이스 계약서에 넣을 8월 A/S 조건",
+            "손님이 문을 반쯤 열어 두고 가면? 미닫이 반찬쇼케이스에서 먼저 볼 기능",
+            "'앞문만 열선 넣었습니다' 반찬쇼케이스 옆유리가 뿌예지는 이유",
+        ]
+        for bt in bland_ep02_titles:
+            self.assertTrue(SK.is_noun_ending_title(bt), f"Expected noun-ending True for: {bt}")
+
+        sharp_loss_titles = [
+            "'운반·하차비는 별도예요' 제일 싼 반찬쇼케이스 골랐다가 설치 날 돈을 더 냅니다",
+            "8월 폭염에 반찬쇼케이스 멈추면? 이 조건 빼먹었다가 새벽에 만든 반찬 다 버립니다",
+            "인테리어 목공 끝난 뒤 반찬쇼케이스 부르면 앉은자리에서 백만 원 날립니다",
+            "열 평 가게에 내치형 반찬쇼케이스 잘못 들이면 여름 내내 에어컨 전기세만 샙니다",
+            "'앞문만 열선 넣었습니다' 반찬쇼케이스 사양서 한 줄 놓치면 장마철 내내 반찬이 안 보입니다",
+        ]
+        for st in sharp_loss_titles:
+            self.assertFalse(SK.is_noun_ending_title(st), f"Expected predicate ending False for: {st}")
+
+        mixed = bland_ep02_titles + ["반찬쇼케이스 모르고 사면 후회합니다"] + sharp_loss_titles
+        scored = SK.score_and_filter_titles_with_skills(mixed, keyword="반찬쇼케이스", target_count=5)
+        picked = [x["title"] for x in scored]
+        self.assertEqual(set(picked), set(sharp_loss_titles))
+        self.assertTrue(all(x["has_loss_aversion"] and not x["is_noun_ending"] for x in scored))
+
 
 if __name__ == "__main__":
     unittest.main()

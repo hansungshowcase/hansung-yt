@@ -49,3 +49,11 @@
 ## 2026-12-02 20:02 · 카피라이팅·의외성 후킹 엔진(10안 생성→상투구 제거 Top 5)으로 제목 새로 생성
 다양성 라운드 #2
 - 처리: 대기
+
+## 2026-12-02 20:58 · 전망이론 손실회피 마케팅 스킬(ad-loss-aversion·ad-hook-system·copy-that-sells·human-tone-writing)로 제목 5안 새로 생성
+손실회피 라운드 #3
+- 처리: 대기
+
+## 2026-12-02 21:01 · 전망이론 손실회피 마케팅 스킬(ad-loss-aversion·ad-hook-system·copy-that-sells·human-tone-writing)로 제목 5안 새로 생성
+손실회피 라운드 #4
+- 처리: 대기

@@ -18,29 +18,50 @@ from . import common as C
 SKILLS_ROOT = C.ROOT / "skills" / "claude_marketing"
 EXTERNAL_SKILL_DIRS = [
     Path.home() / ".claude" / "skills",
+    Path.home() / ".claude" / "plugins" / "cache",
     Path.home() / ".claude" / "plugins" / "synced",
     Path.home() / ".agents" / "skills",
 ]
 
+# 핵심 손실회피·카피라이팅·말투 스킬은 260자 조각이 아니라 핵심 규칙 표 전체가 프롬프트에 실리도록 상한을 넉넉히 부여
+SKILL_EXCERPT_CAPS: dict[str, int] = {
+    "ad-loss-aversion": 3400,
+    "ad-hook-system": 2400,
+    "copy-that-sells": 2200,
+    "human-tone-writing": 1800,
+    "ad-creative": 1600,
+    "hook-writer": 1100,
+}
+
 HOOK_MECHANISMS: list[tuple[str, str, str]] = [
-    ("손실회피·돈낭비경고", "Loss Aversion / Cost Trap", "모르고 계약하면 수백만 원 날리거나 두 번 돈 쓰는 손실 지점 직격"),
-    ("후회방지·실패차단훅", "Mistake / Regret Block", "겉모습·길이만 보고 샀다가 바꿀 수도 없어 땅을 치는 실패 상황 차단"),
-    ("통념반박·착각격파훅", "Contrarian / Myth-Bust", "초보 창업자가 영업사원 말만 믿고 가장 많이 속는 착각 반박"),
-    ("수명·선도격차후킹", "High-Stakes Gap Hook", "겉은 똑같은데 고기 색깔과 기계 수명이 극단적으로 갈리는 결정적 이유"),
-    ("계약직전·긴급제동훅", "Stop-Before-Sign Hook", "견적서에 도장 찍기 직전 이거 안 따지면 고스란히 손해 보는 급소"),
+    ("견적착시·추가금역전", "Drip-Fee / Price Anchor Loss", "최저가 본체값만 믿고 계약했다가 부가세·운반·하차·옵션비가 붙어 총액이 더 나가는 손실 직격"),
+    ("폐기·한여름영업중단", "Daily Spoilage / Downtime Loss", "고기 갈변·반찬 폐기·한여름 고장으로 애써 채운 진열장을 통째로 버리고 장사 접는 손실 직격"),
+    ("철거불가·중복지출", "Sunk Cost / Double-Pay Loss", "목공·문폭·기성규격을 놓쳐 문 앞에서 멈추거나 사다리차·주문제작비 백만 원을 두 번 쓰는 손실 직격"),
+    ("전기세누수·찜통매장", "Ongoing Cost Bleed Loss", "내치형 열기·냉기 누수로 에어컨을 틀어도 매장이 덥고 매달 전기요금이 줄줄 새는 지속 손실 직격"),
+    ("진열실패·손님이탈", "Visibility / Walk-Out Loss", "결로·김서림·그늘진 조명·뻑뻑한 문 때문에 멀쩡한 상품이 안 보여 손님이 그냥 나가는 매출 손실 직격"),
 ]
 
 LOSS_AVERSION_RE = re.compile(
-    r"손해|후회|실패|낭비|날립|날리|두\s*번|중복|더\s*냅니다|더\s*듭니다|더\s*씁니다|불어납|백만\s*원|수백만\s*원|\d+만\s*원|못\s*바꿉|되돌리|버립|버리|속지|속습|속는|함정|실수|조심|피하|치명적|수명|변색|갈변|마릅|마를|고장|아끼려다|잘못|물방울|결로|김\s*서림|찜통|더운\s*바람|전기요금|전기세|추가금|별도|미끼|헛돈|다시\s*사|뜯어|고생|수업료|늦습|끝장"
+    r"손해|후회|실패|낭비|날립|날리|두\s*번|중복|더\s*냅니다|더\s*듭니다|더\s*씁니다|더\s*나옵|더\s*비싸|깨집|깨지|불어납|뜯깁|뜯기|"
+    r"백만\s*원|수백만\s*원|\d+만\s*원|못\s*바꿉|못\s*빼|안\s*들어갑|안\s*들어가|문\s*앞에서\s*멈|되돌리|뜯어|다시\s*사|사다리차|철거|"
+    r"버립|버리|폐기|상합|상해|변색|갈변|마릅|마를|시들|멈추면|멈춰|고장|장사\s*접|장사\s*못|망칩|"
+    r"전기요금|전기세|새어|샙니다|줄줄|찜통|안\s*시원|더워집|더워지|"
+    r"뿌예져|뿌옇게|하얘져|안\s*보여|안\s*보입|물방울|결로|김\s*서림|"
+    r"그냥\s*갑니다|그냥\s*나갑|돌아섭|놓칩니다|발길\s*끊|"
+    r"속지|속습|속는|함정|아끼려다|추가금|별도|헛돈|수업료"
 )
 STRONG_HOOK_RE = re.compile(
-    r"모르면|안\s*정하면|만\s*보면|보고\s*고르면|보고\s*사면|사셨나요|보셨나요|멈추|멈칫|찍기\s*전|사기\s*전|들이기\s*전|착각|절대|왜\s|왜$|다릅니다|아닙니다|바뀝니다|뒤집|갈리는|가르는|갈립니다|진짜\s*이유|진짜\s*봐|숨은|이유|결말|진실|실체|비밀|공통점|차이점|놓치|몰랐던|아무도|업자|기사님|거꾸로|반대로|오히려|뜻밖|의외|단\s*하나|딱\s*하나|한\s*줄|한\s*군데|한\s*끗|\?|'|“"
+    r"모르면|안\s*정하면|안\s*재고|끝난\s*뒤|만\s*보면|만\s*믿고|보고\s*고르면|보고\s*사면|골랐다가|시켰다가|들였다가|"
+    r"사셨나요|보셨나요|멈추|찍기\s*전|사기\s*전|들이기\s*전|착각|절대|왜\s|왜$|다릅니다|아닙니다|바뀝니다|뒤집|"
+    r"갈리는|가르는|갈립니다|놓치면|아무도|업자|기사님|거꾸로|반대로|오히려|뜻밖|의외|단\s*하나|딱\s*하나|한\s*줄|\?|'|“"
 )
 DRY_TEXTBOOK_RE = re.compile(
     r"(?:온도부터[^,]*까지|출입문\s*치수부터[^,]*까지|구매\s*가이드$|완벽\s*정리$|총정리$|종류와\s*특징$)"
 )
 CLICHE_TITLE_RE = re.compile(
-    r"확인할\s*\d+\s*가지|주의사항\s*\d+\s*가지|필수\s*체크|체크리스트|구매\s*가이드|완벽\s*가이드|완벽\s*정리|총정리|알아보겠|모르고\s*사면\s*후회합니다|잘못\s*고르면\s*후회합니다"
+    r"확인할\s*\d+\s*가지|주의사항\s*\d+\s*가지|필수\s*체크|체크리스트|구매\s*가이드|완벽\s*가이드|완벽\s*정리|총정리|알아보겠|"
+    r"모르고\s*사면\s*후회합니다|잘못\s*고르면\s*후회합니다|모르고\s*사면\s*돈\s*날립니다|"
+    r"벌어지는\s*일$|뒤집히는\s*순간$|먼저\s*볼\s*기능$|넣을\s*[^,]{0,14}조건$|뿌예지는\s*이유$|아무도\s*안\s*말해\s*준\s*것$|몰랐던\s*진실$|숨은\s*비밀$"
 )
 
 # 기능별 클로드 코드 마케팅 스킬 매핑 및 핵심 프레임워크 정의
@@ -71,43 +92,48 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
         ],
     },
     "title_hook": {
-        "title": "② 유튜브 제목 카피라이팅 5안 (손실회피 · 강력 후킹 기본 탑재)",
+        "title": "② 유튜브 제목 카피라이팅 5안 (전망이론 손실회피 · 5대 손실 지렛대 · 명사형 끝맺음 금지)",
         "module": "webapp/hy/generator.py · webapp/hy/skills.py",
         "frameworks": [
-            "Loss-Aversion & High-Tension Copywriting",
-            "Caption-Writer Scroll-Stop First Line",
-            "STAND Contrarian Hook",
+            "Prospect Theory Loss-Aversion (잃는 고통 = 이득의 2배)",
+            "Ad-Hook-System Matrix (5대 손실 장면 분산)",
+            "Copy-That-Sells 4 U's (Useful · Urgent · Unique · Ultra-specific)",
+            "Human-Tone-Writing (명사형 끝맺음 금지 · 서술어 완결)",
             "CHAIN & INDEX Front-Loaded SEO",
         ],
         "skills": [
+            "ad-loss-aversion",
+            "ad-hook-system",
+            "copy-that-sells",
+            "human-tone-writing",
             "hook-writer",
-            "caption-writer",
             "contrarian-and-opinion",
             "before-after-and-transformation",
-            "viral-reverse-engineering",
-            "writing-style-and-tone",
             "youtube-long-form",
             "youtube-publishing-and-metadata",
             "social-seo",
         ],
         "action_rules": [
-            "[hook-writer + caption-writer (카피라이팅 제1원칙)] 밋밋한 교과서식 요약형 제목('~스펙 정리', '~부터 ~까지', '~체크리스트')은 전면 금지한다. **5개 후보 전부 기본적으로 손실회피 심리(모르면 돈 낭비·재구매 불가·고기 변색·중복 지출) 또는 강력한 스크롤 정지 후킹(착각 격파·결정적 격차·계약 직전 제동)**이 반드시 들어가야 한다.",
-            "[contrarian-and-opinion (STAND) + before-after] 초보 구매자가 흔히 저지르는 실수('가로 길이만 보고 계약', '일반 냉장고랑 같겠지')를 정면으로 뒤집고, 알고 살 때와 모르고 살 때의 결과 격차를 선명한 구어 카피로 압축한다.",
-            "[youtube-long-form (CHAIN) + INDEX] 저급 낚시어('전기세 폭탄', '충격')나 채널 꼬리표('쇼케이스 클래스', '박사', 'EP.01') 없이, 대본 본문이 실제로 증명하는 팩트 기반 손실회피 카피만 쓰며 앞 22자 안에 핵심 키워드를 배치한다.",
+            "[ad-loss-aversion (전망이론 제1원칙)] 사람은 얻으려고보다 잃지 않으려고 2배 강하게 움직인다. '이 기능이 좋다 / ~벌어지는 일 / ~뿌예지는 이유 / ~먼저 볼 기능' 같은 미지근한 설명·호기심 티저를 전면 금지하고, **5개 후보 전부 잘못 고르거나 놓쳤을 때 매장에서 실제로 잃는 돈·버리는 반찬/고기·새는 전기세·사다리차/주문제작 중복 지출·놓치는 손님**을 직격해야 한다.",
+            "[human-tone-writing (명사형 끝맺음 절대 금지)] AI 특유의 명사형 마무리('~순간', '~일', '~조건', '~기능', '~이유', '~것', '~함정', '~기준', '~순서')를 전면 금지한다. 반드시 살아있는 구어 서술어('~더 냅니다', '~다 버립니다', '~백만 원 날립니다', '~안 보입니다', '~전기세만 샙니다') 또는 자연스러운 의문형 서술어('~왜 더 비싸질까요?')로 끝맺는다.",
+            "[ad-hook-system + copy-that-sells (4 U's & 매트릭스 다양성)] '모르고 사면 후회합니다', '확인할 4가지' 같은 추상적 협박 상투구를 금지하고, 대본 본문이 실제로 증명하는 구체 수치·현장 장면으로 ①견적착시·추가금 ②폐기·여름고장 ③철거불가·중복지출 ④전기세누수·찜통매장 ⑤진열실패·손님이탈 5대 손실 지렛대를 서로 다른 문장 구조로 펼친다.",
+            "[youtube-long-form (CHAIN) + INDEX] 호칭은 반드시 '대표님'만 쓰며('사장님' 금지), 자사명('한성쇼케이스')·채널 꼬리표('쇼케이스 클래스', 'EP.01')·허위 창작 숫자 없이 핵심 장비 키워드를 자연스럽게 녹인다.",
         ],
     },
     "thumbnail": {
         "title": "③ 썸네일 카피라이팅 3안(A/B/C) & CLICK 손실회피·후킹 검증",
         "module": "webapp/hy/generator.py · webapp/hy/skills.py · tools/thumb_jisik.py",
         "frameworks": [
+            "Prospect Theory Loss-Aversion Micro-Copy (0.8초 손실 직격)",
             "CLICK (Clarify → Lead → Invoke → Contrast → Keep testing)",
-            "Loss-Aversion Micro-Copywriting (0.8초 위기감·후킹)",
             "Show-vs-Tell Complementarity",
         ],
         "skills": [
+            "ad-loss-aversion",
+            "ad-hook-system",
+            "copy-that-sells",
             "thumbnail-design",
             "hook-writer",
-            "caption-writer",
             "quote-cards-and-text-graphics",
             "contrarian-and-opinion",
             "platform-specs-and-validation",
@@ -127,6 +153,7 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
             "STYLE (Sound → Tune → Yank dead weight → Let rhythm breathe → Substance over AI tells)",
         ],
         "skills": [
+            "human-tone-writing",
             "educational-content-and-how-to",
             "scripting-and-storyboarding",
             "writing-style-and-tone",
@@ -238,13 +265,38 @@ def _parse_skill_frontmatter(md_text: str) -> dict[str, str]:
     return {"name": name, "description": desc}
 
 
-def _extract_skill_framework_digest(body: str, max_chars: int = 700) -> str:
-    """SKILL.md 본문에서 프레임워크(`## The framework`, `## Step 1~5`, `## The POV`) 핵심 원칙만 고밀도로 발췌한다."""
+def _extract_skill_framework_digest(body: str, max_chars: int = 700, skill_name: str = "") -> str:
+    """SKILL.md 본문에서 핵심 프레임워크·심리 지렛대·금지 규칙을 손실 없이 고밀도로 발췌한다."""
     if not body:
         return ""
     sections = re.split(r"(?m)^(?=##\s+)", body)
+    sname = (skill_name or "").strip().lower()
+
+    if sname == "ad-loss-aversion":
+        kept = [
+            sec.strip()
+            for sec in sections
+            if sec.strip() and not any(skip in sec.splitlines()[0] for skip in ("5. 터지는 릴스", "6. 프로그램 탑재"))
+        ]
+        txt = "\n".join(kept).replace("사장님", "대표님")
+        return txt[:max_chars]
+
+    if sname == "human-tone-writing":
+        kept = [
+            sec.strip()
+            for sec in sections
+            if sec.strip() and any(k in sec.splitlines()[0] for k in ("규칙", "명사형 끝맺음"))
+        ]
+        txt = "\n".join(kept).replace("사장님", "대표님")
+        return txt[:max_chars]
+
     picked: list[str] = []
-    priority_keywords = ("framework", "step 2", "step 3", "step 4", "quality bar", "the pov", "definition of done")
+    priority_keywords = (
+        "손실회피", "심리 지렛대", "손실 장면", "멘트 쓰는 규칙", "명사형 끝맺음",
+        "generation pipeline", "hook opening moves", "common failure",
+        "idea pass", "headline pass", "self-edit",
+        "framework", "step 2", "step 3", "step 4", "quality bar", "the pov", "definition of done",
+    )
     for sec in sections:
         first_ln = sec.splitlines()[0].lower() if sec.splitlines() else ""
         if any(pk in first_ln for pk in priority_keywords):
@@ -257,23 +309,32 @@ def _extract_skill_framework_digest(body: str, max_chars: int = 700) -> str:
     return joined[:max_chars]
 
 
+def _resolve_skill_md_path(skill_name: str) -> Path | None:
+    """사용자 로컬 최신 스킬(~/.claude/skills) → 프로젝트 번들(skills/claude_marketing) → 플러그인 캐시 순으로 탐색."""
+    user_direct = Path.home() / ".claude" / "skills" / skill_name / "SKILL.md"
+    if user_direct.is_file():
+        return user_direct
+    bundled = SKILLS_ROOT / skill_name / "SKILL.md"
+    if bundled.is_file():
+        return bundled
+    for ext_base in EXTERNAL_SKILL_DIRS:
+        if not ext_base.exists():
+            continue
+        direct = ext_base / skill_name / "SKILL.md"
+        if direct.is_file():
+            return direct
+        matches = [m for m in ext_base.rglob(f"{skill_name}/SKILL.md") if m.is_file()]
+        if matches:
+            return max(matches, key=lambda p: p.stat().st_mtime)
+    return None
+
+
 def load_skill_doc(skill_name: str, max_chars: int = 1800) -> dict[str, Any]:
-    """번들된 클로드 코드 마케팅 스킬(`skills/claude_marketing/<skill_name>/SKILL.md`) 또는 로컬 클로드 플러그인 폴더에서 읽는다."""
-    p = SKILLS_ROOT / skill_name / "SKILL.md"
-    if not p.exists():
-        for ext_base in EXTERNAL_SKILL_DIRS:
-            if not ext_base.exists():
-                continue
-            direct = ext_base / skill_name / "SKILL.md"
-            if direct.exists():
-                p = direct
-                break
-            found = next(ext_base.rglob(f"{skill_name}/SKILL.md"), None)
-            if found and found.exists():
-                p = found
-                break
-    if not p.exists():
+    """클로드 코드 마케팅 스킬(`~/.claude/skills` · `skills/claude_marketing` · 플러그인 캐시)을 읽는다."""
+    p = _resolve_skill_md_path(skill_name)
+    if p is None or not p.exists():
         return {"name": skill_name, "exists": False, "description": "", "excerpt": "", "framework_digest": ""}
+    eff_cap = max(int(max_chars), SKILL_EXCERPT_CAPS.get(skill_name, 0))
     txt = p.read_text(encoding="utf-8", errors="ignore")
     fm = _parse_skill_frontmatter(txt)
     body = re.sub(r"^---\s*\n.*?\n---\s*\n", "", txt, flags=re.S).strip()
@@ -281,13 +342,14 @@ def load_skill_doc(skill_name: str, max_chars: int = 1800) -> dict[str, Any]:
         rel_p = str(p.relative_to(C.ROOT)).replace("\\", "/")
     except ValueError:
         rel_p = str(p).replace("\\", "/")
+    digest_cap = SKILL_EXCERPT_CAPS.get(skill_name, 700)
     return {
         "name": fm.get("name") or skill_name,
         "exists": True,
         "path": rel_p,
         "description": fm.get("description", "")[:260],
-        "excerpt": body[:max_chars],
-        "framework_digest": _extract_skill_framework_digest(body, max_chars=700),
+        "excerpt": body[:eff_cap],
+        "framework_digest": _extract_skill_framework_digest(body, max_chars=digest_cap, skill_name=skill_name),
     }
 
 
@@ -331,9 +393,11 @@ def build_skill_prompt_block(
     max_skills_per_feature: int = 5,
     excerpt_chars: int = 520,
 ) -> str:
-    """생성/수정 프롬프트에 직접 주입할 클로드 코드 마케팅 스킬 지침 블록(실제 SKILL.md 프레임워크 발췌 포함)을 생성한다."""
+    """생성/수정 프롬프트에 직접 주입할 클로드 코드 마케팅 스킬 지침 블록(실제 SKILL.md 핵심 전문 포함)을 생성한다.
+    `claude -p --tools ""` 호출에서도 스킬이 누락 없이 100% 작동하도록 핵심 스킬(`ad-loss-aversion` 등)은 잘리지 않게 통째로 싣는다."""
     lines: list[str] = [
-        "## [클로드 코드(Claude Code) 마케팅 스킬 실행 지침 — 아래 프레임워크와 품질 기준을 결과물에 직접 구현하라]"
+        "## [클로드 코드(Claude Code) 마케팅 스킬 필수 실행 지침 — 아래 심리 지렛대·프레임워크·말투 규칙을 결과물에 직접 구현하라]",
+        "※ 우선순위 가드레일: 스킬 예시와 채널 규칙이 충돌할 때는 항상 **호칭 '대표님' 고정('사장님' 금지) · 자사명('한성쇼케이스') 및 홈페이지/전화번호 노출 금지 · 대본 본문에 검증된 사실/수치만 사용 · 명사형 끝맺음 금지**가 우선한다.",
     ]
     seen_skills: set[str] = set()
     for fk in feature_keys:
@@ -346,19 +410,21 @@ def build_skill_prompt_block(
         for rule in cfg.get("action_rules", []):
             lines.append(f"  * {rule}")
         if include_raw_excerpts:
-            for sname in cfg.get("skills", [])[:max(1, int(max_skills_per_feature))]:
+            limit_cnt = max(1, int(max_skills_per_feature))
+            for sname in cfg.get("skills", [])[:limit_cnt]:
                 if sname in seen_skills:
                     continue
                 seen_skills.add(sname)
-                doc = load_skill_doc(sname, max_chars=max(400, int(excerpt_chars) + 250))
+                skill_cap = max(int(excerpt_chars), SKILL_EXCERPT_CAPS.get(sname, 0))
+                doc = load_skill_doc(sname, max_chars=max(500, skill_cap + 250))
                 digest = doc.get("framework_digest") or doc.get("excerpt") or ""
                 if doc.get("exists") and digest:
-                    lines.append(f"  * [{sname} SKILL.md 원문 기준]: {digest[:max(160, int(excerpt_chars))]}")
+                    lines.append(f"  * `<skill name=\"{sname}\">`\n{digest[:max(220, skill_cap)]}\n    `</skill>`")
     return "\n".join(lines)
 
 
 def strip_title_clutter(raw_title: str) -> str:
-    """채널명·회차 꼬리표(ㅣ쇼케이스 클래스, 쇼케이스 박사, EP.01, [손실회피] 등)를 제거하고 순수 핵심 제목만 남긴다."""
+    """채널명·회차 꼬리표(ㅣ쇼케이스 클래스, 쇼케이스 박사, EP.01, [손실회피] 등) 및 금지 문장부호(~, —, …)를 정제하고 순수 핵심 제목만 남긴다."""
     s = str(raw_title or "").replace("사장님", "대표님").replace("여러분", "대표님").strip()
     s = re.sub(r"^\[[^\]]{1,16}\]\s*", "", s)
     s = re.sub(r"^\d+[\.\)]\s*", "", s)
@@ -366,19 +432,44 @@ def strip_title_clutter(raw_title: str) -> str:
     s = re.sub(r"\s*\((?:쇼케이스\s*박사|쇼케이스\s*클래스|한성쇼케이스[^)]*)\)\s*$", "", s)
     s = re.sub(r"\s*쇼케이스\s*(?:클래스|박사)\s*(?:EP\.?\s*\d+)?\s*$", "", s, flags=re.I)
     s = re.sub(r"\s*EP\.?\s*\d+\s*$", "", s, flags=re.I)
+    s = re.sub(r"(\d+(?:만|천|백)?)\s*~\s*(\d+)", r"\1에서 \2", s)
+    s = s.replace("—", ", ").replace("…", ".").replace("~", " ")
     if len(s) >= 2 and ((s[0] == '"' and s[-1] == '"') or (s[0] == "'" and s[-1] == "'") or (s[0] == "“" and s[-1] == "”")):
         s = s[1:-1].strip()
     return re.sub(r"\s{2,}", " ", s).strip()
 
 
+def is_noun_ending_title(text: str) -> bool:
+    """`human-tone-writing` 명사형 끝맺음 금지 규칙을 코드로 판별한다.
+    구어 서술어(`~ㅂ니다/습니다`, `~어요/아요/해요`, 서술형 의문문 `~까요?/나요?/할까?`)로 끝나면 False,
+    `~순간`, `~일`, `~조건`, `~기능`, `~이유`, `~것`, `~함정`, `~기준` 같은 명사로 끊기면 True."""
+    core = re.sub(r"[\"'”’)\]\s.]+$", "", str(text or "").strip())
+    if not core:
+        return True
+    if core.endswith("?"):
+        q_stem = core[:-1].strip()
+        if re.search(r"(까요|나요|가요|지요|죠|래요|데요|어요|아요|해요|돼요|네요|[가-힣]까|보셨나요|사셨나요|아시나요)$", q_stem):
+            return False
+        return True
+    if len(core) >= 3 and core.endswith("니다"):
+        prev_ch = core[-3]
+        if "가" <= prev_ch <= "힣" and ((ord(prev_ch) - 0xAC00) % 28) == 17:
+            return False
+    if re.search(r"(어요|아요|해요|돼요|네요|군요|거든요|잖아요|세요|시죠|이죠|하죠|되죠|나죠|보죠|쓰죠|랍니다|입니다만|다)$", core):
+        return False
+    return True
+
+
 def evaluate_loss_aversion_and_hook(text: str) -> dict[str, Any]:
-    """제목·썸네일 문구에 손실회피(Loss Aversion) 또는 강력한 스크롤 정지 후킹(Hook) 카피라이팅이 탑재되었는지 판별한다."""
+    """제목·썸네일 문구에 전망이론 손실회피(Loss Aversion)와 구어 서술어 후킹이 탑재되었는지 판별한다."""
     t = str(text or "").strip()
     has_loss = bool(LOSS_AVERSION_RE.search(t))
     has_hook = bool(STRONG_HOOK_RE.search(t))
     is_dry = bool(DRY_TEXTBOOK_RE.search(t)) and not has_loss
+    is_cliche = bool(CLICHE_TITLE_RE.search(t))
+    is_noun_end = is_noun_ending_title(t)
     passed = (has_loss or has_hook) and not is_dry
-    if has_loss and has_hook:
+    if has_loss and has_hook and not is_noun_end and not is_cliche:
         badge = "🔥 손실회피+강력후킹"
     elif has_loss:
         badge = "💸 손실회피 타격"
@@ -390,24 +481,26 @@ def evaluate_loss_aversion_and_hook(text: str) -> dict[str, Any]:
         "has_loss_aversion": has_loss,
         "has_hook": has_hook,
         "is_dry_textbook": is_dry,
+        "is_cliche": is_cliche,
+        "is_noun_ending": is_noun_end,
         "passed": passed,
         "badge": badge,
     }
 
 
 def classify_title_hook_mechanism(title: str, fallback_idx: int = 0) -> str:
-    """제목 문구가 손실회피·후킹 카피라이팅 5대 축 중 어디에 해당하는지 코드로 판별한다."""
+    """제목 문구가 전망이론 5대 손실회피 지렛대 중 어디에 해당하는지 코드로 판별한다."""
     t = title or ""
-    if re.search(r"못\s*바꿉|후회|실패|망합|버립|잘못\s*들이면", t):
-        return "후회방지·실패차단훅"
-    if re.search(r"돈|손해|낭비|날립|두\s*번|중복|아끼려다", t):
-        return "손실회피·돈낭비경고"
-    if re.search(r"착각|오해|속지|속는|보고\s*고르면|보고\s*사면|다릅니다|함정", t):
-        return "통념반박·착각격파훅"
-    if re.search(r"찍기\s*전|계약\s*전|사기\s*전|멈추|안\s*물어보면|모르면", t):
-        return "계약직전·긴급제동훅"
-    if re.search(r"차이|갈리는|가르는|수명|왜\s", t):
-        return "수명·선도격차후킹"
+    if re.search(r"부가세|별도|추가금|최저가|견적|본체값|기계만|운반|하차|총액|아끼려다|더\s*냅니다|더\s*나옵|더\s*비싸", t):
+        return "견적착시·추가금역전"
+    if re.search(r"버립|버리|폐기|갈변|변색|마릅|마를|멈추|고장|7월|8월|폭염|한여름|A/S|장사", t):
+        return "폐기·한여름영업중단"
+    if re.search(r"목공|문\s*폭|출입문|사다리차|안\s*들어|멈춘|못\s*바꿉|못\s*빼|철거|주문제작|백만\s*원|두\s*번|중복", t):
+        return "철거불가·중복지출"
+    if re.search(r"전기세|전기요금|샙니다|새어|찜통|더워|안\s*시원|열기|에어컨|내치형|열\s*평", t):
+        return "전기세누수·찜통매장"
+    if re.search(r"뿌예|뿌옇|하얘|결로|김\s*서림|물방울|열선|안\s*보여|안\s*보입|그냥\s*갑|그냥\s*나갑|놓칩|미닫이|조명", t):
+        return "진열실패·손님이탈"
     return HOOK_MECHANISMS[fallback_idx % len(HOOK_MECHANISMS)][0]
 
 
@@ -478,23 +571,40 @@ def score_and_filter_titles_with_skills(
         seen.add(norm_key)
 
         hk = evaluate_loss_aversion_and_hook(clean)
-        score = 64
+        score = 58
         notes: list[str] = []
         if hk["has_loss_aversion"]:
-            score += 14
-            notes.append("손실회피 타격")
+            score += 24
+            notes.append("전망이론 손실회피 타격")
+        else:
+            score -= 22
+            notes.append("손실회피 부재 감점")
         if hk["has_hook"]:
-            score += 12
+            score += 9
             notes.append("스크롤 정지 훅")
         if hk["is_dry_textbook"] or not hk["passed"]:
             score -= 22
             notes.append("평이한 나열형 감점")
 
-        # 양산형 상투구 감점 ('확인할 4가지', '필수 체크', 기계적 '~하면 ~합니다' 등)
-        is_cliche = bool(CLICHE_TITLE_RE.search(clean))
+        # 양산형 상투구 감점 ('확인할 4가지', '~벌어지는 일', '~뒤집히는 순간', '모르고 사면 후회합니다' 등)
+        is_cliche = bool(hk["is_cliche"])
         if is_cliche:
-            score -= 22
+            score -= 26
             notes.append("상투적 양산형 감점")
+
+        # human-tone-writing: AI 특유의 명사형 끝맺음('~순간', '~일', '~조건', '~기능', '~이유', '~것' 등) 강력 감점
+        is_noun_end = bool(hk["is_noun_ending"])
+        if is_noun_end:
+            score -= 22
+            notes.append("AI 명사형 끝맺음 감점")
+        else:
+            score += 8
+            notes.append("구어 서술어 완결")
+
+        # 대조 상투구('~가 아니라 ~') 및 금지 문장부호 감점
+        if re.search(r"(가|이)\s*아니라\s|이\s*아닌\s", clean) or any(p in clean for p in ("—", "…", "~")):
+            score -= 20
+            notes.append("AI 대조어·금지부호 감점")
 
         compact_all = clean.replace(" ", "")
         compact_front = clean[:28].replace(" ", "")
@@ -502,15 +612,21 @@ def score_and_filter_titles_with_skills(
         seo_front = (primary_stem[:4] in compact_front) or ("쇼케이스" in compact_front)
         starts_with_kw = compact_all.startswith(primary_stem)
         if has_kw:
-            score += 8
+            score += 10
             notes.append("핵심 검색어 포함")
+        else:
+            score -= 18
+            notes.append("장비 검색어 누락 감점")
         if not starts_with_kw and has_kw:
             score += 4
             notes.append("비정형 선두 훅")
 
-        # 의외성 질문·현장 대사 인용·역설 반전 가점
+        # 구체 숫자·단위(4 U's Ultra-specific) 또는 현장 대사·의문형 가점
+        if re.search(r"\d+|백만|수십만|열\s*평|여섯\s*자|한여름|장마철", clean):
+            score += 4
+            notes.append("구체 수치·상황 타격")
         if "?" in clean or re.search(r"['“”\"]", clean):
-            score += 5
+            score += 3
             notes.append("현장감·궁금증 유발")
 
         ln = len(clean)
@@ -528,37 +644,54 @@ def score_and_filter_titles_with_skills(
             score -= 10
 
         mech = classify_title_hook_mechanism(clean, fallback_idx=idx)
-        arch = (
-            "quote" if re.search(r"['“”\"]", clean)
-            else ("question" if "?" in clean else mech)
-        )
+        is_cond_comma = bool(re.search(r"면,\s*", clean))
         pool.append({
             "title": clean,
             "mechanism": mech,
             "copy_badge": hk["badge"],
+            "has_loss_aversion": hk["has_loss_aversion"],
+            "is_noun_ending": is_noun_end,
             "hook_passed": hk["passed"],
             "seo_front": seo_front,
-            "score": max(30, min(100, score)),
+            "score": max(20, min(100, score)),
             "skill_notes": notes,
             "_nov_tokens": nov_tokens,
             "_starts_kw": starts_with_kw,
-            "_arch": arch,
+            "_has_kw": has_kw,
+            "_cond_comma": is_cond_comma,
+            "_arch": mech,
             "_is_cliche": is_cliche,
+            "_is_noun_end": is_noun_end,
         })
 
-    # 1차: 상투구가 아닌 후보들 중에서 아키타입이 골고루 섞이도록 버킷당 최고점 1개씩 우선 선발
-    pool.sort(key=lambda x: (0 if x.get("_is_cliche") else 1, 1 if x.get("hook_passed") else 0, x.get("score", 0)), reverse=True)
+    # 정렬: ① 상투구 아님 → ② 손실회피 탑재 → ③ 서술어 완결 → ④ 장비 키워드 포함 → ⑤ 총점 순
+    pool.sort(
+        key=lambda x: (
+            0 if x.get("_is_cliche") else 1,
+            1 if x.get("has_loss_aversion") else 0,
+            0 if x.get("_is_noun_end") else 1,
+            1 if x.get("_has_kw") else 0,
+            1 if x.get("hook_passed") else 0,
+            x.get("score", 0),
+        ),
+        reverse=True,
+    )
     selected: list[dict[str, Any]] = []
     used_archs: set[str] = set()
     kw_start_cnt = 0
+    cond_comma_cnt = 0
+
+    # 1차(최우선): 손실회피 + 서술어 완결 + 장비키워드 포함 + 비상투구 후보를 5대 손실 메커니즘별로 1개씩 선발 ('~면,' 문형 편중 최대 2개 제한)
     for cand in pool:
         if len(selected) >= target_count:
             break
-        if cand["_is_cliche"] or not cand["hook_passed"]:
+        if cand["_is_cliche"] or cand["_is_noun_end"] or not cand["has_loss_aversion"] or not cand["_has_kw"]:
             continue
         if cand["_arch"] in used_archs:
             continue
         if cand["_starts_kw"] and kw_start_cnt >= 2 and len(pool) > target_count:
+            continue
+        if cand["_cond_comma"] and cond_comma_cnt >= 2 and len(pool) > target_count:
             continue
         if any(_jaccard_overlap(cand["_nov_tokens"], s["_nov_tokens"]) >= 0.48 for s in selected):
             continue
@@ -566,8 +699,28 @@ def score_and_filter_titles_with_skills(
         used_archs.add(cand["_arch"])
         if cand["_starts_kw"]:
             kw_start_cnt += 1
+        if cand["_cond_comma"]:
+            cond_comma_cnt += 1
 
-    # 2차: 상투구가 아닌 남은 우수 후보 채우기 (소재 중복 여전히 차단)
+    # 2차: 아키타입 중복 제한만 풀고 손실회피 + 서술어 완결 + 장비키워드 포함 후보 채우기
+    for cand in pool:
+        if len(selected) >= target_count:
+            break
+        if cand in selected or cand["_is_cliche"] or cand["_is_noun_end"] or not cand["has_loss_aversion"] or not cand["_has_kw"]:
+            continue
+        if cand["_starts_kw"] and kw_start_cnt >= 2 and len(pool) > target_count:
+            continue
+        if cand["_cond_comma"] and cond_comma_cnt >= 2 and len(pool) > target_count:
+            continue
+        if any(_jaccard_overlap(cand["_nov_tokens"], s["_nov_tokens"]) >= 0.48 for s in selected):
+            continue
+        selected.append(cand)
+        if cand["_starts_kw"]:
+            kw_start_cnt += 1
+        if cand["_cond_comma"]:
+            cond_comma_cnt += 1
+
+    # 3차(안전 폴백): 비상투구 후보 중 소재 중복 없는 순으로 채우기
     for cand in pool:
         if len(selected) >= target_count:
             break
@@ -590,8 +743,11 @@ def score_and_filter_titles_with_skills(
     for it in selected:
         it.pop("_nov_tokens", None)
         it.pop("_starts_kw", None)
+        it.pop("_has_kw", None)
+        it.pop("_cond_comma", None)
         it.pop("_arch", None)
         it.pop("_is_cliche", None)
+        it.pop("_is_noun_end", None)
     return selected
 
 
