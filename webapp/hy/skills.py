@@ -31,13 +31,16 @@ HOOK_MECHANISMS: list[tuple[str, str, str]] = [
 ]
 
 LOSS_AVERSION_RE = re.compile(
-    r"손해|후회|실패|낭비|날립|날리|두\s*번|중복|더\s*냅니다|더\s*듭니다|불어납|백만\s*원|수백만\s*원|\d+만\s*원|못\s*바꿉|버립|버리|속지|속습|속는|함정|실수|조심|피하|치명적|수명|변색|갈변|마릅|고장|아끼려다|잘못"
+    r"손해|후회|실패|낭비|날립|날리|두\s*번|중복|더\s*냅니다|더\s*듭니다|더\s*씁니다|불어납|백만\s*원|수백만\s*원|\d+만\s*원|못\s*바꿉|되돌리|버립|버리|속지|속습|속는|함정|실수|조심|피하|치명적|수명|변색|갈변|마릅|마를|고장|아끼려다|잘못|물방울|결로|김\s*서림|찜통|더운\s*바람|전기요금|전기세|추가금|별도|미끼|헛돈|다시\s*사|뜯어|고생|수업료|늦습|끝장"
 )
 STRONG_HOOK_RE = re.compile(
-    r"모르면|안\s*정하면|만\s*보면|보고\s*고르면|보고\s*사면|사셨나요|보셨나요|멈추|찍기\s*전|사기\s*전|들이기\s*전|착각|절대|왜\s|다릅니다|아닙니다|갈리는|가르는|진짜\s*이유|진짜\s*봐|숨은"
+    r"모르면|안\s*정하면|만\s*보면|보고\s*고르면|보고\s*사면|사셨나요|보셨나요|멈추|멈칫|찍기\s*전|사기\s*전|들이기\s*전|착각|절대|왜\s|왜$|다릅니다|아닙니다|바뀝니다|뒤집|갈리는|가르는|갈립니다|진짜\s*이유|진짜\s*봐|숨은|이유|결말|진실|실체|비밀|공통점|차이점|놓치|몰랐던|아무도|업자|기사님|거꾸로|반대로|오히려|뜻밖|의외|단\s*하나|딱\s*하나|한\s*줄|한\s*군데|한\s*끗|\?|'|“"
 )
 DRY_TEXTBOOK_RE = re.compile(
     r"(?:온도부터[^,]*까지|출입문\s*치수부터[^,]*까지|구매\s*가이드$|완벽\s*정리$|총정리$|종류와\s*특징$)"
+)
+CLICHE_TITLE_RE = re.compile(
+    r"확인할\s*\d+\s*가지|주의사항\s*\d+\s*가지|필수\s*체크|체크리스트|구매\s*가이드|완벽\s*가이드|완벽\s*정리|총정리|알아보겠|모르고\s*사면\s*후회합니다|잘못\s*고르면\s*후회합니다"
 )
 
 # 기능별 클로드 코드 마케팅 스킬 매핑 및 핵심 프레임워크 정의
@@ -408,15 +411,47 @@ def classify_title_hook_mechanism(title: str, fallback_idx: int = 0) -> str:
     return HOOK_MECHANISMS[fallback_idx % len(HOOK_MECHANISMS)][0]
 
 
+def _title_novelty_tokens(title: str, keyword: str = "") -> set[str]:
+    """키워드 명사와 기능어를 제외한 제목 고유 소재·표현 어절 집합을 반환해 상투적 반복을 탐지한다."""
+    kw_compact = re.sub(r"\s+", "", keyword or "")
+    stop = {
+        "쇼케이스", "정육쇼케이스", "반찬쇼케이스", "정육평대", "구매", "계약", "사기", "고르기",
+        "고르면", "사면", "하면", "때문", "이유", "기준", "방법", "확인", "주의사항", "전", "후",
+        "더", "꼭", "안", "못", "잘", "가장", "진짜", "정말", "바로", "이것", "여기",
+    }
+    if kw_compact:
+        stop.add(kw_compact)
+        for w in re.split(r"\s+", keyword or ""):
+            if len(w) >= 2:
+                stop.add(w)
+    raw_words = re.findall(r"[0-9A-Za-z가-힣]{2,}", title or "")
+    out: set[str] = set()
+    for w in raw_words:
+        stem = re.sub(r"(은|는|이|가|을|를|에|에서|으로|로|과|와|도|만|까지|부터|이라|라도|에는|엔)$", "", w)
+        if len(stem) >= 2 and stem not in stop and stem not in kw_compact:
+            out.add(stem[:4])
+    return out
+
+
+def _jaccard_overlap(a: set[str], b: set[str]) -> float:
+    if not a or not b:
+        return 0.0
+    return len(a & b) / max(1, min(len(a), len(b)))
+
+
 def score_and_filter_titles_with_skills(
     raw_titles: list[str],
     keyword: str = "정육쇼케이스",
     forbid_used: bool = True,
+    previous_titles: list[str] | None = None,
+    target_count: int = 5,
 ) -> list[dict[str, Any]]:
     """`hook-writer` + `caption-writer` + `contrarian-and-opinion` + `INDEX` 카피라이팅 기준을
-    Python 코드로 실행해 손실회피·후킹이 살아있는 제목만 높은 점수로 정제·검증한다."""
+    Python 코드로 실행해 뻔한 양산형 상투구와 이전 후보 중복을 걸러내고, 문장 구조가 서로 다른 고클릭 제목만 선별한다."""
     kw_tokens = [w for w in re.split(r"\s+", (keyword or "정육쇼케이스").strip()) if len(w) >= 2]
     primary_stem = kw_tokens[0].replace(" ", "") if kw_tokens else "쇼케이스"
+    prev_token_sets = [_title_novelty_tokens(pt, keyword) for pt in (previous_titles or []) if str(pt).strip()]
+    prev_norm_set = {re.sub(r"[^0-9A-Za-z가-힣]", "", str(pt)) for pt in (previous_titles or []) if str(pt).strip()}
 
     banned_patterns = [
         r"쇼케이스\s*클래스",
@@ -430,49 +465,74 @@ def score_and_filter_titles_with_skills(
         banned_patterns.append(r"중고")
 
     seen: set[str] = set()
-    results: list[dict[str, Any]] = []
+    pool: list[dict[str, Any]] = []
     for idx, raw in enumerate(raw_titles or []):
         clean = strip_title_clutter(raw)
-        if not clean or len(clean) < 10:
+        if not clean or len(clean) < 12:
             continue
-        norm_key = re.sub(r"\s+", "", clean)
-        if norm_key in seen:
+        norm_key = re.sub(r"[^0-9A-Za-z가-힣]", "", clean)
+        if norm_key in seen or norm_key in prev_norm_set:
             continue
         if any(re.search(pat, clean, flags=re.I) for pat in banned_patterns):
             continue
         seen.add(norm_key)
 
         hk = evaluate_loss_aversion_and_hook(clean)
-        score = 62
+        score = 64
         notes: list[str] = []
-        # 1) 핵심 카피라이팅 점수: 손실회피 + 강력 후킹 필수 가점 / 평이한 설명형 대폭 감점
         if hk["has_loss_aversion"]:
-            score += 16
+            score += 14
             notes.append("손실회피 타격")
         if hk["has_hook"]:
-            score += 10
+            score += 12
             notes.append("스크롤 정지 훅")
         if hk["is_dry_textbook"] or not hk["passed"]:
             score -= 22
             notes.append("평이한 나열형 감점")
-        # 2) INDEX: 핵심 키워드 앞부분(25자 이내) 배치 점수
-        compact_front = clean[:25].replace(" ", "")
+
+        # 양산형 상투구 감점 ('확인할 4가지', '필수 체크', 기계적 '~하면 ~합니다' 등)
+        is_cliche = bool(CLICHE_TITLE_RE.search(clean))
+        if is_cliche:
+            score -= 22
+            notes.append("상투적 양산형 감점")
+
+        compact_all = clean.replace(" ", "")
+        compact_front = clean[:28].replace(" ", "")
+        has_kw = (primary_stem[:4] in compact_all) or ("쇼케이스" in compact_all)
         seo_front = (primary_stem[:4] in compact_front) or ("쇼케이스" in compact_front)
-        if seo_front:
+        starts_with_kw = compact_all.startswith(primary_stem)
+        if has_kw:
             score += 8
-            notes.append("INDEX 키워드 전진 배치")
-        # 3) 모바일·데스크톱 가독 길이 (16~46자 최적) 및 숫자·따옴표 강조
+            notes.append("핵심 검색어 포함")
+        if not starts_with_kw and has_kw:
+            score += 4
+            notes.append("비정형 선두 훅")
+
+        # 의외성 질문·현장 대사 인용·역설 반전 가점
+        if "?" in clean or re.search(r"['“”\"]", clean):
+            score += 5
+            notes.append("현장감·궁금증 유발")
+
         ln = len(clean)
-        if 16 <= ln <= 46:
+        if 18 <= ln <= 46:
             score += 4
         elif ln > 54:
             score -= 8
-        if re.search(r"'\S[^']*'", clean) or re.search(r"\d+", clean):
-            score += 4
-            notes.append("구체 숫자·강조")
+
+        nov_tokens = _title_novelty_tokens(clean, keyword)
+        max_prev_ov = max((_jaccard_overlap(nov_tokens, ps) for ps in prev_token_sets), default=0.0)
+        if max_prev_ov >= 0.55:
+            score -= 24
+            notes.append("이전 후보 유사 감점")
+        elif max_prev_ov >= 0.40:
+            score -= 10
 
         mech = classify_title_hook_mechanism(clean, fallback_idx=idx)
-        results.append({
+        arch = (
+            "quote" if re.search(r"['“”\"]", clean)
+            else ("question" if "?" in clean else mech)
+        )
+        pool.append({
             "title": clean,
             "mechanism": mech,
             "copy_badge": hk["badge"],
@@ -480,8 +540,59 @@ def score_and_filter_titles_with_skills(
             "seo_front": seo_front,
             "score": max(30, min(100, score)),
             "skill_notes": notes,
+            "_nov_tokens": nov_tokens,
+            "_starts_kw": starts_with_kw,
+            "_arch": arch,
+            "_is_cliche": is_cliche,
         })
-    return results
+
+    # 1차: 상투구가 아닌 후보들 중에서 아키타입이 골고루 섞이도록 버킷당 최고점 1개씩 우선 선발
+    pool.sort(key=lambda x: (0 if x.get("_is_cliche") else 1, 1 if x.get("hook_passed") else 0, x.get("score", 0)), reverse=True)
+    selected: list[dict[str, Any]] = []
+    used_archs: set[str] = set()
+    kw_start_cnt = 0
+    for cand in pool:
+        if len(selected) >= target_count:
+            break
+        if cand["_is_cliche"] or not cand["hook_passed"]:
+            continue
+        if cand["_arch"] in used_archs:
+            continue
+        if cand["_starts_kw"] and kw_start_cnt >= 2 and len(pool) > target_count:
+            continue
+        if any(_jaccard_overlap(cand["_nov_tokens"], s["_nov_tokens"]) >= 0.48 for s in selected):
+            continue
+        selected.append(cand)
+        used_archs.add(cand["_arch"])
+        if cand["_starts_kw"]:
+            kw_start_cnt += 1
+
+    # 2차: 상투구가 아닌 남은 우수 후보 채우기 (소재 중복 여전히 차단)
+    for cand in pool:
+        if len(selected) >= target_count:
+            break
+        if cand in selected or cand["_is_cliche"]:
+            continue
+        if cand["_starts_kw"] and kw_start_cnt >= 2 and len(pool) > target_count:
+            continue
+        if any(_jaccard_overlap(cand["_nov_tokens"], s["_nov_tokens"]) >= 0.48 for s in selected):
+            continue
+        selected.append(cand)
+        if cand["_starts_kw"]:
+            kw_start_cnt += 1
+
+    for cand in pool:
+        if len(selected) >= target_count:
+            break
+        if cand not in selected:
+            selected.append(cand)
+
+    for it in selected:
+        it.pop("_nov_tokens", None)
+        it.pop("_starts_kw", None)
+        it.pop("_arch", None)
+        it.pop("_is_cliche", None)
+    return selected
 
 
 def _tokenize_ko_words(text: str) -> set[str]:

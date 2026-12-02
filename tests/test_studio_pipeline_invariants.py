@@ -51,6 +51,25 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         self.assertEqual(Y.HANSUNG_YT_POSTY_ID, "cmx5eiii20084p88w3j269de3")
         self.assertEqual(Y.HANSUNG_YT_GOOGLE_EMAIL, "qhdl30@gmail.com")
 
+    def test_title_scorer_penalizes_cliches_and_enforces_diversity(self):
+        prev = ["반찬쇼케이스 본체값만 보고 계약하면 설치 날 돈 더 냅니다, 확인할 4가지"]
+        raw = [
+            "반찬쇼케이스 본체값만 보고 계약하면 설치 날 돈 더 냅니다, 확인할 4가지",
+            "반찬쇼케이스 구매 전 주의사항 4가지 필수 체크",
+            "'사장님, 그 가격엔 기계만 갑니다' 반찬쇼케이스 견적서 속 숨은 함정",
+            "냉장고를 들였는데 왜 가게가 더워질까? 반찬쇼케이스 고를 때 놓치는 것",
+            "문 달면 손님이 안 연다던데? 오픈형 대신 미닫이 반찬쇼케이스로 바꾸는 이유",
+            "목공 끝나고 부르면 이미 늦었습니다, 반찬쇼케이스 돈 아끼는 계약 순서",
+            "겉은 똑같은 여섯 자 반찬쇼케이스, 반찬 선도와 수명이 갈리는 진짜 기준",
+        ]
+        scored = SK.score_and_filter_titles_with_skills(raw, keyword="반찬쇼케이스", previous_titles=prev, target_count=5)
+        titles = [x["title"] for x in scored]
+        self.assertEqual(len(titles), 5)
+        self.assertNotIn(prev[0], titles)
+        self.assertNotIn("반찬쇼케이스 구매 전 주의사항 4가지 필수 체크", titles)
+        kw_starts = sum(1 for t in titles if t.startswith("반찬쇼케이스"))
+        self.assertLessEqual(kw_starts, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1051,9 +1051,9 @@ def _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md, model
 {skill_block}
 
 [패키징 규칙 — 제목·썸네일 모두 손실회피 성향 + 카피라이팅 후킹 필수!]
-1. `title_candidates` (5개):
-   - 불필요한 채널 꼬리표(`ㅣ쇼케이스 클래스`, `EP.01`, `(쇼케이스 박사)` 등)는 **절대 붙이지 말고** 클릭하고 싶은 **순수 핵심 제목만** 작성하라.
-   - **5개 후보 전부 기본적으로 손실회피 심리(모르면 돈 날림·두 번 지출·재구매 불가·고기 손실) 또는 강력한 후킹(흔한 착각 반박·결정적 격차·계약 직전 제동)**이 살아 있어야 한다! 밋밋한 교과서식 나열(`~온도부터 자재까지`, `~체크리스트 정리`)은 절대 쓰지 마라.
+1. `title_candidates` (5개 — **뻔한 양산형 상투구 전면 금지!**):
+   - 불필요한 채널 꼬리표(`ㅣ쇼케이스 클래스`, `EP.01`, `(쇼케이스 박사)` 등)는 **절대 붙이지 말고** 순수 핵심 제목만 작성하라.
+   - **`~확인할 4가지`, `~주의사항 4가지`, `~필수 체크`, `모르고 사면 후회합니다` 같은 뻔한 요약형 상투구와 5개 모두 `[키워드] ~하면, ~합니다`로 똑같이 시작하는 기계적 패턴을 절대 쓰지 마라!** (키워드 명사로 시작하는 제목은 최대 1개 이하로 제한하고, 의외의 질문·현장 대사 따옴표·역설 상황·구체적 실패 장면으로 먼저 시선을 멈춰 세운 뒤 핵심 검색어를 자연스럽게 녹여라.)
    - 금지어("전기세 폭탄", "절대 놓치면 안 될"), 자사명("한성쇼케이스", "김포 공장"), 주제 외 '중고' 단어 금지.
 2. `thumb_variants` (3개: A, B, C — 반드시 EP01 컨펌 썸네일 문법과 100% 동일한 톤·직관성 유지!):
    - `label`: A·B·C 3안 모두 무조건 **`"박사"`** 로 고정하라 (`"주의"`, `"착각"`, `"핵심"`, `"제조사"` 등 다른 단어 절대 금지!).
@@ -1590,8 +1590,8 @@ TITLE_REGEN_SCHEMA = {
     "properties": {
         "candidates": {
             "type": "array",
-            "minItems": 5,
-            "maxItems": 5,
+            "minItems": 8,
+            "maxItems": 8,
             "items": {
                 "type": "object",
                 "properties": {
@@ -1601,9 +1601,8 @@ TITLE_REGEN_SCHEMA = {
                 "required": ["mechanism", "title"],
             },
         },
-        "recommended_index": {"type": "integer"},
     },
-    "required": ["candidates", "recommended_index"],
+    "required": ["candidates"],
 }
 
 THUMB_REGEN_SCHEMA = {
@@ -1632,9 +1631,30 @@ THUMB_REGEN_SCHEMA = {
 }
 
 
+_TITLE_CREATIVE_LENSES = (
+    "현장 업자·설치 기사만 아는 의외의 디테일과 생생한 따옴표 대사·역설적 현상 위주로 훅을 설계하라.",
+    "초보 창업자가 '당연히 이럴 줄 알았다가' 오픈 직후 눈앞에서 겪는 구체적 난감한 장면과 통념 뒤집기 위주로 설계하라.",
+    "똑같은 장비인데 한 끗 차이로 갈리는 극단적 대비·질문형 오픈루프·견적서 이면의 숨은 조건 위주로 설계하라.",
+)
+
+
+def _extract_rich_script_material_for_titles(md: str, max_chars: int = 2400) -> str:
+    """대본 본문 전체에서 섹션 제목뿐 아니라 실제 반전 디테일·수치·현장 실패 장면 문장들을 고밀도로 추출한다."""
+    main_body = R._script_main_body(md)
+    blocks = [b.strip() for b in re.split(r"(?m)^(?=## )", main_body.lstrip("\r\n")) if b.strip()]
+    chunks = []
+    for i, b in enumerate(blocks):
+        h = b.splitlines()[0].lstrip("# ").strip()
+        if "구독 유도" in h or "마무리" in h:
+            continue
+        d = R._extract_dialogue_only(b)
+        chunks.append(f"[{h}]\n{d[:360]}")
+    return "\n\n".join(chunks)[:max_chars]
+
+
 def regenerate_titles_with_skills(ep, angle_hint=""):
-    """`hook-writer` + `caption-writer` + `contrarian-and-opinion` + `before-after` + `INDEX` 카피라이팅 스킬을
-    현재 대본 본문에 직접 실행해, 5안 모두 손실회피 성향과 강력한 후킹이 탑재된 핵심 제목 5개를 뽑는다."""
+    """`hook-writer`(Generate 10 -> Kill Clichés -> Select Top 5) + `contrarian-and-opinion` 카피라이팅 엔진으로
+    기존에 나온 상투구·문장 뼈대를 철저히 배제하고 의외성·현장감·손실회피가 살아있는 완전히 다른 결의 제목 5개를 뽑는다."""
     if not C.valid_ep(ep):
         raise ValueError("올바른 회차 이름이 아닙니다.")
     meta = get_meta(ep)
@@ -1642,62 +1662,85 @@ def regenerate_titles_with_skills(ep, angle_hint=""):
     keyword = str(meta.get("keyword") or "정육쇼케이스 구매할 때 주의사항").strip()
     notes = str(meta.get("notes") or "").strip()
     route = RT.classify_episode(keyword, notes)
-    outline = _build_sections_outline_context(md)
-    prev_cands = meta.get("title_candidates") or []
+    rich_material = _extract_rich_script_material_for_titles(md)
 
-    skill_block = SK.build_skill_prompt_block(["title_hook"], include_raw_excerpts=True, max_skills_per_feature=6, excerpt_chars=340)
-    used_ban = "- 신품 구매 기준 영상이므로 **'중고'라는 단어는 제목에 절대 쓰지 마라!**\n" if route.forbid_used_market else ""
-    hint_txt = f"\n[대표님 추가 요청 방향]\n- {angle_hint.strip()}\n" if str(angle_hint or "").strip() else ""
-    prev_txt = "\n".join(f"- {t}" for t in prev_cands[:5]) if prev_cands else "- (없음)"
+    prev_cands = [str(x).strip() for x in (meta.get("title_candidates") or []) if str(x).strip()]
+    hist_list = [str(x).strip() for x in (meta.get("title_history") or []) if str(x).strip()]
+    for pc in prev_cands:
+        if pc not in hist_list:
+            hist_list.append(pc)
+    regen_round = int(meta.get("title_regen_round") or 0) + 1
+    lens_directive = _TITLE_CREATIVE_LENSES[(regen_round - 1) % len(_TITLE_CREATIVE_LENSES)]
+
+    skill_block = SK.build_skill_prompt_block(["title_hook"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=260)
+    used_ban = "- 신품/관리 기준 영상이므로 **'중고'라는 단어는 제목에 절대 쓰지 마라!**\n" if route.forbid_used_market else ""
+    hint_txt = (
+        f"\n[대표님 최우선 요청 방향 — 10개 후보 모두 이 요청 결을 날카롭게 살릴 것!]\n- {angle_hint.strip()}\n"
+        if str(angle_hint or "").strip()
+        else f"\n[이번 재생성 크리에이티브 디렉션 (회차 {regen_round}회차)]\n- {lens_directive}\n"
+    )
+    prev_txt = "\n".join(f"- {t}" for t in hist_list[-20:]) if hist_list else "- (없음)"
 
     sys_msg = (
-        "너는 지식인사이드·가전만랩급 클릭률(CTR)을 뽑아내는 유튜브 전문 카피라이터다. "
-        "클로드 코드의 카피라이팅·후킹 스킬(hook-writer, caption-writer, contrarian-and-opinion, before-after)을 적용해, "
-        "밋밋한 요약형 제목은 단 1개도 쓰지 말고 **5개 전부 구매자의 손실회피 본능을 찌르거나 스크롤을 멈추게 하는 강력한 후킹 카피**로 설계하라."
+        "너는 지식인사이드·가전만랩·장사의신 채널에서 조회수 터지는 제목만 전담하는 대한민국 톱클래스 유튜브 카피라이터다. "
+        "AI가 흔히 뽑는 뻔한 요약문('~하면 후회합니다', '~확인할 4가지', 모든 문장을 키워드 명사로 똑같이 시작하는 기계적 문장)을 극도로 혐오하며, "
+        "사람이 피드를 내리다 '어? 왜 그러지?' 하고 손가락이 멈추는 의외성·현장 대사·구체적 장면 기반 카피만 쓴다."
     )
-    prompt = f"""회차 주제: {keyword}
+    prompt = f"""영상 주제 키워드: `{keyword}` ({notes or route.must_include_guide})
 {hint_txt}
 {skill_block}
 
-[필수 카피라이팅 & 손실회피 후킹 수칙]
-1. **군더더기 꼬리표 전면 금지**: 뒤에 `ㅣ쇼케이스 클래스`, `쇼케이스 박사`, `EP.01`, `(한성쇼케이스)` 같은 문구를 **절대 붙이지 말고** 핵심 카피 제목만 작성하라!
-2. **평이한 교과서식 제목 전면 금지 (`~온도부터 자재까지`, `~출입문부터 모터까지`, `~구매 가이드`)**:
-   - **5개 후보 전부 기본적으로 손실회피 성향(모르면 돈 날림·두 번 돈 씀·못 바꿈·고기 변색·수명 단축) 또는 강력한 반전 후킹**이 들어가야 한다!
-3. **5가지 서로 다른 카피라이팅 후킹 축으로 1개씩 총 5개 설계**:
-   - 1번(`손실회피·돈낭비경고`): 모르고 계약하면 중복 지출하거나 큰돈 날리는 급소 직격
-   - 2번(`후회방지·실패차단훅`): 한 번 들이면 쉽게 못 바꾸는 장비 특성상 잘못 샀을 때 겪는 후회 차단
-   - 3번(`통념반박·착각격파훅`): 초보 사장님들이 겉모습·가로 길이·싼 견적만 보고 가장 많이 속는 착각 격파
-   - 4번(`수명·선도격차후킹`): 똑같아 보이는데 고기 선도와 기기 수명이 극단적으로 갈리는 결정적 스펙 차이
-   - 5번(`계약직전·긴급제동훅`): 견적서에 도장 찍기 전 이것 안 따지면 고스란히 손해 보는 핵심 기준 (`'4가지'` 등 숫자 강조)
-4. **INDEX 검색 키워드 전진 배치**: 제목 앞 22자 안에 핵심 검색어(`정육쇼케이스` 등)를 배치하라 (전체 길이 20~44자).
-5. **과장·미확인 수치·금지어 차단**: `"전기세 폭탄"`, `"절대 놓치면 안 될"`, `"충격"` 같은 저급 낚시어 금지, 대본 본문에 없는 임의의 가격대 숫자 창작 금지.
-{used_ban}6. **기존 제목과 겹치지 않는 날카로운 카피**로 뽑아라:
-[기존 후보 참고 (그대로 복붙 금지)]
+[왜 이전 제목들이 '뻔하다'고 퇴짜 맞았는가 — 아래 양산형 패턴은 1개라도 쓰면 즉시 탈락!]
+- ❌ 모든 제목을 `{keyword} ~하면, ~합니다` 처럼 똑같은 명사 주어 + 조건절로 시작하는 기계적 패턴 금지! (`{keyword}`로 바로 시작하는 문장은 10개 중 최대 2개 이하로 제한하라. 나머지는 의외의 질문, 따옴표 현장 한마디, 역설적 상황으로 먼저 치고 들어가고 `{keyword}` 또는 핵심 장비명은 문장 중간이나 뒤에 자연스럽게 넣어라!)
+- ❌ `확인할 4가지`, `주의사항 4가지`, `필수 체크`, `구매 가이드`, `모르고 사면 후회합니다`, `잘못 고르면 돈 날립니다` 같은 어디서나 본 듯한 추상적 협박 상투구 전면 금지! ('후회·손해'라는 추상어 대신 **유리에 물 줄줄 흐름, 국통이 안 들어감, 여름에 에어컨 틀어도 가게가 찜통 됨, 설치 기사님이 현장에서 부르는 추가금**처럼 대본 속 구체적 장면을 찌르라!)
+- ❌ 뒤에 `ㅣ쇼케이스 클래스`, `쇼케이스 박사`, `EP.01`, `한성쇼케이스` 꼬리표나 `"전기세 폭탄"`, `"충격"` 같은 저급 낚시어 금지, 대본에 없는 허위 숫자 창작 금지.
+{used_ban}
+[hook-writer 생성 원칙 — 반드시 영상 전체 주제(구매·선택 기준)를 아우르면서 훅만 날카롭게 걸 것!]
+- 지엽적인 부품 수리 영상처럼 보이지 않게 하라! 예컨대 구체적 현상으로 훅을 걸더라도 뒷구절은 **구매·선택·견적 전반의 궁금증**으로 연결되어야 한다 (좋은 예: `"냉장고를 들였는데 왜 가게가 더워질까? {keyword} 계약 전 아무도 안 말해준 것"`, `"'사장님, 그 가격엔 기계만 갑니다' {keyword} 견적서에서 꼭 가려내야 할 함정"`, `"문 달면 손님이 안 연다던데? 오픈형 대신 미닫이 {keyword}로 바꾸는 진짜 이유"`).
+- 아래 **서로 완전히 다른 5가지 문장 아키타입**을 골고루 사용해 총 8개를 작성하라 (전체 22~44자, 구어 리듬, 따옴표 인용형은 최대 2개·물음표 질문형은 최대 2개):
+  ① `의외성·역설질문`: 상식을 뒤집는 질문(`?`)으로 호기심 공백 열기
+  ② `현장대사·견적이면`: 작은따옴표(`'...'`)로 계약·설치 현장에서 듣는 뜻밖의 한마디
+  ③ `통념파괴·선택반전`: 초보 창업자들이 가장 많이 거꾸로 알고 고르는 선택 기준 뒤집기
+  ④ `구체장면·실패직격`: 매장 오픈 직후·한여름에 벌어지는 생생한 상황으로 구매 전 경각심 자극
+  ⑤ `가격격차·숨은기준`: 겉은 똑같아 보이는데 가격과 만족도가 극단적으로 갈리는 이유
+
+[절대 재사용 금지 — 이미 노출된 이전 제목들 (같은 소재 구도·비슷한 어미 변주 모두 금지!)]
 {prev_txt}
 
-[현재 확정 대본 섹션 요약 (제목의 약속이 100% 대본 본문과 일치해야 함)]
-{outline}
+[실제 대본 본문 핵심 발췌 (반드시 이 안의 팩트·수치·장면에서 훅을 건져 올려라)]
+{rich_material}
 """
-    res = _call_claude_structured(prompt, TITLE_REGEN_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=90, sys_msg=sys_msg, fast_thinking=True)
+    res = _call_claude_structured(prompt, TITLE_REGEN_SCHEMA, model=CLAUDE_FALLBACK_MODEL, timeout=120, sys_msg=sys_msg, fast_thinking=False)
     raw_items = res.get("candidates") or []
     raw_titles = [str(it.get("title") or "") for it in raw_items if isinstance(it, dict) and it.get("title")]
-    scored = SK.score_and_filter_titles_with_skills(raw_titles, keyword=keyword, forbid_used=route.forbid_used_market)
-    for idx_s, sc_item in enumerate(scored):
-        if idx_s < len(raw_items) and raw_items[idx_s].get("mechanism"):
-            m_lbl = str(raw_items[idx_s]["mechanism"]).strip()
-            if len(m_lbl) <= 18:
-                sc_item["mechanism"] = m_lbl
+    raw_mech_map = {
+        SK.strip_title_clutter(str(it.get("title") or "")): str(it.get("mechanism") or "").strip()[:18]
+        for it in raw_items
+        if isinstance(it, dict) and it.get("title")
+    }
+    scored = SK.score_and_filter_titles_with_skills(
+        raw_titles,
+        keyword=keyword,
+        forbid_used=route.forbid_used_market,
+        previous_titles=hist_list,
+        target_count=5,
+    )
+    for sc_item in scored:
+        custom_m = raw_mech_map.get(sc_item["title"])
+        if custom_m:
+            sc_item["mechanism"] = custom_m
 
-    # 손실회피·후킹 통과 후보를 우선 정렬
-    scored.sort(key=lambda x: (1 if x.get("hook_passed") else 0, x.get("score", 0)), reverse=True)
     cands = [x["title"] for x in scored]
     if not cands:
         raise RuntimeError("새 제목 후보를 생성하지 못했습니다. 다시 시도해 주세요.")
 
     chosen = cands[0]
+    new_hist = list(dict.fromkeys(hist_list + cands))[-35:]
 
     meta["title_candidates"] = cands
     meta["title_details"] = scored
+    meta["title_history"] = new_hist
+    meta["title_regen_round"] = regen_round
     meta["chosen_title"] = chosen
     cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
     cfm["title"] = False
@@ -1705,7 +1748,7 @@ def regenerate_titles_with_skills(ep, angle_hint=""):
         meta["youtube_metadata"]["title"] = chosen
     save_meta(ep, meta)
     update_episode_title(ep, chosen, unlock_confirm=True)
-    E.add_feedback(ep, "카피라이팅·손실회피 후킹 스킬(hook-writer·caption-writer·STAND)로 제목 5안 새로 생성", angle_hint or "손실회피·강력후킹 5대 축 설계")
+    E.add_feedback(ep, "카피라이팅·의외성 후킹 엔진(10안 생성→상투구 제거 Top 5)으로 제목 새로 생성", angle_hint or f"다양성 라운드 #{regen_round}")
     return scored
 
 
