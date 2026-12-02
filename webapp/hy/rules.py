@@ -424,27 +424,32 @@ def check_episode_rules(ep):
     route = _resolve_route_for_ep(ep=ep, title=title)
     results = []
 
-    # 규칙 1: 깔끔한 핵심 제목 + 전망이론 손실회피(ad-loss-aversion) + 명사형 끝맺음 차단 검증
+    # 규칙 1: 깔끔한 핵심 제목 + 전망이론 손실회피(ad-loss-aversion) + AI 카피 냄새 제로(human-tone-writing) 검증
     from . import skills as SK
     has_clutter = any(x in title for x in ("쇼케이스 클래스", "쇼케이스 박사", "EP."))
-    hk_chk = SK.evaluate_loss_aversion_and_hook(title)
+    kw_for_chk = ""
+    mp = C.ep_dir(ep) / "meta.json"
+    if mp.exists():
+        kw_for_chk = str((C.read_json(mp, {}) or {}).get("keyword") or "")
+    hk_chk = SK.evaluate_loss_aversion_and_hook(title, keyword=kw_for_chk)
     is_legacy_ep01 = (str(ep or "").lower() == "ep01")
     loss_and_tone_ok = (
         bool(hk_chk["has_loss_aversion"])
         if is_legacy_ep01
-        else bool(hk_chk["has_loss_aversion"] and not hk_chk["is_noun_ending"] and not hk_chk["is_cliche"])
+        else bool(hk_chk["has_loss_aversion"] and not hk_chk["is_noun_ending"] and not hk_chk["is_cliche"] and not hk_chk["ai_smells"])
     )
     h01_ok = bool(title and 10 <= len(title) <= 60 and not has_clutter and loss_and_tone_ok)
+    smell_note = f" (AI투 감지: {', '.join(hk_chk['ai_smells'])})" if hk_chk.get("ai_smells") else ""
     results.append({
         "id": "규칙1",
-        "title": "유튜브 제목 (전망이론 손실회피 · 구어 서술어 완결 · 상투구 제로)",
-        "skill": "ad-loss-aversion · ad-hook-system · copy-that-sells · human-tone-writing · INDEX",
+        "title": "유튜브 제목 (전망이론 손실회피 · 한 호흡 사람 구어체 · AI투 제로)",
+        "skill": "ad-loss-aversion · human-tone-writing · ad-hook-system · copy-that-sells",
         "ok": h01_ok,
         "level": "pass" if h01_ok else "warn",
         "detail": (
-            f"손실회피 및 구어 서술어 카피라이팅({hk_chk['badge']}) 통과"
+            f"손실회피 및 한 호흡 사람 구어체({hk_chk['badge']}) 통과"
             if h01_ok
-            else "손실회피 포인트(잃는 돈·폐기·고장·전기세·손님 이탈)를 담고 명사형 끝맺음 없이 구어 서술어로 설정해 주세요."
+            else f"자문자답·가운뎃점·사양 스포일러·명사형 끝맺음을 빼고 한 호흡 구어체 손실회피 제목으로 설정해 주세요.{smell_note}"
         ),
     })
 

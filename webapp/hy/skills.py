@@ -42,18 +42,19 @@ HOOK_MECHANISMS: list[tuple[str, str, str]] = [
 ]
 
 LOSS_AVERSION_RE = re.compile(
-    r"손해|후회|실패|낭비|날립|날리|두\s*번|중복|더\s*냅니다|더\s*듭니다|더\s*씁니다|더\s*나옵|더\s*비싸|깨집|깨지|불어납|뜯깁|뜯기|"
-    r"백만\s*원|수백만\s*원|\d+만\s*원|못\s*바꿉|못\s*빼|안\s*들어갑|안\s*들어가|문\s*앞에서\s*멈|되돌리|뜯어|다시\s*사|사다리차|철거|"
-    r"버립|버리|폐기|상합|상해|변색|갈변|마릅|마를|시들|멈추면|멈춰|고장|장사\s*접|장사\s*못|망칩|"
+    r"손해|후회|실패|낭비|날립|날리|날아갑|날아가|두\s*번|중복|더\s*냅니다|더\s*듭니다|더\s*씁니다|더\s*나옵|더\s*나갑|더\s*비싸|깨집|깨지|불어납|뜯깁|뜯기|"
+    r"백만\s*원|수백만\s*원|\d+만\s*원|차이\s*날까|차이\s*납니다|못\s*바꿉|바꿀\s*수도\s*없|못\s*빼|안\s*들어갑|안\s*들어가|문\s*앞에서\s*멈|되돌리|뜯어|다시\s*사|사다리차|철거|"
+    r"버립|버리|폐기|상합|상해|변색|갈변|마릅|마를|시들|멈추면|멈춰|고장|장사\s*접|장사\s*못|망칩|고생|"
     r"전기요금|전기세|새어|샙니다|줄줄|찜통|안\s*시원|더워집|더워지|"
-    r"뿌예져|뿌옇게|하얘져|안\s*보여|안\s*보입|물방울|결로|김\s*서림|"
-    r"그냥\s*갑니다|그냥\s*나갑|돌아섭|놓칩니다|발길\s*끊|"
-    r"속지|속습|속는|함정|아끼려다|추가금|별도|헛돈|수업료"
+    r"뿌예져|뿌옇게|하얘져|습기\s*차|안\s*보여|안\s*보입|물방울|결로|김\s*서림|"
+    r"그냥\s*갑니다|그냥\s*나갑|놓칩니다|발길\s*끊|"
+    r"속지|속습|속는|당합|당한다|아끼려다|추가금|헛돈|수업료"
 )
 STRONG_HOOK_RE = re.compile(
-    r"모르면|안\s*정하면|안\s*재고|끝난\s*뒤|만\s*보면|만\s*믿고|보고\s*고르면|보고\s*사면|골랐다가|시켰다가|들였다가|"
-    r"사셨나요|보셨나요|멈추|찍기\s*전|사기\s*전|들이기\s*전|착각|절대|왜\s|왜$|다릅니다|아닙니다|바뀝니다|뒤집|"
-    r"갈리는|가르는|갈립니다|놓치면|아무도|업자|기사님|거꾸로|반대로|오히려|뜻밖|의외|단\s*하나|딱\s*하나|한\s*줄|\?|'|“"
+    r"모르면|모르고|안\s*보고|안\s*따지고|안\s*물어보고|안\s*정하면|안\s*재고|끝내고|끝난\s*뒤|만\s*보면|만\s*믿고|보고\s*고르면|보고\s*사면|"
+    r"골랐다가|시켰다가|들였다가|샀다가|계약했다가|제일\s*싼|똑같은|"
+    r"사셨나요|보셨나요|멈추|사기\s*전|들이기\s*전|착각|절대|왜\s|왜$|다릅니다|아닙니다|바뀝니다|"
+    r"갈리는|가르는|갈립니다|놓치면|아무도|업자|거꾸로|반대로|오히려|\?"
 )
 DRY_TEXTBOOK_RE = re.compile(
     r"(?:온도부터[^,]*까지|출입문\s*치수부터[^,]*까지|구매\s*가이드$|완벽\s*정리$|총정리$|종류와\s*특징$)"
@@ -62,6 +63,15 @@ CLICHE_TITLE_RE = re.compile(
     r"확인할\s*\d+\s*가지|주의사항\s*\d+\s*가지|필수\s*체크|체크리스트|구매\s*가이드|완벽\s*가이드|완벽\s*정리|총정리|알아보겠|"
     r"모르고\s*사면\s*후회합니다|잘못\s*고르면\s*후회합니다|모르고\s*사면\s*돈\s*날립니다|"
     r"벌어지는\s*일$|뒤집히는\s*순간$|먼저\s*볼\s*기능$|넣을\s*[^,]{0,14}조건$|뿌예지는\s*이유$|아무도\s*안\s*말해\s*준\s*것$|몰랐던\s*진실$|숨은\s*비밀$"
+)
+# AI 카피라이터·번역투·문학소녀 냄새 패턴 (있으면 즉시 감점·후순위 강등)
+AI_TITLE_SMELL_RE = re.compile(
+    r"려고요\?|충분할까요\?|빠졌으면|빠진\s*[가-힣]*쇼케이스|돌아섭니다|도로\s*냅니다|고스란히|떠안습|"
+    r"문틈으로|앞에서\s*손님은|도장\s*찍으려|붙으면\s*왜\s*[^?]*비싸질까|빠졌으면\s*설치\s*날"
+)
+# 본론에서 풀어야 할 세부 사양·회계 용어 스포일러 (주제 키워드에 없을 때 제목에 박으면 설명충 AI 제목이 됨)
+TITLE_TECH_SPOILER_RE = re.compile(
+    r"부가세|하차비|안착비|배관비|자동\s*닫힘|고무\s*패킹|다보\s*구멍|콤프레셔|컴프레서|방열핀|응축기|열선|페어\s*유리|복층\s*유리|나이트\s*커버"
 )
 
 # 기능별 클로드 코드 마케팅 스킬 매핑 및 핵심 프레임워크 정의
@@ -114,10 +124,9 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
             "social-seo",
         ],
         "action_rules": [
-            "[ad-loss-aversion (전망이론 제1원칙)] 사람은 얻으려고보다 잃지 않으려고 2배 강하게 움직인다. '이 기능이 좋다 / ~벌어지는 일 / ~뿌예지는 이유 / ~먼저 볼 기능' 같은 미지근한 설명·호기심 티저를 전면 금지하고, **5개 후보 전부 잘못 고르거나 놓쳤을 때 매장에서 실제로 잃는 돈·버리는 반찬/고기·새는 전기세·사다리차/주문제작 중복 지출·놓치는 손님**을 직격해야 한다.",
-            "[human-tone-writing (명사형 끝맺음 절대 금지)] AI 특유의 명사형 마무리('~순간', '~일', '~조건', '~기능', '~이유', '~것', '~함정', '~기준', '~순서')를 전면 금지한다. 반드시 살아있는 구어 서술어('~더 냅니다', '~다 버립니다', '~백만 원 날립니다', '~안 보입니다', '~전기세만 샙니다') 또는 자연스러운 의문형 서술어('~왜 더 비싸질까요?')로 끝맺는다.",
-            "[ad-hook-system + copy-that-sells (4 U's & 매트릭스 다양성)] '모르고 사면 후회합니다', '확인할 4가지' 같은 추상적 협박 상투구를 금지하고, 대본 본문이 실제로 증명하는 구체 수치·현장 장면으로 ①견적착시·추가금 ②폐기·여름고장 ③철거불가·중복지출 ④전기세누수·찜통매장 ⑤진열실패·손님이탈 5대 손실 지렛대를 서로 다른 문장 구조로 펼친다.",
-            "[youtube-long-form (CHAIN) + INDEX] 호칭은 반드시 '대표님'만 쓰며('사장님' 금지), 자사명('한성쇼케이스')·채널 꼬리표('쇼케이스 클래스', 'EP.01')·허위 창작 숫자 없이 핵심 장비 키워드를 자연스럽게 녹인다.",
+            "[ad-loss-aversion (전망이론 손실회피)] '좋아진다'보다 '모르고 사면 무엇을 잃는가(생돈 더 깨짐·백만 원 날림·한 번 들이면 무거워 못 바꿈·첫 여름에 반찬/고기 다 버림·에어컨 틀어도 전기세만 샘)'를 짚되, **왜 그런지 세부 부품 정답(부가세·열선·자동닫힘·콤프레셔·배관비)은 제목에서 숨겨 클릭할 궁금증을 남긴다.**",
+            "[human-tone-writing (진짜 사람 구어체 · AI 카피 냄새 제로)] ① 한 호흡 한 문장(20~35자)으로 툭 던진다. ② 자문자답 2문장('~하려고요? ~합니다'), 가짜 상황극 따옴표('''1년 보증 있죠?'''), 가운뎃점('·'), 쉼표 2절 짜깁기, 번역투('~빠졌으면'), 문학체('손님은 그냥 돌아섭니다') 전면 금지. ③ 명사형 끝맺음('~순간', '~일', '~조건', '~기능', '~이유') 금지, 자연스러운 입말 서술어('~깨집니다', '~날아갑니다', '~바꿀 수도 없습니다', '~다 버립니다', '~차이 날까요?')로 끝맺는다.",
+            "[youtube-long-form (CHAIN) + INDEX] 호칭은 '대표님'('사장님' 금지), 자사명('한성쇼케이스')·채널 꼬리표·허위 창작 숫자 금지, 장비 키워드 필수 포함.",
         ],
     },
     "thumbnail": {
@@ -285,7 +294,7 @@ def _extract_skill_framework_digest(body: str, max_chars: int = 700, skill_name:
         kept = [
             sec.strip()
             for sec in sections
-            if sec.strip() and any(k in sec.splitlines()[0] for k in ("규칙", "명사형 끝맺음"))
+            if sec.strip() and any(k in sec.splitlines()[0] for k in ("규칙", "명사형 끝맺음", "유튜브 제목 AI"))
         ]
         txt = "\n".join(kept).replace("사장님", "대표님")
         return txt[:max_chars]
@@ -460,19 +469,53 @@ def is_noun_ending_title(text: str) -> bool:
     return True
 
 
-def evaluate_loss_aversion_and_hook(text: str) -> dict[str, Any]:
-    """제목·썸네일 문구에 전망이론 손실회피(Loss Aversion)와 구어 서술어 후킹이 탑재되었는지 판별한다."""
+def detect_ai_title_smells(text: str, keyword: str = "", allow_hint: str = "") -> list[str]:
+    """유튜브 제목에서 사람이 아닌 AI 카피라이터 냄새가 나는 요소들을 코드로 정밀 탐지한다."""
+    t = str(text or "").strip()
+    if not t:
+        return ["빈 제목"]
+    smells: list[str] = []
+    # 1) 자문자답 2문장 ('~찍으려고요? ~냅니다', '~충분할까요? ~돌아섭니다')
+    if re.search(r"\?\s*[가-힣A-Za-z0-9'\"“”]", t):
+        smells.append("자문자답 2문장 구조")
+    # 2) 가운뎃점(·) 또는 슬래시(/) 사양 나열 ('하차비·배관비')
+    if "·" in t or "/" in t:
+        smells.append("가운뎃점·슬래시 사양 나열")
+    # 3) 가짜 대사 상황극 따옴표 (6자 이상 문장형 인용구: "'1년 보증 있죠?'", "'부가세는 별도입니다'")
+    if re.search(r"['“”\"][^'“”\"]{6,}['“”\"]", t):
+        smells.append("작위적 대사 따옴표")
+    # 4) AI 번역투·문학소녀·홈쇼핑 어투
+    if AI_TITLE_SMELL_RE.search(t):
+        smells.append("AI 번역투·과장 문어체")
+    # 5) 세부 부품·회계 정답 스포일러 (주제 키워드나 사용자 요청 힌트에 없는 세부 용어를 제목에 노출)
+    ctx_allow = f"{keyword or ''} {allow_hint or ''}"
+    for m in TITLE_TECH_SPOILER_RE.finditer(t):
+        tok = m.group(0)
+        if re.sub(r"\s+", "", tok) not in re.sub(r"\s+", "", ctx_allow):
+            smells.append(f"본론 세부사양 스포일러({tok})")
+            break
+    # 6) 쉼표로 쪼갠 장황한 2절 설명문 (37자 초과 + 쉼표 포함, 또는 전체 40자 초과)
+    if ("," in t and len(t) > 36) or len(t) > 40:
+        smells.append("한 호흡 초과 설명충 장문")
+    return smells
+
+
+def evaluate_loss_aversion_and_hook(text: str, keyword: str = "") -> dict[str, Any]:
+    """제목·썸네일 문구에 전망이론 손실회피(Loss Aversion)와 사람 구어체가 자연스럽게 살아있는지 판별한다."""
     t = str(text or "").strip()
     has_loss = bool(LOSS_AVERSION_RE.search(t))
     has_hook = bool(STRONG_HOOK_RE.search(t))
     is_dry = bool(DRY_TEXTBOOK_RE.search(t)) and not has_loss
     is_cliche = bool(CLICHE_TITLE_RE.search(t))
     is_noun_end = is_noun_ending_title(t)
+    ai_smells = detect_ai_title_smells(t, keyword=keyword)
     passed = (has_loss or has_hook) and not is_dry
-    if has_loss and has_hook and not is_noun_end and not is_cliche:
-        badge = "🔥 손실회피+강력후킹"
-    elif has_loss:
+    if has_loss and has_hook and not is_noun_end and not is_cliche and not ai_smells:
+        badge = "🔥 손실회피+사람구어"
+    elif has_loss and not ai_smells:
         badge = "💸 손실회피 타격"
+    elif has_loss:
+        badge = "⚠ 손실회피(AI투 주의)"
     elif has_hook:
         badge = "⚡ 호기심·반전 후킹"
     else:
@@ -483,6 +526,7 @@ def evaluate_loss_aversion_and_hook(text: str) -> dict[str, Any]:
         "is_dry_textbook": is_dry,
         "is_cliche": is_cliche,
         "is_noun_ending": is_noun_end,
+        "ai_smells": ai_smells,
         "passed": passed,
         "badge": badge,
     }
@@ -538,9 +582,10 @@ def score_and_filter_titles_with_skills(
     forbid_used: bool = True,
     previous_titles: list[str] | None = None,
     target_count: int = 5,
+    angle_hint: str = "",
 ) -> list[dict[str, Any]]:
-    """`hook-writer` + `caption-writer` + `contrarian-and-opinion` + `INDEX` 카피라이팅 기준을
-    Python 코드로 실행해 뻔한 양산형 상투구와 이전 후보 중복을 걸러내고, 문장 구조가 서로 다른 고클릭 제목만 선별한다."""
+    """전망이론 손실회피 + `human-tone-writing`(한 호흡 구어·명사형 끝맺음 금지·AI 냄새 차단) 기준을
+    Python 코드로 실행해 AI 설명충 문장·자문자답·사양 스포일러·상투구를 걸러내고 진짜 사람 말투 제목만 선별한다."""
     kw_tokens = [w for w in re.split(r"\s+", (keyword or "정육쇼케이스").strip()) if len(w) >= 2]
     primary_stem = kw_tokens[0].replace(" ", "") if kw_tokens else "쇼케이스"
     prev_token_sets = [_title_novelty_tokens(pt, keyword) for pt in (previous_titles or []) if str(pt).strip()]
@@ -570,29 +615,29 @@ def score_and_filter_titles_with_skills(
             continue
         seen.add(norm_key)
 
-        hk = evaluate_loss_aversion_and_hook(clean)
-        score = 58
+        hk = evaluate_loss_aversion_and_hook(clean, keyword=keyword)
+        ai_smells = detect_ai_title_smells(clean, keyword=keyword, allow_hint=angle_hint)
+        has_ai_smell = bool(ai_smells)
+        score = 60
         notes: list[str] = []
         if hk["has_loss_aversion"]:
-            score += 24
-            notes.append("전망이론 손실회피 타격")
+            score += 22
+            notes.append("손실회피 타격")
         else:
             score -= 22
             notes.append("손실회피 부재 감점")
         if hk["has_hook"]:
-            score += 9
-            notes.append("스크롤 정지 훅")
+            score += 8
+            notes.append("호기심 오픈루프")
         if hk["is_dry_textbook"] or not hk["passed"]:
             score -= 22
             notes.append("평이한 나열형 감점")
 
-        # 양산형 상투구 감점 ('확인할 4가지', '~벌어지는 일', '~뒤집히는 순간', '모르고 사면 후회합니다' 등)
         is_cliche = bool(hk["is_cliche"])
         if is_cliche:
             score -= 26
             notes.append("상투적 양산형 감점")
 
-        # human-tone-writing: AI 특유의 명사형 끝맺음('~순간', '~일', '~조건', '~기능', '~이유', '~것' 등) 강력 감점
         is_noun_end = bool(hk["is_noun_ending"])
         if is_noun_end:
             score -= 22
@@ -601,7 +646,13 @@ def score_and_filter_titles_with_skills(
             score += 8
             notes.append("구어 서술어 완결")
 
-        # 대조 상투구('~가 아니라 ~') 및 금지 문장부호 감점
+        if has_ai_smell:
+            score -= 18 * len(ai_smells)
+            notes.append("AI투 감점(" + ",".join(ai_smells[:2]) + ")")
+        else:
+            score += 10
+            notes.append("자연스러운 한 호흡 구어")
+
         if re.search(r"(가|이)\s*아니라\s|이\s*아닌\s", clean) or any(p in clean for p in ("—", "…", "~")):
             score -= 20
             notes.append("AI 대조어·금지부호 감점")
@@ -619,21 +670,16 @@ def score_and_filter_titles_with_skills(
             notes.append("장비 검색어 누락 감점")
         if not starts_with_kw and has_kw:
             score += 4
-            notes.append("비정형 선두 훅")
-
-        # 구체 숫자·단위(4 U's Ultra-specific) 또는 현장 대사·의문형 가점
-        if re.search(r"\d+|백만|수십만|열\s*평|여섯\s*자|한여름|장마철", clean):
-            score += 4
-            notes.append("구체 수치·상황 타격")
-        if "?" in clean or re.search(r"['“”\"]", clean):
-            score += 3
-            notes.append("현장감·궁금증 유발")
+            notes.append("자연스러운 어순")
 
         ln = len(clean)
-        if 18 <= ln <= 46:
-            score += 4
-        elif ln > 54:
-            score -= 8
+        if 20 <= ln <= 36 and "," not in clean:
+            score += 8
+            notes.append("한 호흡 단문(20~36자)")
+        elif 18 <= ln <= 39:
+            score += 3
+        elif ln > 40:
+            score -= 14
 
         nov_tokens = _title_novelty_tokens(clean, keyword)
         max_prev_ov = max((_jaccard_overlap(nov_tokens, ps) for ps in prev_token_sets), default=0.0)
@@ -644,34 +690,36 @@ def score_and_filter_titles_with_skills(
             score -= 10
 
         mech = classify_title_hook_mechanism(clean, fallback_idx=idx)
-        is_cond_comma = bool(re.search(r"면,\s*", clean))
+        is_cond_comma = bool(re.search(r",\s*", clean))
         pool.append({
             "title": clean,
             "mechanism": mech,
             "copy_badge": hk["badge"],
             "has_loss_aversion": hk["has_loss_aversion"],
             "is_noun_ending": is_noun_end,
+            "ai_smells": ai_smells,
             "hook_passed": hk["passed"],
             "seo_front": seo_front,
-            "score": max(20, min(100, score)),
+            "score": max(15, min(100, score)),
             "skill_notes": notes,
             "_nov_tokens": nov_tokens,
             "_starts_kw": starts_with_kw,
             "_has_kw": has_kw,
             "_cond_comma": is_cond_comma,
+            "_has_ai_smell": has_ai_smell,
             "_arch": mech,
             "_is_cliche": is_cliche,
             "_is_noun_end": is_noun_end,
         })
 
-    # 정렬: ① 상투구 아님 → ② 손실회피 탑재 → ③ 서술어 완결 → ④ 장비 키워드 포함 → ⑤ 총점 순
+    # 정렬: ① 상투구 아님 → ② AI 냄새 0건 → ③ 손실회피 탑재 → ④ 서술어 완결 → ⑤ 장비 키워드 포함 → ⑥ 총점 순
     pool.sort(
         key=lambda x: (
             0 if x.get("_is_cliche") else 1,
+            0 if x.get("_has_ai_smell") else 1,
             1 if x.get("has_loss_aversion") else 0,
             0 if x.get("_is_noun_end") else 1,
             1 if x.get("_has_kw") else 0,
-            1 if x.get("hook_passed") else 0,
             x.get("score", 0),
         ),
         reverse=True,
@@ -679,19 +727,19 @@ def score_and_filter_titles_with_skills(
     selected: list[dict[str, Any]] = []
     used_archs: set[str] = set()
     kw_start_cnt = 0
-    cond_comma_cnt = 0
+    comma_cnt = 0
 
-    # 1차(최우선): 손실회피 + 서술어 완결 + 장비키워드 포함 + 비상투구 후보를 5대 손실 메커니즘별로 1개씩 선발 ('~면,' 문형 편중 최대 2개 제한)
+    # 1차(최우선): AI 냄새 0건 + 손실회피 + 서술어 완결 + 장비키워드 포함 + 비상투구 후보를 5대 손실 지렛대별로 선발
     for cand in pool:
         if len(selected) >= target_count:
             break
-        if cand["_is_cliche"] or cand["_is_noun_end"] or not cand["has_loss_aversion"] or not cand["_has_kw"]:
+        if cand["_is_cliche"] or cand["_has_ai_smell"] or cand["_is_noun_end"] or not cand["has_loss_aversion"] or not cand["_has_kw"]:
             continue
         if cand["_arch"] in used_archs:
             continue
         if cand["_starts_kw"] and kw_start_cnt >= 2 and len(pool) > target_count:
             continue
-        if cand["_cond_comma"] and cond_comma_cnt >= 2 and len(pool) > target_count:
+        if cand["_cond_comma"] and comma_cnt >= 1 and len(pool) > target_count:
             continue
         if any(_jaccard_overlap(cand["_nov_tokens"], s["_nov_tokens"]) >= 0.48 for s in selected):
             continue
@@ -700,17 +748,17 @@ def score_and_filter_titles_with_skills(
         if cand["_starts_kw"]:
             kw_start_cnt += 1
         if cand["_cond_comma"]:
-            cond_comma_cnt += 1
+            comma_cnt += 1
 
-    # 2차: 아키타입 중복 제한만 풀고 손실회피 + 서술어 완결 + 장비키워드 포함 후보 채우기
+    # 2차: 아키타입 제한만 풀고 AI 냄새 0건 + 손실회피 + 서술어 완결 + 장비키워드 포함 후보 우선 선발
     for cand in pool:
         if len(selected) >= target_count:
             break
-        if cand in selected or cand["_is_cliche"] or cand["_is_noun_end"] or not cand["has_loss_aversion"] or not cand["_has_kw"]:
+        if cand in selected or cand["_is_cliche"] or cand["_has_ai_smell"] or cand["_is_noun_end"] or not cand["has_loss_aversion"] or not cand["_has_kw"]:
             continue
-        if cand["_starts_kw"] and kw_start_cnt >= 2 and len(pool) > target_count:
+        if cand["_starts_kw"] and kw_start_cnt >= 3 and len(pool) > target_count:
             continue
-        if cand["_cond_comma"] and cond_comma_cnt >= 2 and len(pool) > target_count:
+        if cand["_cond_comma"] and comma_cnt >= 1 and len(pool) > target_count:
             continue
         if any(_jaccard_overlap(cand["_nov_tokens"], s["_nov_tokens"]) >= 0.48 for s in selected):
             continue
@@ -718,9 +766,19 @@ def score_and_filter_titles_with_skills(
         if cand["_starts_kw"]:
             kw_start_cnt += 1
         if cand["_cond_comma"]:
-            cond_comma_cnt += 1
+            comma_cnt += 1
 
-    # 3차(안전 폴백): 비상투구 후보 중 소재 중복 없는 순으로 채우기
+    # 2차-B: 어순 제한까지 풀고 AI 냄새 0건 + 손실회피 + 서술어 완결 후보를 AI투 후보보다 무조건 먼저 선발
+    for cand in pool:
+        if len(selected) >= target_count:
+            break
+        if cand in selected or cand["_is_cliche"] or cand["_has_ai_smell"] or cand["_is_noun_end"] or not cand["has_loss_aversion"]:
+            continue
+        if any(_jaccard_overlap(cand["_nov_tokens"], s["_nov_tokens"]) >= 0.55 for s in selected):
+            continue
+        selected.append(cand)
+
+    # 3차(안전 폴백): 비상투구 후보 중 점수 순으로 채우기
     for cand in pool:
         if len(selected) >= target_count:
             break
@@ -745,6 +803,7 @@ def score_and_filter_titles_with_skills(
         it.pop("_starts_kw", None)
         it.pop("_has_kw", None)
         it.pop("_cond_comma", None)
+        it.pop("_has_ai_smell", None)
         it.pop("_arch", None)
         it.pop("_is_cliche", None)
         it.pop("_is_noun_end", None)

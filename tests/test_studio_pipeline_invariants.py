@@ -95,20 +95,31 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
             self.assertTrue(SK.is_noun_ending_title(bt), f"Expected noun-ending True for: {bt}")
 
         sharp_loss_titles = [
-            "'운반·하차비는 별도예요' 제일 싼 반찬쇼케이스 골랐다가 설치 날 돈을 더 냅니다",
-            "8월 폭염에 반찬쇼케이스 멈추면? 이 조건 빼먹었다가 새벽에 만든 반찬 다 버립니다",
-            "인테리어 목공 끝난 뒤 반찬쇼케이스 부르면 앉은자리에서 백만 원 날립니다",
-            "열 평 가게에 내치형 반찬쇼케이스 잘못 들이면 여름 내내 에어컨 전기세만 샙니다",
-            "'앞문만 열선 넣었습니다' 반찬쇼케이스 사양서 한 줄 놓치면 장마철 내내 반찬이 안 보입니다",
+            "반찬쇼케이스 제일 싼 데서 계약했다가 설치 날 돈 더 깨집니다",
+            "반찬쇼케이스 이거 안 물어보고 사면 첫 여름에 반찬 다 버립니다",
+            "인테리어 다 해놓고 반찬쇼케이스 찾으면 백만 원 그냥 날아갑니다",
+            "반찬쇼케이스 잘못 들이면 에어컨 아무리 틀어도 전기세만 샙니다",
+            "반찬쇼케이스 모양만 보고 샀다가 무거워서 바꿀 수도 없습니다",
         ]
         for st in sharp_loss_titles:
             self.assertFalse(SK.is_noun_ending_title(st), f"Expected predicate ending False for: {st}")
+            self.assertEqual(SK.detect_ai_title_smells(st, keyword="반찬쇼케이스"), [], f"Unexpected AI smell in: {st}")
 
-        mixed = bland_ep02_titles + ["반찬쇼케이스 모르고 사면 후회합니다"] + sharp_loss_titles
+        ai_smelly_titles = [
+            "제일 싼 견적에 도장 찍으려고요? 반찬쇼케이스 부가세 빠졌으면 설치 날 더 냅니다",
+            "'1년 보증 있죠?' 쇼케이스 콤프레셔 빠졌으면 8월에 반찬 다 버립니다",
+            "자동 닫힘 빠진 쇼케이스, 손님이 덜 닫은 문틈으로 전기요금이 매일 샙니다",
+            "앞문만 열선이면 충분할까요? 옆유리 뿌연 쇼케이스 앞에서 손님은 그냥 돌아섭니다",
+            "본체값 제일 싼 반찬쇼케이스, 하차비·배관비 붙으면 왜 총액은 더 비싸질까요?",
+        ]
+        for at in ai_smelly_titles:
+            self.assertTrue(bool(SK.detect_ai_title_smells(at, keyword="반찬쇼케이스")), f"Expected AI smell caught for: {at}")
+
+        mixed = bland_ep02_titles + ai_smelly_titles + ["반찬쇼케이스 모르고 사면 후회합니다"] + sharp_loss_titles
         scored = SK.score_and_filter_titles_with_skills(mixed, keyword="반찬쇼케이스", target_count=5)
         picked = [x["title"] for x in scored]
         self.assertEqual(set(picked), set(sharp_loss_titles))
-        self.assertTrue(all(x["has_loss_aversion"] and not x["is_noun_ending"] for x in scored))
+        self.assertTrue(all(x["has_loss_aversion"] and not x["is_noun_ending"] and not x["ai_smells"] for x in scored))
 
 
 if __name__ == "__main__":

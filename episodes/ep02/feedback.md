@@ -57,3 +57,7 @@
 ## 2026-12-02 21:01 · 전망이론 손실회피 마케팅 스킬(ad-loss-aversion·ad-hook-system·copy-that-sells·human-tone-writing)로 제목 5안 새로 생성
 손실회피 라운드 #4
 - 처리: 대기
+
+## 2026-12-02 21:13 · 전망이론 손실회피 마케팅 스킬(ad-loss-aversion·ad-hook-system·copy-that-sells·human-tone-writing)로 제목 5안 새로 생성
+손실회피 라운드 #5
+- 처리: 대기
