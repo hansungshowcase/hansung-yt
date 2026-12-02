@@ -845,14 +845,23 @@ def _render_create_form_card(preselect_rel=""):
         </div>
         <div class="drv-grid" style="margin-top:10px">{drv_grid_html}</div>
 
-        <div class="r2" style="margin-top:16px;padding-top:14px;border-top:1px solid #282c36">
-          <div>
-            <label style="font-weight:900;font-size:18px;color:#D4F25A">② 키워드</label>
-            <input type="text" id="new_kw" placeholder="예: 정육평대 쇼케이스 구매 체크리스트" required>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #282c36">
+          <div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap">
+            <span class="muted" style="font-size:13.5px;font-weight:800;margin-right:4px">💡 추천 키워드 클릭 선택:</span>
+            {"".join(
+                f"<button type='button' class='sm' style='min-height:30px;font-size:13px;padding:0 10px' onclick='document.getElementById(\"new_kw\").value={esc(json.dumps(kw, ensure_ascii=False), True)}'>{esc(kw)}</button>"
+                for kw, _ in G.AUTO_TOPIC_POOL
+            )}
           </div>
-          <div>
-            <label style="font-weight:900;font-size:18px;color:#D4F25A">③ 간략한 내용 (어떤 내용으로 할지)</label>
-            <input type="text" id="new_notes" placeholder="예: 직냉식·간냉식 차이, 쇼윙/보관 구분, 꼭 필요한 제품만 구매, 기성 사이즈, 조명 추천, AS와 공장 방문">
+          <div class="r2">
+            <div>
+              <label style="font-weight:900;font-size:18px;color:#D4F25A">② 키워드 (주제만 적으셔도 EP01 컨펌 원고 퀄리티로 자동 완성됩니다)</label>
+              <input type="text" id="new_kw" placeholder="예: 정육쇼케이스 직냉식 vs 간냉식 어떤 매장에 맞을까" required>
+            </div>
+            <div>
+              <label style="font-weight:900;font-size:18px;color:#D4F25A">③ 추가 메모 <span class="muted" style="font-weight:600;font-size:14px">(선택 — 비워두셔도 자동 설계)</span></label>
+              <input type="text" id="new_notes" placeholder="비워두셔도 되며, 특별히 강조하고 싶은 내용만 간단히 적어 주세요">
+            </div>
           </div>
         </div>
 
@@ -862,10 +871,10 @@ def _render_create_form_card(preselect_rel=""):
             <button type="button" class="sm" onclick="document.getElementById('new_files').click()">+ 내 컴퓨터 영상 추가</button>
             <label class="row" style="gap:7px;cursor:pointer;font-size:15px;color:#D4F25A;font-weight:800">
               <input type="checkbox" id="new_full_auto">
-              <span>🚀 생성 완료 시 자동 컨펌 → 8단계 편집 → 업로드까지 풀 자동 실행</span>
+              <span>🚀 생성 완료 시 자동 컨펌 → 최종 영상 편집 → 업로드까지 풀 자동 실행</span>
             </label>
           </div>
-          <button type="submit" id="btn_create_ep" class="pri" style="min-height:56px;font-size:19px;padding:0 28px">✨ 마케팅 스킬로 제목 · 썸네일 문구 3개 · 대본 만들기 →</button>
+          <button type="submit" id="btn_create_ep" class="pri" style="min-height:56px;font-size:19px;padding:0 28px">✨ 컨펌 기준 원고 · 제목 · 썸네일 자동 생성 →</button>
         </div>
       </form>
     </div>
