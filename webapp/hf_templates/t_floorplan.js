@@ -19,10 +19,12 @@ function build(root, p, beats, tl, H){
     var ngCase = H.add(ngCard, 'img', '');
     ngCase.src = 'assets/p94_0.png'; H.preload('p94_0.png');
     ngCase.style.cssText = 'position:absolute;left:22px;top:52px;width:398px;height:auto;opacity:0.78';
+    var isMeat = (p.isMeat !== false);
+    var pileSrc = isMeat ? 'vault_meat_cartons.png' : (p.heroImg || 'macro_glass_shelf.jpg');
     var pileImg = H.add(ngCard, 'img', 'ghost', null, 'pile');
-    pileImg.src = 'assets/vault_meat_cartons.png'; H.preload('vault_meat_cartons.png');
+    pileImg.src = 'assets/' + pileSrc; H.preload(pileSrc);
     pileImg.style.cssText = 'position:absolute;left:74px;top:44px;width:280px;height:165px;object-fit:contain;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
-    var ngBadge = H.add(ngCard, 'div', 'hud-pill red', '✕ 비효율: 진열장에 박스·덩어리 적재');
+    var ngBadge = H.add(ngCard, 'div', 'hud-pill red', '✕ 비효율: 진열장에 박스·재고 적재');
     ngBadge.style.cssText = 'left:14px;top:10px;font-size:20px;padding:5px 14px';
 
     /* 정석 Zone 1: 전면 대면형 쇼케이스 스포트라이트 브래킷 */
@@ -47,7 +49,7 @@ function build(root, p, beats, tl, H){
     var fridgeCut = H.add(okBack, 'img', '');
     fridgeCut.src = 'assets/p103_0.png'; H.preload('p103_0.png');
     fridgeCut.style.cssText = 'position:absolute;left:28px;top:74px;width:190px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
-    var bPill = H.add(okBack, 'div', 'hud-pill green', '✓ 뒤쪽 업소용 스텐 냉장고: 원육·박스 보관');
+    var bPill = H.add(okBack, 'div', 'hud-pill green', isMeat ? '✓ 뒤쪽 업소용 스텐 냉장고: 원육·박스 보관' : '✓ 뒤쪽 업소용 스텐 냉장고: 식자재·박스 보관');
     bPill.style.cssText = 'left:28px;top:22px;font-size:22px';
 
     /* 역할 분리 이동 궤적 화살표 */

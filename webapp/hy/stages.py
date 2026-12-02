@@ -287,7 +287,7 @@ def check_ready(ep, num):
         md = E.read_script(ep)
         if not E.dialogue_chars(md):
             return False, "대본에서 읽을 대사를 찾지 못했습니다."
-        model_lbl = C.TTS_FREE_MODEL if dt.date.today() <= C.TTS_FREE_UNTIL else "heygen-voice-1 (유료 승인됨)"
+        model_lbl = f"{C.TTS_FREE_MODEL} 우선 · 자동 폴백"
         return True, f"대본 {E.dialogue_chars(md):,}자 · 섹션별 목소리 녹음 준비 완료 ({model_lbl})"
     if num == 4:
         cuts_dir = w / "cuts"
@@ -2010,7 +2010,7 @@ def _run_stage_impl(ep, num, log):
             hkey = C.cred_get("heygen", "api")
             if not hkey:
                 raise RuntimeError("HeyGen API 키(heygen/api)를 조회하지 못했습니다.")
-            model_name = C.TTS_FREE_MODEL if dt.date.today() <= C.TTS_FREE_UNTIL else "heygen-voice-1"
+            model_name = C.TTS_FREE_MODEL
 
             # 섹션 사이 0.55초 무음 파일 생성
             pause_wav = tts_dir / "pause_055.wav"
@@ -2021,30 +2021,47 @@ def _run_stage_impl(ep, num, log):
                 check=True, env=C.env(), creationflags=flags
             )
 
+            from concurrent.futures import ThreadPoolExecutor
+
+            valid_secs = [sec for sec in sections if sec.get("dialogue")]
+            missing_secs = [
+                sec for sec in valid_secs
+                if not (tts_dir / f"sec_{sec['idx']+1:02d}.wav").exists()
+                or _probe_duration(tts_dir / f"sec_{sec['idx']+1:02d}.wav") < 1.0
+            ]
+            if missing_secs:
+                _update_stage(ep, 3, msg=f"로직남 목소리 병렬 생성 중 (총 {len(missing_secs)}개 파트 · 무료 모델 우선)...")
+
+                def _synth_one_sec(sec_item):
+                    sidx_i = sec_item["idx"]
+                    dlg_i = sec_item["dialogue"]
+                    sec_wav_i = tts_dir / f"sec_{sidx_i+1:02d}.wav"
+                    raw_audio_i = tts_dir / f"sec_{sidx_i+1:02d}_raw.audio"
+                    log(f"[섹션 {sidx_i+1}/{len(sections)}] HeyGen 로직남 TTS 요청 중 ({len(dlg_i)}자)...")
+                    audio_bytes_i, rj_i = _request_heygen_tts_chunk(dlg_i, hkey, model_name)
+                    raw_audio_i.write_bytes(audio_bytes_i)
+                    C.write_json(tts_dir / f"sec_{sidx_i+1:02d}.tts.json", rj_i)
+                    subprocess.run(
+                        [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+                         "-i", str(raw_audio_i), "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(sec_wav_i)],
+                        check=True, env=C.env(), creationflags=flags
+                    )
+                    raw_audio_i.unlink(missing_ok=True)
+                    return sidx_i
+
+                with ThreadPoolExecutor(max_workers=3) as tts_ex:
+                    for fut in [tts_ex.submit(_synth_one_sec, s_it) for s_it in missing_secs]:
+                        done_sidx = fut.result()
+                        _update_stage(ep, 3, msg=f"로직남 목소리 생성 완료 ({done_sidx+1}/{len(sections)} 파트)...")
+
             section_timings = []
             concat_wavs = []
             cur_sec = 0.0
 
-            for sec in sections:
+            for sec in valid_secs:
                 sidx = sec["idx"]
                 dlg = sec["dialogue"]
-                if not dlg:
-                    continue
                 sec_wav = tts_dir / f"sec_{sidx+1:02d}.wav"
-                raw_audio_f = tts_dir / f"sec_{sidx+1:02d}_raw.audio"
-                if not sec_wav.exists() or _probe_duration(sec_wav) < 1.0:
-                    _update_stage(ep, 3, msg=f"로직남 목소리 생성 중 ({sidx+1}/{len(sections)} 파트 · {sec['heading'][:16]})...")
-                    log(f"[섹션 {sidx+1}/{len(sections)}] HeyGen 로직남 TTS 요청 중 ({len(dlg)}자)...")
-                    audio_bytes, rj = _request_heygen_tts_chunk(dlg, hkey, model_name)
-                    raw_audio_f.write_bytes(audio_bytes)
-                    C.write_json(tts_dir / f"sec_{sidx+1:02d}.tts.json", rj)
-                    subprocess.run(
-                        [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
-                         "-i", str(raw_audio_f), "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(sec_wav)],
-                        check=True, env=C.env(), creationflags=flags
-                    )
-                    raw_audio_f.unlink(missing_ok=True)
-
                 dur = _probe_duration(sec_wav)
                 section_timings.append({
                     "section_idx": sidx,
@@ -2124,26 +2141,39 @@ def _run_stage_impl(ep, num, log):
         files = sorted(list(cuts_dir.glob("*.mov")) + list(cuts_dir.glob("*.mp4")))
         if not files:
             raise RuntimeError("work/cuts/ 에 변환할 파일이 없습니다.")
+        from concurrent.futures import ThreadPoolExecutor
+
         clip_modes = {}
         hdr_cnt, sdr_cnt = 0, 0
-        for idx, f in enumerate(files):
-            dst = sdr_dir / f"{f.stem}_sdr.mp4"
-            is_hdr = _is_hdr_video(f)
-            vf_use = HDR_TO_SDR_FILTER if is_hdr else SDR_GRADE_FILTER
-            mode_lbl = "HDR(HLG/BT.2020)→SDR BT.709" if is_hdr else "SDR 원본 미세 보정"
-            if is_hdr:
-                hdr_cnt += 1
-            else:
-                sdr_cnt += 1
-            clip_modes[f.name] = mode_lbl
-            _update_stage(ep, 4, msg=f"실물 영상 색보정 진행 중 ({idx+1}/{len(files)} 클립 · {f.name})...")
-            log(f"[{idx+1}/{len(files)}] {mode_lbl}: {f.name} -> {dst.name}")
-            subprocess.run(
-                [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(f),
-                 "-vf", vf_use, "-c:v", "libx264", "-crf", "18", "-preset", "fast",
-                 "-an", str(dst)],
-                check=True, env=C.env(), creationflags=flags
-            )
+        enc_sdr = C.h264_enc_args(cq=18)
+
+        def _grade_one_clip(idx_and_f):
+            idx_c, f_c = idx_and_f
+            dst_c = sdr_dir / f"{f_c.stem}_sdr.mp4"
+            is_hdr_c = _is_hdr_video(f_c)
+            vf_use_c = HDR_TO_SDR_FILTER if is_hdr_c else SDR_GRADE_FILTER
+            mode_lbl_c = "HDR(HLG/BT.2020)→SDR BT.709" if is_hdr_c else "SDR 원본 미세 보정"
+            log(f"[{idx_c+1}/{len(files)}] {mode_lbl_c}: {f_c.name} -> {dst_c.name}")
+            cmd_c = [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(f_c), "-vf", vf_use_c] + enc_sdr + ["-an", str(dst_c)]
+            r_c = subprocess.run(cmd_c, capture_output=True, env=C.env(), creationflags=flags)
+            if r_c.returncode != 0 and "h264_nvenc" in enc_sdr:
+                subprocess.run(
+                    [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(f_c),
+                     "-vf", vf_use_c, "-c:v", "libx264", "-crf", "18", "-preset", "fast", "-an", str(dst_c)],
+                    check=True, env=C.env(), creationflags=flags
+                )
+            elif r_c.returncode != 0:
+                raise subprocess.CalledProcessError(r_c.returncode, cmd_c, output=r_c.stdout, stderr=r_c.stderr)
+            return f_c.name, is_hdr_c, mode_lbl_c
+
+        _update_stage(ep, 4, msg=f"실물 영상 {len(files)}개 클립 색보정 가속 처리 중...")
+        with ThreadPoolExecutor(max_workers=2) as sdr_ex:
+            for fname_c, is_hdr_c, mode_lbl_c in sdr_ex.map(_grade_one_clip, enumerate(files)):
+                clip_modes[fname_c] = mode_lbl_c
+                if is_hdr_c:
+                    hdr_cnt += 1
+                else:
+                    sdr_cnt += 1
         color_spec = {
             "skill": "platform-specs-and-validation · ai-image-editing",
             "auto_detect": True,
@@ -2861,17 +2891,31 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     _write_dalbee_ass_from_srt(srt_p, ass_p, fontsize_pt=sub_fontsize, margin_v=sub_margin_v)
     vf_final = "ass='narration.ass':fontsdir='fonts',fps=30,format=yuv420p"
     max_vid_kbps = min(2200, max(950, int((86 * 8 * 1024) / max(60.0, vis_dur)) - 196))
-    log(f"최종 final.mp4 (순흑색 박스 Pretendard Bold 자막 + 로직남 음성 + 1920×1080 30fps · {max_vid_kbps}kbps) 인코딩 중...")
-    subprocess.run(
-        [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
-         "-i", str(raw_visual_mp4), "-i", str(mixed_audio),
-         "-map", "0:v:0", "-map", "1:a:0",
-         "-vf", vf_final,
-         "-c:v", "libx264", "-preset", "fast", "-crf", "20",
-         "-maxrate", f"{max_vid_kbps}k", "-bufsize", f"{max_vid_kbps * 2}k",
-         "-c:a", "copy", str(final_mp4)],
-        check=True, cwd=str(w), env=C.env(), creationflags=flags
-    )
+    enc_final = C.h264_enc_args(cq=20, maxrate_kbps=max_vid_kbps)
+    enc_label = "NVENC GPU" if "h264_nvenc" in enc_final else "libx264"
+    log(f"최종 final.mp4 (순흑색 박스 Pretendard Bold 자막 + 로직남 음성 + 1920×1080 30fps · {max_vid_kbps}kbps · {enc_label}) 인코딩 중...")
+    cmd_fin = [
+        C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+        "-i", str(raw_visual_mp4), "-i", str(mixed_audio),
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-vf", vf_final,
+        *enc_final,
+        "-c:a", "copy", str(final_mp4),
+    ]
+    r_fin = subprocess.run(cmd_fin, capture_output=True, cwd=str(w), env=C.env(), creationflags=flags)
+    if r_fin.returncode != 0 and "h264_nvenc" in enc_final:
+        subprocess.run(
+            [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+             "-i", str(raw_visual_mp4), "-i", str(mixed_audio),
+             "-map", "0:v:0", "-map", "1:a:0",
+             "-vf", vf_final,
+             "-c:v", "libx264", "-preset", "fast", "-crf", "20",
+             "-maxrate", f"{max_vid_kbps}k", "-bufsize", f"{max_vid_kbps * 2}k",
+             "-c:a", "copy", str(final_mp4)],
+            check=True, cwd=str(w), env=C.env(), creationflags=flags
+        )
+    elif r_fin.returncode != 0:
+        raise subprocess.CalledProcessError(r_fin.returncode, cmd_fin, output=r_fin.stdout, stderr=r_fin.stderr)
     final_dur = _probe_duration(final_mp4)
     try:
         refresh_section_previews_from_final(ep)

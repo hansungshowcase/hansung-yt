@@ -203,13 +203,15 @@ function build(root, p, beats, tl, H){
     }
   } else if(v === 'direct' || v === 'direct_frost'){
     /* 직냉식 실제 상부 노출 구리 냉각 코일 실사(p100_1.png) 해부 */
-    H.preload('p100_1.png'); H.preload('vault_hanwoo_macro.jpg'); H.preload('vault_frost_overlay.png');
+    var isMeat = (p.isMeat !== false);
+    var stripAsset = isMeat ? 'vault_hanwoo_macro.jpg' : (p.heroImg || 'macro_glass_shelf.jpg');
+    H.preload('p100_1.png'); H.preload(stripAsset); H.preload('vault_frost_overlay.png');
     var shD = H.add(stg, 'div', 'contact-shadow');
     shD.style.cssText = 'left:140px;top:566px;width:680px;height:56px';
 
-    /* 하부 선반 위 선홍빛 생고기 실사 트레이 합성 */
+    /* 하부 선반 위 진열 트레이 합성 */
     var meatStrip = H.add(stg, 'img', '');
-    meatStrip.src = 'assets/vault_hanwoo_macro.jpg';
+    meatStrip.src = 'assets/' + stripAsset;
     meatStrip.style.cssText = 'position:absolute;left:208px;top:318px;width:510px;height:96px;object-fit:cover;border-radius:8px;opacity:0.92';
 
     var dCase = H.add(stg, 'img', '');
@@ -243,7 +245,7 @@ function build(root, p, beats, tl, H){
       });
       var bNoWind = H.add(stg, 'div', 'hud-pill amber ghost', '팬 바람 0% (무풍 복사 냉각)', 'nowind');
       bNoWind.style.cssText = 'left:110px;top:20px';
-      var bMoist = H.add(stg, 'div', 'hud-pill green ghost', '✓ 생고기 표면 수분·육즙 윤기 그대로 유지', 'moist');
+      var bMoist = H.add(stg, 'div', 'hud-pill green ghost', isMeat ? '✓ 생고기 표면 수분·육즙 윤기 그대로 유지' : '✓ 진열 식재료 표면 수분·윤기 그대로 유지', 'moist');
       bMoist.style.cssText = 'left:465px;bottom:18px;transform:translateX(-50%);font-size:26px';
     } else {
       /* direct_frost (s20): 성에 결빙 실사 텍스처 확장 + 실제 컨트롤러 OFF 조작 매크로 */
@@ -262,13 +264,13 @@ function build(root, p, beats, tl, H){
       fWarn.style.cssText = 'left:465px;bottom:18px;transform:translateX(-50%);font-size:26px';
     }
   } else if(v === 'fan'){
-    /* 간냉식(s21): 실제 후면 타공 슬롯(macro_fan_slots.jpg) + 금속 팬 회전 + 랩 포장육 */
+    /* 간냉식(s21): 실제 후면 타공 슬롯(macro_fan_slots.jpg) + 금속 팬 회전 + 포장 진열 */
     var dimF = H.add(stg, 'div', '');
     dimF.style.cssText = 'position:absolute;inset:0;background:rgba(28,25,20,0.16)';
 
-    /* 선반 위 실제 랩 포장육 트레이 배치 */
+    var fanPackSrc = (p.isMeat !== false) ? 'real_pack_meat.jpg' : (p.heroImg || 'macro_glass_shelf.jpg');
     var pack1 = H.add(stg, 'img', '');
-    pack1.src = 'assets/real_pack_meat.jpg'; H.preload('real_pack_meat.jpg');
+    pack1.src = 'assets/' + fanPackSrc; H.preload(fanPackSrc);
     pack1.style.cssText = 'position:absolute;left:92px;top:375px;width:430px;height:195px;object-fit:cover;border-radius:14px;border:1.5px solid #151515;box-shadow:8px 8px 0 rgba(0,0,0,0.26)';
 
     /* 우측 상단 컷어웨이 냉각 팬 하우징 + 회전 금속 프로펠러 */

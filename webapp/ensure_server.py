@@ -41,14 +41,17 @@ def ensure_all():
     popen_kw = {"creationflags": DETACHED_FLAGS} if os.name == "nt" else {"start_new_session": True}
 
     if not _is_listening(PORT):
-        log_f = open(HERE / "logs" / "server.out.log", "ab")
-        err_f = open(HERE / "logs" / "server.err.log", "ab")
-        subprocess.Popen(
-            [pyw, "-X", "utf8", str(HERE / "server.py")],
-            cwd=str(HERE), env=env,
-            stdin=subprocess.DEVNULL, stdout=log_f, stderr=err_f,
-            **popen_kw,
-        )
+        with open(HERE / "logs" / "server.out.log", "ab") as log_f, open(HERE / "logs" / "server.err.log", "ab") as err_f:
+            subprocess.Popen(
+                [pyw, "-X", "utf8", str(HERE / "server.py")],
+                cwd=str(HERE), env=env,
+                stdin=subprocess.DEVNULL, stdout=log_f, stderr=err_f,
+                **popen_kw,
+            )
+        for _ in range(20):
+            if _is_listening(PORT):
+                break
+            time.sleep(0.25)
 
     if not _is_listening(GUARD_PORT):
         subprocess.Popen(

@@ -5,7 +5,8 @@ function build(root, p, beats, tl, H){
   var count = (p.panels || []).length;
   var W = count >= 3 ? 556 : 840, Ht = 472;
 
-  var meatHero = H.preload('vault_hanwoo_macro.jpg');
+  var isMeat = (p.isMeat !== false);
+  var meatHero = H.preload(isMeat ? 'vault_hanwoo_macro.jpg' : (p.heroImg || 'macro_glass_shelf.jpg'));
   var caseShelf = H.preload('p100_0.png');
   var shelfMacro = H.preload('macro_glass_shelf.jpg');
 
@@ -69,7 +70,7 @@ function build(root, p, beats, tl, H){
     col.style.gap = '16px';
     var stg = H.stage(col, W, Ht);
 
-    if(q.mode === 'shelf'){
+    if(q.mode === 'shelf' || !isMeat){
       /* 실제 3단 개별 LED 쇼케이스 실사 누끼(p100_0.png) + 선반별 광원 스윕 */
       var cvS = H.add(stg, 'canvas', ''); cvS.width = W; cvS.height = Ht;
       cvS.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';

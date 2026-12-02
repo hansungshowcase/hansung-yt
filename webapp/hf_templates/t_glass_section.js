@@ -11,7 +11,8 @@ function build(root, p, beats, tl, H){
   cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   var ctx = cv.getContext('2d');
 
-  var meatImg = H.preload('vault_hanwoo_macro.jpg');
+  var isMeat = (p.isMeat !== false);
+  var meatImg = H.preload(isMeat ? 'vault_hanwoo_macro.jpg' : (p.heroImg || 'macro_glass_shelf.jpg'));
   var glassMacro = H.preload('macro_pair_glass.jpg');
 
   /* 오프스크린 선명 원본 버퍼 & 김서림 블러 버퍼 */
@@ -182,7 +183,7 @@ function build(root, p, beats, tl, H){
     ctx.beginPath(); ctx.roundRect(gx + gw - 134, gy + 16, 114, 42, 8); ctx.fill();
     ctx.strokeStyle = '#151515'; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.fillStyle = '#3f5025'; ctx.font = '800 24px PT'; ctx.textAlign = 'center';
-    ctx.fillText('-1.5°C', gx + gw - 77, gy + 45);
+    ctx.fillText(isMeat ? '-1.5°C' : (p.tempLabel || '2.0°C'), gx + gw - 77, gy + 45);
     ctx.restore();
   });
 
@@ -193,7 +194,7 @@ function build(root, p, beats, tl, H){
     var bHumid = H.add(stg, 'div', 'hud-pill red ghost', '장마·여름 습기 충돌 → 이슬점 결로 발생', 'humid');
     bHumid.style.cssText = 'right:76px;top:20px';
     var bDew = H.add(stg, 'div', '', '', 'dew'); bDew.style.display = 'none';
-    var bHide = H.add(stg, 'div', 'hud-pill red ghost', '물방울·김서림으로 내부 진열 육류 식별 불가', 'hide');
+    var bHide = H.add(stg, 'div', 'hud-pill red ghost', isMeat ? '물방울·김서림으로 내부 진열 육류 식별 불가' : '물방울·김서림으로 내부 진열 상품 식별 불가', 'hide');
     bHide.style.cssText = 'left:50%;bottom:18px;transform:translateX(-50%);font-size:28px;padding:10px 28px';
   } else {
     var bDew2 = H.add(stg, 'div', '', '', 'dew'); bDew2.style.display = 'none';
@@ -204,7 +205,7 @@ function build(root, p, beats, tl, H){
     });
     var bHeat = H.add(stg, 'div', 'hud-pill amber ghost', '투명 미세 열선 가동 → 표면 습기 즉시 증발', 'heat');
     bHeat.style.cssText = 'right:72px;top:20px';
-    var bClear = H.add(stg, 'div', 'hud-pill green ghost', '유리 결로 0% · 선홍빛 마블링 선명 노출', 'clear');
+    var bClear = H.add(stg, 'div', 'hud-pill green ghost', isMeat ? '유리 결로 0% · 선홍빛 마블링 선명 노출' : '유리 결로 0% · 내부 진열 용기·색감 선명 노출', 'clear');
     bClear.style.cssText = 'left:50%;bottom:18px;transform:translateX(-50%);font-size:28px;padding:10px 28px';
   }
 

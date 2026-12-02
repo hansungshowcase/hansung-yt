@@ -31,11 +31,12 @@ function build(root, p, beats, tl, H){
 
   var grid = H.add(m, 'div', 'card');
   grid.style.cssText = 'width:100%;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px';
+  var isMeat = (p.isMeat !== false);
   var parts = [
     {src:'macro_pair_glass.jpg', lbl:'페어유리·열선'},
     {src:'macro_controller_off.jpg', lbl:'냉각·제상 방식'},
     {src:'macro_radiator_coil.jpg', lbl:'내치·외치 기계'},
-    {src:'vault_hanwoo_macro.jpg', lbl:'고연색 전용 LED'}
+    {src: isMeat ? 'vault_hanwoo_macro.jpg' : (p.heroImg || 'macro_glass_shelf.jpg'), lbl:'고연색 전용 LED'}
   ];
   parts.forEach(function(pt){
     H.preload(pt.src);

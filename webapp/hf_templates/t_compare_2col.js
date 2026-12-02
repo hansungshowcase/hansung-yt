@@ -4,9 +4,11 @@ function build(root, p, beats, tl, H){
   b.style.marginBottom = '12px';
   b.style.alignItems = 'stretch';
 
+  var isMeat = (p.isMeat !== false);
+  var fallbackPhoto = p.heroImg || 'macro_glass_shelf.jpg';
   var iconPhotoMap = {
-    meat: 'vault_hanwoo_macro.jpg',
-    hand: 'real_pack_meat.jpg',
+    meat: isMeat ? 'vault_hanwoo_macro.jpg' : fallbackPhoto,
+    hand: isMeat ? 'real_pack_meat.jpg' : fallbackPhoto,
     plug: 'macro_plug_220v.jpg'
   };
 

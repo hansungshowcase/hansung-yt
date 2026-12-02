@@ -202,7 +202,8 @@ def cred_get(service, user):
         try:
             r = subprocess.run(
                 ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(CRED_PS1), "get", service, user],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+                creationflags=0x08000000,
             )
             v = (r.stdout or "").strip()
             if r.returncode == 0 and v and "not found" not in v.lower() and "없" not in v:
@@ -241,6 +242,69 @@ def read_json(path, default=None):
 def write_json(path, data):
     with _WLOCK:
         atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=2))
+
+
+_NVENC_CACHE = None
+_NVENC_LOCK = threading.Lock()
+
+
+def has_nvenc() -> bool:
+    """NVIDIA 하드웨어 인코더(h264_nvenc) 실동작 여부를 프로세스당 1회 검사해 캐싱한다."""
+    global _NVENC_CACHE
+    if _NVENC_CACHE is not None:
+        return _NVENC_CACHE
+    with _NVENC_LOCK:
+        if _NVENC_CACHE is not None:
+            return _NVENC_CACHE
+        if os.environ.get("HANSUNG_DISABLE_NVENC") == "1" or os.environ.get("VERCEL"):
+            _NVENC_CACHE = False
+            return False
+        flags = 0x08000000 if os.name == "nt" else 0
+        try:
+            r = subprocess.run(
+                [ffmpeg(), "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                 "-i", "color=c=black:s=320x240:r=30:d=0.1", "-pix_fmt", "yuv420p",
+                 "-c:v", "h264_nvenc", "-f", "null", "-"],
+                capture_output=True, timeout=6, env=env(), creationflags=flags,
+            )
+            _NVENC_CACHE = (r.returncode == 0)
+        except Exception:
+            _NVENC_CACHE = False
+        return _NVENC_CACHE
+
+
+def h264_enc_args(cq: int = 19, preset_nvenc: str = "p4", preset_cpu: str = "fast", maxrate_kbps: int = 0) -> list[str]:
+    """GPU(h264_nvenc) 가능 시 하드웨어 인코딩 인자를, 아니면 CPU(libx264) 인자를 반환한다."""
+    if has_nvenc():
+        args = ["-c:v", "h264_nvenc", "-preset", preset_nvenc, "-rc", "vbr", "-cq", str(cq)]
+        if maxrate_kbps > 0:
+            args += ["-maxrate", f"{maxrate_kbps}k", "-bufsize", f"{maxrate_kbps * 2}k"]
+        else:
+            args += ["-b:v", "0"]
+        return args
+    args = ["-c:v", "libx264", "-preset", preset_cpu, "-crf", str(cq)]
+    if maxrate_kbps > 0:
+        args += ["-maxrate", f"{maxrate_kbps}k", "-bufsize", f"{maxrate_kbps * 2}k"]
+    return args
+
+
+def link_or_copy(src, dst):
+    """동일 볼륨에서는 하드링크(0바이트 복사)로 즉시 연결하고, 실패 시에만 파일 복사한다."""
+    src_p, dst_p = Path(src), Path(dst)
+    if not src_p.exists():
+        return
+    dst_p.parent.mkdir(parents=True, exist_ok=True)
+    if dst_p.exists():
+        try:
+            if dst_p.stat().st_ino == src_p.stat().st_ino and dst_p.stat().st_size == src_p.stat().st_size:
+                return
+            dst_p.unlink()
+        except OSError:
+            pass
+    try:
+        os.link(src_p, dst_p)
+    except OSError:
+        shutil.copy2(src_p, dst_p)
 
 
 def ep_dir(ep):

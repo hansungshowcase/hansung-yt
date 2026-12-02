@@ -43,11 +43,11 @@ def _port_open() -> bool:
 def _ping_ok() -> bool:
     for _ in range(3):
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/hansung/ping", timeout=4) as r:
+            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/hansung/ping", timeout=6) as r:
                 if r.status == 200:
                     return True
         except Exception:
-            time.sleep(0.4)
+            time.sleep(0.5)
     return False
 
 
@@ -73,19 +73,18 @@ def _kill_hung_server():
 
 def _spawn_server():
     (HERE / "logs").mkdir(parents=True, exist_ok=True)
-    log_f = open(HERE / "logs" / "server.out.log", "ab")
-    err_f = open(HERE / "logs" / "server.err.log", "ab")
     env = dict(os.environ, PYTHONUTF8="1")
     popen_kw = {"creationflags": DETACHED_FLAGS} if os.name == "nt" else {"start_new_session": True}
-    subprocess.Popen(
-        [_pythonw_exe(), "-X", "utf8", str(HERE / "server.py")],
-        cwd=str(HERE),
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=log_f,
-        stderr=err_f,
-        **popen_kw,
-    )
+    with open(HERE / "logs" / "server.out.log", "ab") as log_f, open(HERE / "logs" / "server.err.log", "ab") as err_f:
+        subprocess.Popen(
+            [_pythonw_exe(), "-X", "utf8", str(HERE / "server.py")],
+            cwd=str(HERE),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=log_f,
+            stderr=err_f,
+            **popen_kw,
+        )
 
 
 def main():
@@ -102,21 +101,27 @@ def main():
         try:
             if not _port_open():
                 _spawn_server()
-                time.sleep(2.0)
+                for _ in range(16):
+                    if _port_open():
+                        break
+                    time.sleep(0.25)
                 fail_streak = 0
             elif not _ping_ok():
                 fail_streak += 1
-                if fail_streak >= 3:
+                if fail_streak >= 6:
                     _kill_hung_server()
                     time.sleep(0.5)
                     _spawn_server()
-                    time.sleep(2.0)
+                    for _ in range(16):
+                        if _port_open():
+                            break
+                        time.sleep(0.25)
                     fail_streak = 0
             else:
                 fail_streak = 0
         except Exception:
             pass
-        time.sleep(1.5)
+        time.sleep(2.0)
 
 
 if __name__ == "__main__":

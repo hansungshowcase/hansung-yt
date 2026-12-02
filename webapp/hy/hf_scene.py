@@ -23,7 +23,7 @@ SDR_POOL = C.SOURCE / "sdr_pool"
 NOWIN = 0x08000000 if sys.platform == "win32" else 0
 FPS = 30
 QUALITY = "looks"
-WORKERS = 4
+WORKERS = 3
 MAX_GAP = 4.0
 
 # 템플릿별 실사 다큐멘터리 공용 볼트 자산 매핑
@@ -110,9 +110,32 @@ def _fill_beats(beats, start, end, el):
     return full
 
 
+def _episode_still_file(ep) -> Path | None:
+    st_dir = C.work_dir(ep) / "stills_sdr"
+    if st_dir.exists():
+        cands = sorted(st_dir.glob("still_*.jpg"))
+        if cands:
+            return cands[0]
+    return None
+
+
+def _is_meat_episode(ep, sections=None) -> bool:
+    from . import router as RT
+    meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
+    cat = str((meta.get("quality_audit") or {}).get("category") or "")
+    if not cat:
+        kw = str(meta.get("keyword") or meta.get("chosen_title") or "")
+        notes = " ".join(str(s.get("heading") or "") for s in (sections or [])[:4])
+        cat = RT.classify_episode(kw, notes).category
+    return cat in ("meat_counter", "meat_aging")
+
+
 def auto_spec(ep, sections, timings, captions, clips=()):
     """손 명세가 없는 편: 자막 묶음마다 장면 하나. 낱말로 템플릿을 고르고 화면 글은 자막에서만 가져온다."""
     scenes = []
+    is_meat = _is_meat_episode(ep, sections)
+    ep_still = _episode_still_file(ep)
+    non_meat_extra = {} if is_meat else {"isMeat": False, "heroImg": "ep_still.jpg" if ep_still else "macro_glass_shelf.jpg"}
     for i, st in enumerate(timings):
         s0 = float(st["start_sec"])
         s1 = float(timings[i + 1]["start_sec"]) if i + 1 < len(timings) else float(st["end_sec"])
@@ -170,7 +193,7 @@ def auto_spec(ep, sections, timings, captions, clips=()):
                 elif tpl == "kinetic" and re.search(r"페어|열선|결로|김서림", joined):
                     tpl = "glass_section"
                     props = {"title": heading, "variant": "pair" if "페어" in joined or "열선" in joined else "single",
-                             "labels": [{"el": f"p{n}", "text": c["text"]} for n, c in enumerate(picks[:3])]}
+                             "labels": [{"el": f"p{n}", "text": c["text"]} for n, c in enumerate(picks[:3])], **non_meat_extra}
                     beats = beats[:3]
                 elif tpl == "kinetic" and re.search(r"직냉|간냉|성에|실외기|내치|외치|오픈형|대면형", joined):
                     tpl = "airflow"
@@ -178,23 +201,24 @@ def auto_spec(ep, sections, timings, captions, clips=()):
                              else "cond_out" if "외치" in joined else "cond_in" if "내치" in joined
                              else "open" if "오픈형" in joined else "closed")
                     props = {"title": heading, "variant": var_m,
-                             "labels": [{"el": f"p{n}", "text": c["text"]} for n, c in enumerate(picks[:3])]}
+                             "labels": [{"el": f"p{n}", "text": c["text"]} for n, c in enumerate(picks[:3])], **non_meat_extra}
                     beats = beats[:3]
                 elif tpl == "kinetic" and re.search(r"목공|출입문|통로|배수|재고", joined):
                     tpl = "floorplan"
                     var_f = ("door" if "출입문" in joined or "문" in joined else "aisle" if "통로" in joined or "배수" in joined
                              else "wall_gap" if "목공" in joined or "벽" in joined else "storage")
                     props = {"title": heading, "variant": var_f,
-                             "labels": [{"el": f"p{n}", "text": c["text"]} for n, c in enumerate(picks[:3])]}
+                             "labels": [{"el": f"p{n}", "text": c["text"]} for n, c in enumerate(picks[:3])], **non_meat_extra}
                     beats = beats[:3]
                 elif tpl == "kinetic" and re.search(r"조명|LED|연색", joined):
                     tpl = "light_swatch"
-                    props = {"title": heading, "panels": [{"el": "p0", "mode": "good", "items": [{"el": "p0_i", "text": picks[0]["text"]}]}]}
+                    sw_mode = "good" if is_meat else "shelf"
+                    props = {"title": heading, "panels": [{"el": "p0", "mode": sw_mode, "items": [{"el": "p0_i", "text": picks[0]["text"]}]}], **non_meat_extra}
                     beats = [{"at": a, "el": "p0", "sfx": True}, {"at": min(b - 0.35, a + 0.6), "el": "p0_i"}]
                 elif tpl == "kinetic" and len(picks) > 1 and re.search(r"vs|반대로|A형|B형", joined):
                     tpl = "compare_2col"
                     half = (len(picks) + 1) // 2
-                    props = {"title": heading}
+                    props = {"title": heading, **non_meat_extra}
                     for side, part, off in (("left", picks[:half], 0), ("right", picks[half:], half)):
                         props[side] = {"head": "A" if side == "left" else "B",
                                        "items": [{"el": f"p{off + n}", "text": c["text"]} for n, c in enumerate(part)]}
@@ -239,7 +263,7 @@ def scene_frames(scene, fps=FPS):
 
 
 def _resolve_photo_path(ep, name):
-    for base in (showcase_dir(ep), VAULT / "plates", VAULT / "parts"):
+    for base in (showcase_dir(ep), VAULT / "plates", VAULT / "parts", VAULT):
         p = base / name
         if p.exists():
             return p
@@ -269,7 +293,12 @@ def validate_spec(spec, total_dur, timings, photos_dir=None):
             bad.append(f"{s['id']} 장면이 2초보다 짧음")
         if photos_dir:
             for n in _all_photos(s):
-                if not ((photos_dir / n).exists() or (VAULT / "plates" / n).exists() or (VAULT / "parts" / n).exists()):
+                if not (
+                    (photos_dir / n).exists()
+                    or (VAULT / "plates" / n).exists()
+                    or (VAULT / "parts" / n).exists()
+                    or (VAULT / n).exists()
+                ):
                     bad.append(f"{s['id']} 사진 없음 {n}")
         for ph in s.get("photos") or []:
             dock = ph.get("dock")
@@ -535,7 +564,10 @@ def _cutout_file(ep):
         return p
     d = C.work_dir(ep) / "cutouts"
     cand = sorted(d.glob("clip_*_v0.png"))
-    return cand[0] if cand else None
+    if cand:
+        return cand[0]
+    fb = VAULT / "parts" / "p94_0.png"
+    return fb if fb.exists() else None
 
 
 def _make_studio_bg(kind):
@@ -620,7 +652,19 @@ def _copy_vault_asset(ep, name, dst_dir):
         return
     src = _resolve_photo_path(ep, name)
     if src.exists():
-        shutil.copy2(src, dst)
+        C.link_or_copy(src, dst)
+
+
+def _run_ffmpeg_with_fallback(base_cmd_before_enc, enc_args, tail_args):
+    cmd = list(base_cmd_before_enc) + list(enc_args) + list(tail_args)
+    r = subprocess.run(cmd, capture_output=True, env=C.env(), creationflags=NOWIN)
+    if r.returncode == 0:
+        return
+    if "h264_nvenc" in enc_args:
+        cpu_cmd = list(base_cmd_before_enc) + ["-c:v", "libx264", "-preset", "fast", "-crf", "18"] + list(tail_args)
+        subprocess.run(cpu_cmd, check=True, env=C.env(), creationflags=NOWIN)
+        return
+    raise subprocess.CalledProcessError(r.returncode, cmd, output=r.stdout, stderr=r.stderr)
 
 
 def render_scene(ep, scene, prev_bg, fps=FPS, quality=QUALITY, log=print):
@@ -636,22 +680,26 @@ def render_scene(ep, scene, prev_bg, fps=FPS, quality=QUALITY, log=print):
     key_f.unlink(missing_ok=True)
     for fn in ("Pretendard-Bold.otf", "Pretendard-ExtraBold.otf"):
         src = C.WEBAPP / "fonts" / fn
-        shutil.copy2(src if src.exists() else C.FONT_DIR / fn, assets / fn)
-    shutil.copy2(TPL / "gsap.min.js", assets / "gsap.min.js")
+        C.link_or_copy(src if src.exists() else C.FONT_DIR / fn, assets / fn)
+    C.link_or_copy(TPL / "gsap.min.js", assets / "gsap.min.js")
     for kind in ("cream", "olive"):
-        shutil.copy2(root / f"_bg5_{kind}.png", assets / f"bg_{kind}.png")
-        shutil.copy2(root / f"_bg5_{kind}_s.png", assets / f"bg_{kind}_s.png")
+        C.link_or_copy(root / f"_bg5_{kind}.png", assets / f"bg_{kind}.png")
+        C.link_or_copy(root / f"_bg5_{kind}_s.png", assets / f"bg_{kind}_s.png")
     if (root / "_dots.png").exists():
-        shutil.copy2(root / "_dots.png", assets / "dots.png")
+        C.link_or_copy(root / "_dots.png", assets / "dots.png")
     if (root / "_brush.png").exists():
-        shutil.copy2(root / "_brush.png", assets / "brush.png")
+        C.link_or_copy(root / "_brush.png", assets / "brush.png")
     info = _asset_info(ep, scene)
     for n in info:
         for f in _stk_paths(ep, n):
-            shutil.copy2(f, assets / f.name)
+            C.link_or_copy(f, assets / f.name)
         _copy_vault_asset(ep, n, assets)
     for vname in TEMPLATE_VAULT_ASSETS.get(scene["template"], ()):
         _copy_vault_asset(ep, vname, assets)
+    if (scene.get("props") or {}).get("isMeat") is False:
+        ep_st = _episode_still_file(ep)
+        if ep_st and ep_st.exists():
+            C.link_or_copy(ep_st, assets / "ep_still.jpg")
     rig = scene.get("rig") or {}
     for rk in ("plate", "hero", "secondary", "loupe"):
         if isinstance(rig.get(rk), str):
@@ -661,10 +709,10 @@ def render_scene(ep, scene, prev_bg, fps=FPS, quality=QUALITY, log=print):
             _copy_vault_asset(ep, rp, assets)
     typo = _typo_file(ep, scene)
     if typo:
-        shutil.copy2(typo, assets / "typo.png")
+        C.link_or_copy(typo, assets / "typo.png")
     cut = _cutout_file(ep)
     if cut:
-        shutil.copy2(cut, assets / "cutout.png")
+        C.link_or_copy(cut, assets / "cutout.png")
     C.atomic_write_text(d / "index.html", build_scene_html(scene, prev_bg, {"cutout": "cutout.png"}, info))
     env = C.env()
     env["HYPERFRAMES_RENDER_LOCK"] = "off"
@@ -705,10 +753,10 @@ def _find_clip(ep, clip):
         SDR_POOL.mkdir(parents=True, exist_ok=True)
         dst = SDR_POOL / f"{src.stem}_sdr.mp4"
         vf = S.HDR_TO_SDR_FILTER if S._is_hdr_video(src) else S.SDR_GRADE_FILTER
-        subprocess.run(
-            [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
-             "-vf", vf + ",fps=30", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-an", str(dst)],
-            check=True, env=C.env(), creationflags=NOWIN,
+        _run_ffmpeg_with_fallback(
+            [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(src), "-vf", vf + ",fps=30"],
+            C.h264_enc_args(cq=18),
+            ["-an", str(dst)],
         )
         return dst
     raise RuntimeError(f"실물 영상 {clip} 이 work/sdr 또는 source/sdr_pool 에 없습니다")
@@ -786,11 +834,12 @@ def overlay_real(ep, scene, hf_mp4, out_mp4, log=print):
         chain.append(f"{last}[va{idx_r}]overlay={x}:{y}:eof_action=pass:enable='gte(t,{a})*lt(t,{b})'[o{idx_r}]")
         last = f"[o{idx_r}]"
 
-    cmd += [
-        "-filter_complex", ";".join(chain), "-map", last, "-frames:v", str(n), "-an",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "17", "-pix_fmt", "yuv420p", "-r", str(FPS), str(out_mp4),
-    ]
-    subprocess.run(cmd, check=True, env=C.env(), creationflags=NOWIN)
+    base_cmd = cmd + ["-filter_complex", ";".join(chain), "-map", last, "-frames:v", str(n), "-an"]
+    _run_ffmpeg_with_fallback(
+        base_cmd,
+        C.h264_enc_args(cq=18),
+        ["-pix_fmt", "yuv420p", "-r", str(FPS), str(out_mp4)],
+    )
     return Path(out_mp4)
 
 
@@ -923,10 +972,12 @@ def build_section_segment(ep, idx, section_timings, log=print):
     lst.write_text("\n".join(f"file '{str(p.resolve()).replace(chr(92), '/')}'" for p in parts), encoding="utf-8")
     seg = tdir / f"seg_{idx+1:02d}_b1_hf.mp4"
     frames = sum(scene_frames(spec["scenes"][i]) for i in indexes)
-    subprocess.run(
+    _run_ffmpeg_with_fallback(
         [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
-         "-vf", f"fps={FPS},format=yuv420p", "-frames:v", str(frames), "-an", "-c:v", "libx264", "-preset", "fast",
-         "-crf", "17", str(seg)], check=True, env=C.env(), creationflags=NOWIN)
+         "-vf", f"fps={FPS},format=yuv420p", "-frames:v", str(frames), "-an"],
+        C.h264_enc_args(cq=18),
+        [str(seg)],
+    )
     s0, _s1 = _section_range(idx, section_timings)
     log(f"hf 섹션 {idx+1} 세그먼트 {len(parts)}장면 · {frames}프레임")
     return seg, sfx_times(spec, indexes, s0), round(frames / FPS, 3)
