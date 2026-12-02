@@ -766,8 +766,44 @@ def _build_script_md(ep, chosen_title, thumb_v, sections, video_names, grounds=N
     return "\n".join(lines).strip() + "\n"
 
 
+def _load_confirmed_golden_manuscript(exclude_ep="") -> str:
+    """대표님이 최종 컨펌 완료한 기준 원고(EP01 script.md) 전문의 소제목+대사를 추출해
+    다음 회차(키워드·영상만 선택 시에도)가 동일한 화법·직관성·문단 호흡·내용정리·감동 마무리를 재현하도록 주입한다."""
+    ep01_p = C.ROOT / "episodes" / "ep01" / "script.md"
+    if not ep01_p.exists() or str(exclude_ep or "").lower() == "ep01":
+        return ""
+    try:
+        raw = ep01_p.read_text(encoding="utf-8", errors="replace")
+        main_body = R._script_main_body(raw)
+        blocks = [b.strip() for b in re.split(r"(?m)^(?=## )", main_body.lstrip("\r\n")) if b.strip()]
+        out = []
+        for blk in blocks:
+            h = blk.splitlines()[0].strip()
+            dlg = R._extract_dialogue_only(blk)
+            if h and dlg:
+                out.append(f"{h}\n{dlg}")
+        if not out:
+            return ""
+        joined = "\n\n".join(out)
+        return (
+            "[대표님 최종 컨펌 완료 실물 원고 전문 (EP01) — 화법·직관성·문단 호흡·오픈루프·내용정리·마무리 감동의 절대 기준본]\n"
+            "※ 주의: 아래 원고의 '주제/세부 소재'를 그대로 베끼지 말고 이번 회차 키워드와 검증된 팩트 팩에 맞춰 새로 집필하되, "
+            "① 초반(1·2번)에서 정답을 다 까발리지 않고 공감+확실한 이득+궁금증만 여는 밀당 호흡, "
+            "② 처음 듣는 초보자도 대본만 듣고 1초 만에 이해되게 원리와 인과관계를 일상 비유(김치냉장고, 아파트 이중창, 에어컨 실외기 등)로 풀어주는 직관적 입말, "
+            "③ 본론 파트당 2~3문단 줄바꿈과 알찬 실전 정보 밀도, "
+            "④ 어색한 댓글 요구 없는 담백한 구독 유도, "
+            "⑤ '내용 정리'만 들어도 용어 뜻과 선택 이유가 한눈에 이해되는 친절한 4단 요약, "
+            "⑥ 창업·장사 준비로 밤잠 설치는 대표님 마음에 진심으로 공감하고 응원하는 감동 마무리의 완성도를 100% 동일하게 재현하라!\n"
+            "---\n"
+            f"{joined}\n"
+            "---"
+        )
+    except Exception:
+        return ""
+
+
 def _stage1_doctor_research(ep, keyword, notes, research_brief, model=None):
-    """1단계: 소설·상황극 없이 '가전만랩·리펭' 스타일의 담백·고밀도 실전 비교 아키텍처 작성."""
+    """1단계: 대표님이 키워드와 영상만 선택해도(notes 비어 있어도) EP01 컨펌 원고 수준의 실전 비교 설계안을 자동 구성."""
     route = RT.classify_episode(keyword, notes)
     boundary_rule = (
         "중고 구매 전용 편이므로 중고 점검과 신품 대비 손익 계산을 중심으로 정리하라."
@@ -775,29 +811,31 @@ def _stage1_doctor_research(ep, keyword, notes, research_brief, model=None):
         else "새 제품/매장 기준 영상이므로 **중고 구매·점검 이야기는 단 한 줄도 넣지 마라!**"
     )
     sys_msg = (
-        "너는 상업용 냉장·정육 설비를 가장 담백하고 알차게 정리해 주는 장비 리뷰 전문가다. "
-        "절대로 소설 같은 상황극(통장 잔고, 빈 상가 시멘트 먼지, 목수 반장님 대사, 장마철 겁주기)을 쓰지 마라. "
-        "오직 구매자가 진짜 궁금해하는 구조 차이, 정확한 규격·온도·자재 스펙, 장단점, 매장 조건별 선택 공식만 꽉 차게 설계한다."
+        "너는 상업용 냉장·정육 설비를 처음 알아보는 초보 대표님도 1초 만에 이해하게 설계하는 수석 콘텐츠 디렉터다. "
+        "절대로 소설 같은 상황극(통장 잔고, 빈 상가 시멘트 먼지, 목수 반장님 대사)이나 소비자가 확인 불가능한 공장 내부 자재 타령(동파이프, 스텐 304)을 쓰지 마라. "
+        "오직 소비자가 실제로 고민하는 선택지, 일상 비유로 풀어낸 작동 원리, 정확한 규격·비용 수치, 양쪽 장단점, 매장 조건별 선택 공식만 꽉 차게 설계한다."
     )
     skill_block = SK.build_skill_prompt_block(["research"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=220)
-    prompt = f"""주제: {keyword}
-대표님 핵심 메모: {notes or '(AI 상황극·감정 과잉 없이 실제 제품 지식과 선택 기준으로 꽉 찬 대본)'}
-에피소드 범위: `{route.intent_mode}` / `{route.category}`
+    prompt = f"""주제 키워드: {keyword}
+대표님 추가 메모: {notes or '(추가 메모 없음 — 키워드와 검증된 팩트 팩만으로 대표님 컨펌 EP01 원고 수준의 최고 품질 구성안을 자동 설계할 것)'}
+에피소드 범위: `{route.intent_mode}` / `{route.category}` ({route.must_include_guide})
 - {boundary_rule}
 
 {ANTI_FLUFF_CONSTITUTION}
 
 {skill_block}
 
-[출력 형식 — 고밀도 실전 가이드 설계안 (2,200~2,800자 이내)]
-### 1. 도입부 핵심 질문 (소설·공포 조장 없이 구매자가 바로 고개 끄덕이는 가격·구조 궁금증)
+[출력 형식 — 고밀도 실전 가이드 설계안 (2,200~2,900자 이내)]
+### 1. 초반 오픈루프(1번 문제 공감 & 2번 얻는 것) 설계
+- 본론 정답 사양을 미리 다 스포일러하지 말고, 구매자/운영자가 현실에서 겪는 답답함에 적당히 공감한 뒤 이 영상을 끝까지 보면 얻는 확실한 금전적·실질적 이득과 궁금증("대체 그 핵심 기준 4가지가 뭔지")만 열도록 설계하라.
 ### 2. 본론 4개 챕터 구성 (`### 챕터 1` ~ `### 챕터 4`)
 각 챕터마다 아래 내용을 담백하고 빽빽하게 정리하라:
-- 소제목 초안 (`## 3. ① ...`)
-- 왜 이 스펙에서 가격과 성능이 갈리는지 핵심 구조·수치 (`facts_bank` 검증 팩트 100% 반영)
-- 방식별 명확한 장점 vs 단점 비교
-- 매장 평수·판매 방식별 한 줄 선택 결론 ("이런 매장이면 A, 저런 매장이면 B")
-### 3. 근거 목록 (3~5개) 및 확인이 필요한 사실 (1~3개)
+- 소제목 초안 (`## 3. ① ...` ~ `## 6. ④ ...`)
+- 초보자도 1초 만에 그림이 그려지는 원리·일상 비유 + 핵심 구조·수치 (`facts_bank` 검증 팩트 100% 반영, 물리적 사실 오류 0%)
+- 방식별 명확한 장점 vs 단점(주의할 점·추가 비용 포함) 비교
+- 매장 평수·판매 방식별 한 줄 선택 공식 ("이런 매장이면 A, 저런 매장이면 B")
+### 3. 단독 이해 가능한 '내용 정리' 4줄 요약 설계 & 감동 '마무리' 메시지 방향
+### 4. 근거 목록 (3~5개) 및 확인이 필요한 사실 (1~2개)
 
 ---
 {research_brief}
@@ -813,53 +851,58 @@ def _stage1_doctor_research(ep, keyword, notes, research_brief, model=None):
 
 
 def _stage2_write_draft(ep, keyword, notes, doctor_notes, ep01_hook="", model=None):
-    """2단계: '가전만랩·리펭'처럼 군더더기 드라마 없이 알짜 제품 정보만 담백하고 명쾌하게 풀어내는 본문 집필."""
+    """2단계: 확정된 EP01 실물 원고 전문을 골든 레퍼런스로 주입해 키워드만 골라도 동일한 완성도의 본문을 1차 집필."""
     route = RT.classify_episode(keyword, notes)
     boundary_notes = []
     if route.forbid_used_market:
-        boundary_notes.append("- 새 장비 기준 영상이므로 '중고'라는 단어와 중고 거래 이야기는 넣지 않는다.")
+        boundary_notes.append("- 새 장비/관리 기준 영상이므로 '중고'라는 단어와 중고 거래 이야기는 넣지 않는다.")
     if route.forbid_usage_tips:
         boundary_notes.append("- 구매 전 선택 기준에 집중하고 구매 후 일상 청소 루틴(라지에이터 청소, 냉기 길 등)은 넣지 않는다.")
+    if route.forbid_buying_prices:
+        boundary_notes.append("- 사용·관리 편이므로 350만~550만 원 신품 구매 견적 비교 재탕 대신 현장 관리·절전·고장 예방에 집중한다.")
     if route.cross_banned:
         boundary_notes.append(f"- 타 업종 단어({', '.join(route.cross_banned)})는 섞지 않는다.")
 
+    golden_full_ref = _load_confirmed_golden_manuscript(exclude_ep=ep)
     sys_msg = (
-        "너는 '가전만랩'이나 '리펭'처럼 군더더기 인사와 억지 드라마를 싹 빼고, "
-        "실제 스펙·내부 자재·규격 차이·장단점을 가장 쉽고 밀도 높게 짚어 주는 '쇼케이스 박사'다. "
-        "오글거리는 상황 묘사나 가짜 대화 연극은 한 줄도 쓰지 않고, 짧고 깔끔한 단문으로 알맹이만 전달한다."
+        "너는 처음 듣는 초보 창업자도 대본만 듣고 1초 만에 고개를 끄덕이게 만드는 '쇼케이스 박사'다. "
+        "오글거리는 상황극이나 불친절한 업자 축약어('고기 끝이 마른다', '후끈거린다' 등 맥락 없는 표현)는 단 한 줄도 쓰지 않고, "
+        "일상 비유와 명확한 인과관계로 원리·장단점·선택 기준을 친절하고 밀도 높게 풀어낸다."
     )
     skill_block = SK.build_skill_prompt_block(["script"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=220)
-    prompt = f"""아래 설계안을 바탕으로 **{ep.upper()} 유튜브 대본**을 담백하고 밀도 높게 집필하라.
+    prompt = f"""아래 설계안과 [대표님 최종 컨펌 완료 실물 원고 전문(EP01)]의 품질 기준을 바탕으로 **{ep.upper()} 유튜브 대본**을 집필하라.
 
-주제: {keyword}
-대표님 메모: {notes or '(AI 상황극·감정 팔이 제로, 진짜 도움되는 제품·구매 기준 100%)'}
+주제 키워드: {keyword}
+대표님 추가 메모: {notes or '(키워드 맞춤 자동 집필 — 컨펌 완료된 EP01 원고와 동일한 직관성·호흡·밀도·감동으로 작성)'}
 
 {CARBON_GOLDEN_ANCHOR}
+
+{golden_full_ref}
 
 {ANTI_FLUFF_CONSTITUTION}
 
 {skill_block}
 
-[집필 핵심 원칙]
-1. **초반(1번 문제 공감 · 2번 얻는 것)에는 정답을 다 까발리지 말고 '적당한 공감 + 확실한 이득 + 궁금증'만 열어라**:
-   - 초반부터 본론 사양 이름(직냉식·간냉식 등)을 줄줄이 스포일러하지 마라!
-   - 1번(문제 공감)에서는 구매자가 현실에서 겪는 답답함(겉모습은 같은데 가격만 다르고 파는 곳마다 말이 달라 혼란스러운 상황)에 적당히 공감하고, 2번(이 영상을 보면 얻는 것)에서는 끝까지 봤을 때 얻는 확실한 금전적·실질적 이득과 "대체 그 핵심 기준이 뭔지" 궁금증만 당긴 뒤 바로 본론으로 진입하라.
-2. **모든 문단에 진짜 제품 지식을 꽉 채워라**:
-   - 짧은 문장으로 `구조/스펙 설명 → 장점과 단점 → 그래서 어떤 매장에 맞는지` 순서로 또렷하게 정리하라.
-   - 억지 영업사원 대사 연극(`"..."라고 속삭이면`, `"..."라고 말씀하세요`)을 남발하지 마라.
-   - 본론 각 파트는 화제가 바뀔 때 자연스럽게 **2~3문단으로 줄바꿈**하라.
-3. **표기 및 경계 준수**:
+[집필 핵심 원칙 — 컨펌 원고 6대 불변 법칙]
+1. **초반(1번 문제 공감 · 2번 얻는 것)에는 모두 오픈하지 말고 '적당한 공감 + 확실한 이득 + 궁금증(오픈루프)'만 열어라**:
+   - 초반부터 본론 정답 사양을 줄줄이 스포일러하지 마라!
+   - 1번(문제 공감)에서는 현실에서 겪는 답답함에 자연스럽게 공감하고, 2번(이 영상을 보면 얻는 것)에서는 끝까지 봤을 때 얻는 확실한 금전적·실질적 이득과 "대체 그 핵심 기준 네 가지가 뭔지" 궁금증만 당긴 뒤 `"바로 시작하겠습니다."`로 끝내라.
+2. **대본만 들어도 1초 만에 직관적으로 이해되게 인과관계를 풀어라 ('뭔 소리야?' 절대 금지!)**:
+   - `"고기 끝이 마르고 가게 안이 후끈거려서"`처럼 원인을 생략한 불친절한 표현을 절대 쓰지 마라.
+   - 반드시 `"김치냉장고처럼 안쪽 벽면이 차가워지면서 식히는 방식이라 찬 바람이 직접 안 불어 표면이 말라 검게 변하지 않는다"`, `"냉장고는 안을 차갑게 만드는 대신 밖으로 뜨거운 열기를 뿜어내는데 그 더운 바람이 가게 안으로 퍼진다"`처럼 **원리 → 현상 → 내 가게에 미치는 영향**을 쉬운 일상 언어로 풀어라.
+   - 물리·설비 사실을 정확히 지켜라 (예: **직냉식에는 자동 제상 기능이 없음** — 주기적 수동 성에 해동 필요, 자동 제상은 간냉식 특징).
+3. **본론 각 파트는 화제가 바뀔 때 2~3문단으로 줄바꿈하고 진짜 실전 기준만 꽉 채워라**:
    - 호칭은 **'대표님'**만 쓰며, 특정 제조사명·공장 위치·전화번호·상담 유도는 넣지 않는다.
    - `"~가 아니라"` 대조 구문 대신 담백한 일상 어미(`~입니다`, `~거든요`, `~있어요`, `~보시면 됩니다`, `~차이가 납니다`)를 자연스럽게 섞어 쓴다.
    {chr(10).join(boundary_notes)}
 
-[전체 6단 흐름 및 분량 (순수 대사 합계 3,150~3,850자 엄수)]
-- `## 1. 문제 공감` (1문단, 약 220~270자)
-- `## 2. 이 영상을 보면 얻는 것` (1문단, 끝문장 `"바로 시작하겠습니다."`)
-- `## 3. ① ...` ~ `## 6. ④ ...` (본론 4개 파트, 각 2~3문단 줄바꿈, 파트당 약 560~650자)
-- `## 구독 유도` (1문단: 앞으로 이 채널을 구독하면 얻을 실전 정보 가치를 담백하게 전하고 더 궁금한 점만 편하게 댓글로 남겨 달라고 안내할 것. 절대 '준비 중인 가게 평수를 남겨라' 같은 뜬금없는 매장 조건·상담성 댓글 유도 금지! 끝문장 `"그럼 오늘 내용, 한 번에 정리해 볼게요."`)
-- `## 내용 정리` (항목별 줄바꿈, **약 450~650자 필수!** 절대 전문 용어만 나열해 급하게 끝내지 말고, **처음 보는 사람이 이 '내용 정리' 파트만 들어도 각 용어가 무슨 뜻이고 왜 그렇게 골라야 하는지 영상 전체가 한눈에 이해되도록** 친절하고 자연스러운 입말로 풀어서 정리하라)
-- `## 마무리` (1문단, 약 150~230자: '번창하세요 감사합니다'처럼 건조하게 끝내지 말고, 창업·장사 준비로 밤잠 설치며 고민하는 대표님의 마음에 따뜻하게 공감하고 오픈날 환하게 불 켜진 매장 장면을 진심으로 응원해 시청자가 감동받아 구독을 누르고 싶게 만드는 진정성 있는 마무리 인사)
+[전체 6단 흐름 및 분량 (순수 대사 합계 3,600~4,250자 엄수)]
+- `## 1. 문제 공감` (1문단, 약 230~290자: 정답 스포일러 없이 현실 고민 공감)
+- `## 2. 이 영상을 보면 얻는 것` (1문단, 약 130~190자: 얻을 확실한 이득 + 궁금증 유발, 끝문장 `"바로 시작하겠습니다."`)
+- `## 3. ① ...` ~ `## 6. ④ ...` (본론 4개 파트, 각 2~3문단 줄바꿈, 파트당 약 600~750자)
+- `## 구독 유도` (1문단, 약 150~210자: 채널을 구독하면 앞으로 얻을 돈 아끼는 실전 정보 가치를 담백하게 전하고 헷갈렸던 점만 편하게 댓글로 남겨 달라고 안내. **절대 '준비 중인 가게 평수를 남겨라' 같은 뜬금없는 댓글 숙제 요구 금지!** 끝문장 `"그럼 오늘 내용, 한 번에 정리해 볼게요."`)
+- `## 내용 정리` (`첫째, ...` ~ `넷째, ...` 항목별 줄바꿈 4문단, **약 500~650자 필수!** 너무 삭제·축약하지 말고 **처음 보는 사람이 이 '내용 정리'만 들어도 각 용어의 뜻과 왜 그렇게 골라야 하는지 영상 전체가 깔끔하게 정리되도록** 풀어서 작성)
+- `## 마무리` (1문단, 약 140~220자: 형식적인 인사 금지! 작은 결정 하나에도 밤잠 설치며 가게를 준비하는 대표님 마음에 진심으로 공감하고 오픈 날 환하게 불 켜진 쇼케이스 앞 모습을 따뜻하게 응원해 구독을 부르는 감동 마무리)
 
 [출력 형식]
 해설이나 화면 지시문 없이 `## 소제목`과 그 아래 순수 대사 문단만 출력하라.
@@ -890,7 +933,7 @@ def _count_draft_dialogue_chars(draft_md):
 
 
 def _stage3a_humanize_draft(ep, draft_md, keyword="", notes="", model=None):
-    """3단계A (Zero-Touch 우선 보존): 초안의 구술 생동감을 다림질해 죽이지 않도록,
+    """3단계A (Zero-Touch 우선 보존): 초안의 구술 생동감과 EP01급 정보 밀도를 훼손하지 않도록,
     Python 정제 후 위반이나 분량 이탈이 없으면 원문을 100% 그대로 통과시키고, 걸린 부분이 있을 때만 미세 교정한다."""
     route = RT.classify_episode(keyword, notes)
     parsed = _parse_humanized_sections(draft_md)
@@ -901,13 +944,21 @@ def _stage3a_humanize_draft(ep, draft_md, keyword="", notes="", model=None):
     found_issues = []
     for i, s in enumerate(parsed):
         iss = R.inspect_text_violations(s["dialogue"], full_section_txt=s["heading"] + "\n" + s["dialogue"], route=route)
+        if i in (0, 1):
+            spoiled = [t for t in R.INTRO_SPOILER_TERMS if (t in s["dialogue"] and t not in keyword)]
+            if len(spoiled) >= 3:
+                iss.append(f"초반 정답 스포일러 과다({', '.join(spoiled[:4])}) — 현실 공감+이득+궁금증만 남길 것")
         if 2 <= i < len(parsed) - 3 and len(s["dialogue"]) >= 480 and "\n" not in s["dialogue"]:
             iss.append("본론 통짜 1문단 — 2~3문단 줄바꿈 필요")
+        if i == len(parsed) - 2 and len(s["dialogue"]) < 450:
+            iss.append(f"내용 정리 축약 과다({len(s['dialogue'])}자) — 처음 보는 사람도 정리만 듣고 이해되게 500~650자로 풀어 쓸 것")
+        if i == len(parsed) - 1 and len(s["dialogue"]) < 125:
+            iss.append(f"마무리 감동 부족({len(s['dialogue'])}자) — 대표님 마음에 공감하고 응원하는 150~210자 따뜻한 마무리 필요")
         for it in iss:
             found_issues.append(f"[{i+1}번 파트] {it}")
 
-    # Zero-Touch Pass: 분량(2,850~3,900자) 적정 & 위반 0건이면 LLM 재작성 생략 -> 카본 1차 원문의 살아있는 입말 100% 보존!
-    if 2850 <= cur_chars <= 3900 and not found_issues and len(parsed) >= 6:
+    # Zero-Touch Pass: 분량(3,100~4,380자) 적정 & 위반 0건이면 LLM 재작성 생략 -> 카본 1차 원문의 살아있는 입말 100% 보존!
+    if 3100 <= cur_chars <= 4380 and not found_issues and len(parsed) >= 6:
         try:
             w = C.work_dir(ep)
             w.mkdir(parents=True, exist_ok=True)
@@ -916,11 +967,11 @@ def _stage3a_humanize_draft(ep, draft_md, keyword="", notes="", model=None):
             pass
         return clean_md
 
-    len_note = f"현재 순수 대사 분량은 약 {cur_chars:,}자다. 최종 순수 대사 분량이 **3,150~3,850자** 안에 들어오게 조절하되, 특히 `## 내용 정리` 파트는 절대 용어만 나열해 잘라내지 말고 처음 보는 사람도 정리 파트만 듣고 전체 핵심과 이유가 이해되게 충분히 풀어 써라."
-    if cur_chars > 3900:
-        len_note += f" (약 {cur_chars - 3750}자만 군더더기 수식어를 가볍게 줄이되, 현장 장면·수치·내용 정리는 그대로 살려라.)"
-    elif cur_chars < 2850:
-        len_note += f" (약 {3250 - cur_chars}자 부족하니 현장 상황 묘사와 영업사원에게 던질 확인 질문을 자연스럽게 보태라.)"
+    len_note = f"현재 순수 대사 분량은 약 {cur_chars:,}자다. 최종 순수 대사 분량이 **3,550~4,250자** 안에 들어오게 조절하되, 특히 `## 내용 정리`(500~650자)와 `## 마무리`(140~220자)는 절대 잘라내지 말고 충분히 살려라."
+    if cur_chars > 4380:
+        len_note += f" (약 {cur_chars - 4150}자만 본론의 중복 수식어를 가볍게 줄이되, 일상 비유·수치·내용 정리·감동 마무리는 그대로 살려라.)"
+    elif cur_chars < 3100:
+        len_note += f" (약 {3650 - cur_chars}자 부족하니 초보자가 단번에 이해할 일상 비유와 실물 확인 포인트를 자연스럽게 보태라.)"
 
     issue_list_txt = "\n".join(f"- {x}" for x in found_issues) if found_issues else "- (특이 표기 위반 없음 — 분량만 자연스럽게 조절)"
     sys_msg = (
@@ -1019,9 +1070,9 @@ def _evaluate_script_with_critic(ep, keyword, notes, md, research_brief):
     indexed_body = "\n\n".join(f"[섹션 {i}]\n{b}" for i, b in enumerate(blocks))
 
     sys_msg = (
-        "너는 타협 없는 유튜브 수석 편집장(Quality Auditor)이다. "
-        "조금이라도 뻔한 상식 물타기, 검증 안 된 비유·소품 실험, 주제 이탈(예: 신품 편에 중고 언급), "
-        "수치·행동 없는 빈말이 보이면 가차 없이 감점하고 해당 섹션 번호와 핀셋 수정 지시를 JSON으로 반환하라."
+        "너는 대표님이 직접 컨펌한 EP01 기준 원고의 퀄리티를 수호하는 유튜브 수석 편집장(Quality Auditor)이다. "
+        "초반 스포일러, 초보자가 듣고 '뭔 소리야?' 할 불친절한 축약 표현, 도메인 사실 오류(예: 직냉식에 자동 제상이 있다는 식의 오류), "
+        "어색한 댓글 요구, 너무 짧게 잘라낸 내용 정리, 감동 없는 마무리가 보이면 즉시 해당 섹션 번호와 핀셋 수정 지시를 JSON으로 반환하라."
     )
     skill_block = SK.build_skill_prompt_block(["audit"], include_raw_excerpts=False)
     prompt = f"""주제: {keyword}
@@ -1030,11 +1081,17 @@ def _evaluate_script_with_critic(ep, keyword, notes, md, research_brief):
 {skill_block}
 
 [5대 채점 기준 — 총 100점 만점, 통과 커트라인 총점 88점 이상]
-1. `specificity_and_value` (30점 만점, 과락 25점 미만): 모든 본론 섹션에 검증된 수치·규격 + 매장 조건별 양자택일(추가비/단점 포함) + 계약서·실물 확인 행동이 꽉 차 있는가?
-2. `zero_fluff_and_focus` (25점 만점, 과락 21점 미만): 당연한 상식("24시간 돈다" 등), 억지 비유, 섹션 간 중복, 주제 이탈({'중고 언급 포함 시 즉시 10점 이하 과락!' if route.forbid_used_market else '주제 외 혼입'})이 0%인가?
-3. `consumer_empathy` (20점 만점, 과락 17점 미만): 업자 스펙 자랑이 아니라 내 돈 내고 매장 차리는 대표님의 비용·고생·선도 관점에서 공감되게 풀었는가?
-4. `natural_spoken_korean` (15점 만점, 과락 12점 미만): 카본 골든 샘플처럼 문장이 매끄럽고 논점별 2~3문단 호흡이 자연스러운가?
-5. `factual_grounding` (10점 만점, 과락 9점 미만): 아래 검증된 도메인 팩트와 충돌하는 날조 수치나 창작 간이 실험이 전혀 없는가?
+1. `specificity_and_value` (30점 만점, 과락 25점 미만):
+   - 본론 모든 섹션에 검증된 수치·규격 + 매장 조건별 양자택일(단점·추가비 포함) + 실물 확인 행동이 꽉 차 있는가?
+   - `내용 정리` 섹션(끝에서 2번째)만 처음 보는 사람이 들어도 각 용어의 뜻과 선택 이유가 한눈에 이해될 만큼 친절하게 풀려 있는가? (단순 용어 나열 시 즉시 과락!)
+2. `zero_fluff_and_focus` (25점 만점, 과락 21점 미만):
+   - 초반 0·1번 섹션(`문제 공감`·`얻는 것`)에서 본론 정답 사양을 미리 다 까발리지 않고 '적당한 공감 + 확실한 이득 + 궁금증(오픈루프)'만 열었는가?
+   - 소비자가 확인 불가능한 공장 자재 타령(동파이프, 스텐304), 오글거리는 상황극, 어색한 댓글 숙제('가게 평수를 남겨라' 등), 주제 이탈({'중고 언급 포함 시 즉시 10점 이하 과락!' if route.forbid_used_market else '주제 외 혼입'})이 0%인가?
+3. `consumer_empathy` (20점 만점, 과락 17점 미만):
+   - 대본만 읽어도 초보자가 1초 만에 직관적으로 이해되게 원리·인과관계를 일상 언어로 풀었는가? ('고기 끝이 마른다', '후끈거린다' 같은 맥락 없는 표현 시 감점!)
+   - 맨 마지막 `마무리` 섹션에서 창업·장사 준비로 밤잠 설치는 대표님 마음에 진심으로 공감하고 첫 오픈 날을 따뜻하게 응원해 감동을 주는가?
+4. `natural_spoken_korean` (15점 만점, 과락 12점 미만): EP01 컨펌 원고처럼 편안한 구어체 호흡과 본론 2~3문단 줄바꿈이 자연스러운가?
+5. `factual_grounding` (10점 만점, 과락 9점 미만): 아래 검증된 도메인 팩트와 충돌하는 오류(예: 직냉식에 자동 제상 기능이 있다고 쓰는 오류 등)나 창작 간이 실험이 전혀 없는가?
 
 ---
 [검증된 팩트 기준 요약]
@@ -1137,21 +1194,21 @@ def _run_chief_editor_gate_loop(ep, keyword="", notes="", research_brief="", max
         body_indices = list(range(2, max(2, len(blocks) - 3)))
         if body_indices:
             sec_lens = sorted((len(R._extract_dialogue_only(blocks[i])), i) for i in body_indices)
-            if chars < 2800:
-                need_total = 3200 - chars
+            if chars < 3050:
+                need_total = 3650 - chars
                 targets = [i for _, i in sec_lens[:min(2, len(sec_lens))]]
                 per_sec = max(90, need_total // len(targets))
                 for ti in targets:
                     merged.setdefault(ti, []).append(
-                        f"전체 대사 분량 보강: 당연한 상식이나 억지 비유 없이 검증된 팩트 팩 안에서 부대비용·매장 조건별 단서·실물 확인 행동을 약 {per_sec}자 추가하라."
+                        f"전체 대사 분량 보강: 당연한 상식이나 억지 비유 없이 검증된 팩트 팩 안에서 초보자가 1초 만에 이해할 원리 설명·부대비용·실물 확인 행동을 약 {per_sec}자 추가하라."
                     )
-            elif chars > 3500:
-                cut_total = chars - 3360
+            elif chars > 4400:
+                cut_total = chars - 4150
                 targets = [i for _, i in reversed(sec_lens[-min(2, len(sec_lens)):])]
                 per_sec = max(60, cut_total // len(targets))
                 for ti in targets:
                     merged.setdefault(ti, []).append(
-                        f"전체 대사 분량 압축: 핵심 수치·규격·현장 행동은 100% 남기고 중복 수식어만 덜어내 이 섹션 대사를 약 {per_sec}자 줄여라."
+                        f"전체 대사 분량 압축: 핵심 수치·규격·일상 비유·현장 행동은 100% 남기고 중복 수식어만 덜어내 이 섹션 대사를 약 {per_sec}자 줄여라."
                     )
 
         if not merged:
@@ -1326,7 +1383,7 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             meta["section_confirms"] = {str(i): True for i in range(len(sec_blks))}
             meta["auto_edit_on_confirm"] = True
             save_meta(ep, meta)
-            E.set_status(ep, "컨펌 완료", "풀 자동화 모드 자동 확정 → 8단계 영상 제작 시작")
+            E.set_status(ep, "컨펌 완료", "풀 자동화 모드 자동 확정 → 최종 영상 제작 시작")
             do_up = bool(meta.get("auto_upload_after_edit", auto_cfg.get("auto_upload_on_produce")))
             up_priv = str(meta.get("auto_upload_privacy") or auto_cfg.get("auto_upload_privacy") or "unlisted")
             ok_p, p_msg = S.start_pipeline(ep, 1, auto_upload=do_up, upload_privacy=up_priv)
@@ -1740,9 +1797,9 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
         }
         cur_sec_chars = len(R._extract_dialogue_only(target_blk))
         total_now_chars = E.dialogue_chars(raw)
-        max_sec_budget = max(cur_sec_chars + 160, min(cur_sec_chars + 320, cur_sec_chars + max(0, 4050 - total_now_chars)))
+        max_sec_budget = max(cur_sec_chars + 180, min(cur_sec_chars + 360, cur_sec_chars + max(0, 4380 - total_now_chars)))
         budget_rule = (
-            f"- 분량 기준: 현재 전체 대사는 {total_now_chars:,}자(상한 4,100자), 이 섹션 대사는 {cur_sec_chars}자다. "
+            f"- 분량 기준: 현재 전체 대사는 {total_now_chars:,}자(상한 4,400자), 이 섹션 대사는 {cur_sec_chars}자다. "
             f"이 섹션의 순수 대사는 **{max(160, cur_sec_chars - 80)}~{max_sec_budget}자** 안에서 처음 보는 사람도 단번에 이해되게 자연스러운 입말로 작성하라.\n"
         )
         skill_block = SK.build_skill_prompt_block(["partial_rewrite"], include_raw_excerpts=True, max_skills_per_feature=3, excerpt_chars=160)

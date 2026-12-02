@@ -245,7 +245,7 @@ def inspect_text_violations(dialogue_txt, full_section_txt="", is_buying_guide=N
             issues.append(f"구매 정보 편에 사용·청소·설치 요령 혼입: {', '.join(found_usage)}")
 
     if route is not None:
-        if route.intent_mode == "NEW_BUYING":
+        if route.intent_mode in ("NEW_BUYING", "CATEGORY_COMPARE", "SPECIAL_AGING"):
             found_fac = [w for w in UNCHECKABLE_FACTORY_WORDS if w in dialogue_txt]
             if found_fac:
                 issues.append(f"소비자 확인 불가 공장 내부 자재 언급(실제 구매 전 고민하는 선택지로 교체할 것): {', '.join(found_fac)}")
@@ -259,13 +259,29 @@ def inspect_text_violations(dialogue_txt, full_section_txt="", is_buying_guide=N
     return issues
 
 
+INTRO_SPOILER_TERMS = (
+    "직냉식", "간냉식", "내치형", "외치형", "페어 유리", "복층 유리",
+    "열선 유리", "자동 제상", "안착비", "콤프레셔", "나이트커버", "에어커튼",
+    "웻에이징", "드라이에이징",
+)
+
+AWKWARD_CTA_HOMEWORK = (
+    "가게 평수", "매장 평수", "창업 지역", "어느 지역", "견적 금액을 댓글", "몇 자 찾으시는지",
+)
+
+
 def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
-    """섹션별 문단 분리(통짜 벽돌글 차단), 정량 수치 밀도, 고정 브릿지 문구, 의도 경계까지 전수 검사하여 핀셋 교정 계획을 반환."""
+    """섹션별 문단 분리(통짜 벽돌글 차단), 정량 수치 밀도, 초반 오픈루프, 내용정리 단독 완결성, 마무리 감동까지 전수 검사하여 핀셋 교정 계획을 반환."""
     md = E.read_script(ep)
     main_body = _script_main_body(md)
     title = E.title_of(md)
+    if ep and not keyword:
+        mp = C.ep_dir(ep) / "meta.json"
+        if mp.exists():
+            keyword = str((C.read_json(mp, {}) or {}).get("keyword") or "")
     route = _resolve_route_for_ep(ep=ep, keyword=keyword, notes=notes, title=title)
     blocks = [b.strip() for b in re.split(r"(?m)^(?=## )", main_body.lstrip("\r\n")) if b.strip()]
+    kw_context = f"{keyword} {title}"
 
     section_issues = {}
     body_count = max(0, len(blocks) - 5)
@@ -274,6 +290,13 @@ def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
         dlg = _extract_dialogue_only(blk)
         iss = inspect_text_violations(dlg, full_section_txt=blk, route=route)
         is_body_sec = (2 <= idx < len(blocks) - 3)
+
+        if idx in (0, 1) and dlg:
+            spoiled = [t for t in INTRO_SPOILER_TERMS if (t in dlg and t not in kw_context)]
+            if len(spoiled) >= 3:
+                iss.append(
+                    f"초반(문제 공감·얻는 것) 정답 스포일러 과다({', '.join(spoiled[:4])}) — 본론 세부 사양 오픈을 빼고 현실 공감 + 확실한 이득 + 궁금증(오픈루프)만 남길 것"
+                )
 
         if idx == 1 and dlg and not dlg.rstrip().endswith("바로 시작하겠습니다."):
             iss.append("2번 섹션 마지막 문장은 반드시 '바로 시작하겠습니다.'로 끝나야 함")
@@ -287,14 +310,22 @@ def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
         if idx == len(blocks) - 3 and dlg:
             if "한 번에 정리해 볼게요" not in dlg:
                 iss.append("구독 유도 마지막에 '그럼 오늘 내용, 한 번에 정리해 볼게요.' 브릿지 필요")
-            if "가게 평수" in dlg or "매장 평수" in dlg:
-                iss.append("구독 유도에 어색한 매장 평수 댓글 요구 포함(채널 실전 정보 가치 안내로 교체할 것)")
+            bad_cta = [w for w in AWKWARD_CTA_HOMEWORK if w in dlg]
+            if bad_cta:
+                iss.append(f"구독 유도에 어색한 댓글 숙제 요구 포함({', '.join(bad_cta)}) — 채널 구독 시 얻을 실전 정보 가치 안내와 편한 질문 유도로 교체할 것")
 
-        if idx == len(blocks) - 2 and dlg and len(dlg) < 320:
-            iss.append(f"내용 정리 설명 부족({len(dlg)}자 < 320자 — 용어 나열식 축약 금지, 처음 보는 사람도 내용 정리만 듣고 전체 핵심과 이유가 이해되게 풀어서 정리할 것)")
+        if idx == len(blocks) - 2 and dlg:
+            if len(dlg) < 450:
+                iss.append(
+                    f"내용 정리 설명 부족({len(dlg)}자 < 450자 — 용어 나열식 축약 금지! 처음 보는 사람도 '내용 정리' 파트만 듣고 용어 뜻과 선택 이유가 한눈에 이해되게 500~650자로 풀어서 정리할 것)"
+                )
+            if dlg.count("\n") < 2:
+                iss.append("내용 정리 문단 분리 부족 — 핵심 포인트별(첫째/둘째/셋째/넷째) 줄바꿈으로 또렷하게 나누어 정리할 것")
 
-        if idx == len(blocks) - 1 and dlg and len(dlg) < 90:
-            iss.append(f"마무리 멘트 감동·공감 부족({len(dlg)}자 < 90자 — 건조한 한 줄 인사 대신 창업·장사 준비하는 대표님 마음에 공감하고 응원하는 따뜻한 마무리 필수)")
+        if idx == len(blocks) - 1 and dlg and len(dlg) < 125:
+            iss.append(
+                f"마무리 멘트 감동·공감 부족({len(dlg)}자 < 125자 — 형식적인 인사 대신 밤잠 설치며 가게를 준비하는 대표님 마음에 공감하고 첫 오픈 날을 따뜻하게 응원해 구독을 부르는 감동 마무리 필수)"
+            )
 
         if iss:
             section_issues[idx] = iss
@@ -302,10 +333,10 @@ def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
     title_issues = inspect_text_violations(title, full_section_txt=title, route=route) if title else []
     chars = E.dialogue_chars(md)
     len_issue = ""
-    if chars < 2800:
-        len_issue = f"대사 분량 미달 ({chars:,}자 < 2,800자)"
-    elif chars > 4300:
-        len_issue = f"대사 분량 초과 ({chars:,}자 > 4,300자)"
+    if chars < 3000:
+        len_issue = f"대사 분량 미달 ({chars:,}자 < 3,000자)"
+    elif chars > 4450:
+        len_issue = f"대사 분량 초과 ({chars:,}자 > 4,450자)"
 
     total_cnt = sum(len(v) for v in section_issues.values()) + len(title_issues) + (1 if len_issue else 0)
     return {
@@ -402,18 +433,18 @@ def check_episode_rules(ep):
         "detail": f"{ord_msg} · {tail_msg}"
     })
 
-    # 규칙 3: 대사 분량 (2,800 ~ 4,300자)
+    # 규칙 3: 대사 분량 (3,000 ~ 4,450자)
     mins = round(chars / 6.9 / 60, 1) if chars else 0
-    h03_ok = (2800 <= chars <= 4300)
-    if chars < 2800:
-        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 2,800자 미만으로 6분 미달 실패 (기준: 2,800~4,300자)"
-    elif chars > 4300:
-        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 4,300자 초과 (기준: 2,800~4,300자)"
+    h03_ok = (3000 <= chars <= 4450)
+    if chars < 3000:
+        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 3,000자 미만으로 분량 미달 실패 (기준: 3,000~4,450자)"
+    elif chars > 4450:
+        h03_detail = f"대사 {chars:,}자 (약 {mins}분) — 4,450자 초과 (기준: 3,000~4,450자)"
     else:
-        h03_detail = f"대사 {chars:,}자 (예상 약 {mins}분 · 기준 2,800~4,300자 통과)"
+        h03_detail = f"대사 {chars:,}자 (예상 약 {mins}분 · 기준 3,000~4,450자 통과)"
     results.append({
         "id": "규칙3",
-        "title": "대사 길이 (2,800~4,300자 · 7~10분 · 실전 밀도)",
+        "title": "대사 길이 (3,000~4,450자 · 7~10분 · 실전 밀도)",
         "skill": "scripting-and-storyboarding · youtube-long-form",
         "ok": h03_ok,
         "level": "pass" if h03_ok else "warn",
