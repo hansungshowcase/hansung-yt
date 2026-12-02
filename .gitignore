@@ -39,3 +39,5 @@ episodes/*/work/stt/
 episodes/*/work/audio/
 episodes/*/work/logs/
 episodes/*/work/timeline/
+source/cutouts/
+episodes/*/work/cutouts/

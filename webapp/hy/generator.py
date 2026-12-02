@@ -719,7 +719,7 @@ def _build_script_md(ep, chosen_title, thumb_v, sections, video_names, grounds=N
         s["dialogue"] = _sanitize_dialogue_text(s.get("dialogue") or "")
         s["visuals"] = [_sanitize_heading_or_visual(v) for v in (s.get("visuals") or []) if str(v).strip()]
         if not s["visuals"]:
-            s["visuals"] = ["종이 질감 배경 위 핵심 비교 도식 및 쇼케이스 실사 클로즈업"]
+            s["visuals"] = ["@dalbeehq 다크 스튜디오 플로팅 비교 카드 및 쇼케이스 실사 클로즈업"]
 
     total_chars = sum(len(ln) for s in sections for ln in str(s.get("dialogue") or "").splitlines())
     mins = round(total_chars / 6.9 / 60, 1)
@@ -735,7 +735,7 @@ def _build_script_md(ep, chosen_title, thumb_v, sections, video_names, grounds=N
         "- 근거: 검증된 도메인 팩트 뱅크(`research/facts_bank.json`), 소비자 실제 질문, 편집장 2중 품질 검수 통과",
         "- 목소리: HeyGen '이준형 4 세로' 복제 음성(로직남)",
         f"- 소재: {', '.join(video_names) if video_names else '드라이브 쇼케이스 영상 소재'}",
-        "- 화면 방식: 레퍼런스(종이 질감 배경 + 실사 사진 스티커 + 찢은 종이 + 손글씨 동그라미 + 가운데 자막)",
+        "- 화면 방식: @dalbeehq 레퍼런스(딥 다크 스튜디오 + 우측 상단 검정 챕터 박스 + 플로팅 순백 비교 UI 카드·블루 포커스 링 + 실물 쇼케이스 교차 컷인 + 순흑색 박스 Pretendard 자막)",
         "",
         "---",
         "",
@@ -1037,7 +1037,7 @@ def _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md, model
    - `label`: 2~3자 (`"박사"`, `"주의"`, `"핵심"` 등 — `"제조사"` 금지)
    - `quote_white`(6자 이내) + `quote_green`(5자 이내): 합계 11자 이내의 손실회피·후킹 말풍선
    - `line1`(10자 이내), `line2`(10자 이내, 작은따옴표 강조), `line2_color`(`"MINT"|"GOLD"|"RED"`)
-3. `section_visuals`: 아래 `0`번부터 `{len(parsed_sections)-1}`번 섹션까지 각각 2줄씩 종이 질감 배경 + 비교 도식/체크표 + 보유 실사 클로즈업을 정직하게 매칭하라 ("김포 공장", 전화번호, 판매문구, '사장님' 절대 금지).
+3. `section_visuals`: 아래 `0`번부터 `{len(parsed_sections)-1}`번 섹션까지 각각 2줄씩 @dalbeehq 레퍼런스 스타일(딥 다크 스튜디오 플로팅 UI 비교 도식/체크표 + 보유 쇼케이스 실사 클로즈업)을 정직하게 매칭하라 ("김포 공장", 전화번호, 판매문구, '사장님' 절대 금지).
 4. `grounds` (3~5개) 및 `verify_questions` (1~3개): 리서치 노트의 확인된 사실 근거와 대표님 확인 사항 정리.
 
 ---
@@ -1055,7 +1055,7 @@ def _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md, model
         if isinstance(item, dict)
     }
     for i, sec in enumerate(parsed_sections):
-        sec["visuals"] = vis_map.get(i) or ["종이 질감 배경 위 핵심 체크카드 및 쇼케이스 실사 클로즈업"]
+        sec["visuals"] = vis_map.get(i) or ["@dalbeehq 다크 스튜디오 플로팅 체크카드 및 쇼케이스 실사 클로즈업"]
 
     meta_pkg["sections"] = parsed_sections
     return meta_pkg

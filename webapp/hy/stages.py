@@ -5,7 +5,7 @@
 - 3단계: 섹션별 분할 HeyGen TTS 요청(글자 한도 안전 + 섹션별 시간 측정 work/section_timing.json) + 무료 기간(2026-11-30) 이후 유료 모델 대표님 승인 게이트 + 대본 원문 글자 기준 SRT 자막 생성
 - 4단계: 아이폰 HDR(HLG, BT.2020 10비트) → SDR BT.709 색보정 + 정육 분홍 조명 과포화 미세 조정
 - 5단계: 대본 **화면** 메모에서 소재에 없는 보충 장면 검색어(work/unsplash.txt) 자동 추출 및 Unsplash 다운로드·출처 기록
-- 6단계: 레퍼런스 스타일(종이 질감 배경 + 실사 사진 스티커(흰 테두리·색 외곽선·그림자) + 찢은 종이 + 손글씨 동그라미·화살표) 1920x1080 장면 카드 및 HyperFrames 장면 생성
+- 6단계: 종이 콜라주 스톱모션(collage_scene.py). 자막 3~4줄이 한 장면, 크림·올리브 배경 교차, 실사 누끼 스티커 누적, 손그림 동그라미, 붓 와이프, 섹션 끝 대형 핵심어 (옛 다크 스튜디오는 meta 의 visual_engine="dalbee")
 - 7단계: 잔잔한 배경음 및 스티커·종이 효과음 준비 및 credits.txt 출처 기록
 - 8단계: 섹션별 내레이션 시간에 맞춘 전체 타임라인 합성(절대 72초로 잘리지 않고 6~8분 전체 길이 보장) + 세로 영상 좌우 검은 띠 없이 종이/스티커 배경 배치 + 배경음 믹싱 & loudnorm 음량 맞춤 + 한글 글씨체 하단 중앙 자막
 """
@@ -27,6 +27,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import common as C
 from . import episodes as E
+from . import collage_scene as CS
+from . import hf_scene as HF
+from . import tempo as T
 
 STAGE_DEFS = [
     {
@@ -68,8 +71,8 @@ STAGE_DEFS = [
         "num": 6,
         "key": "s6",
         "skill": "infographic-and-data-viz · quote-cards-and-text-graphics · canva · design-and-templates · ai-video",
-        "title": "6단계. HyperFrames 모션 장면 렌더 (@dalbeehq 클린 스튜디오 스타일)",
-        "desc": "[@dalbeehq 레퍼런스 스타일] 라이트/다크 교차 미니멀 스튜디오 배경, 우측 상단 챕터 진행 배지, 3D 원근 인포그래픽 카드, 핵심 수치 컬러 하이라이트 박스 스태거드 모션을 HyperFrames(0.9.15)로 렌더링합니다.",
+        "title": "6단계. 종이 콜라주 스톱모션 장면 렌더",
+        "desc": "[종이 콜라주 레퍼런스] 크림·올리브 종이 배경 위에 실사 누끼 스티커가 자막 한 줄마다 하나씩 쌓이고, 손그림 동그라미·붓 와이프·섹션 끝 대형 핵심어를 12fps 스톱모션으로 렌더링합니다.",
     },
     {
         "num": 7,
@@ -82,8 +85,8 @@ STAGE_DEFS = [
         "num": 8,
         "key": "s8",
         "skill": "captions-and-clipping (CLIP) · capcut (EDITS) · youtube-publishing-and-metadata (INDEX)",
-        "title": "8단계 (8~9). ffmpeg 최종 합성 (@dalbeehq 검정 박스 단문 자막 · 1080p)",
-        "desc": "[@dalbeehq 레퍼런스 스타일] HyperFrames 모션 카드 위에 실사 쇼케이스 클립을 깔끔하게 배치하고, 하단 중앙 고대비 검정 박스 흰 글씨 단문 자막(18자 호흡)과 내레이션 loudnorm + Mixkit BGM/전환 효과음을 1920×1080 30fps final.mp4로 출력합니다.",
+        "title": "8단계 (8~9). ffmpeg 최종 합성 (검정 박스 단문 자막 · 1080p)",
+        "desc": "콜라주 바탕 영상의 사진 스티커 창에 실물 쇼케이스 영상을 얹고, 하단 중앙 검정 박스 흰 글씨 단문 자막과 내레이션 loudnorm + Mixkit BGM·장면 전환 효과음을 1920×1080 30fps final.mp4로 출력합니다.",
     },
 ]
 
@@ -805,7 +808,7 @@ def _highlight_key_specs_html(text, accent_hex="#E06C4F"):
     import html as _h
     esc_t = _h.escape(str(text or ""))
     pat = re.compile(
-        r"(영하\s*\d+도(?:~영상\s*\d+도)?|\d+(?:[.,~-]\d+)?\s*(?:mm|밀리|cm|센티|도|자|평|년|%|퍼센트|만\s*원(?:\+)?|원|단|겹)|"
+        r"(영하\s*\d+도(?:~영상\s*\d+도)?|(?:\d+[·,~-])*\d+(?:[.,~-]\d+)?\s*(?:mm|밀리|cm|센티|도|자|평|년|%|퍼센트|만\s*원(?:\+)?|원|단|겹)|"
         r"직냉식|간냉식|2겹\s*페어\s*유리|페어\s*유리|열선|외치형|내치형|대면형|오픈형|자동\s*제상|수동\s*성에|정육\s*전용\s*LED|분리형\s*바닥판|최종\s*총액|국산\s*부품)"
     )
     return pat.sub(
@@ -1056,57 +1059,46 @@ def _build_section_visual_spec(ep, sec, total_secs):
     return spec
 
 
+def _dalbee_chapter_label(sec, total_secs):
+    """@dalbeehq 우측 상단 직사각 검정 챕터 라벨용 완결된 짧은 제목 (예: '3. 대면형 vs 오픈형')."""
+    sidx = int(sec.get("idx") or 0)
+    h_raw = str(sec.get("heading") or f"파트 {sidx+1}").strip()
+    h_clean = re.sub(r"^\d+\.\s*", "", h_raw).strip()
+    h_clean = re.sub(r"^[①-⑩]\s*", "", h_clean).strip()
+    short = _smart_trim(h_clean, 15)
+    # 끝 조사·접속어가 어색하게 걸리면 마지막 어절을 깔끔히 정리
+    short = re.sub(r"\s+\S+(?:과|와|의|및|을|를|은|는|에서|으로|로)$", "", short).strip() or short
+    return f"{sidx + 1}. {short}"
+
+
 def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename="", mode="hero"):
-    """6단계 [@dalbeehq 레퍼런스 스타일 — 무음으로 그래픽만 봐도 100% 이해되는 풀 캔버스 HyperFrames 모션]:
-    - mode='hero': 섹션 핵심 도식 (A vs B 비교 다이어그램 / 2×2 총정리 그리드 / 대형 인포그래픽 카드 + 하단 한줄 결론 바)
-    - mode='compare': 세부 비교표 / 4대 치수 도면 / 3단 실물 체크카드 + 하단 결론 바
-    - 모든 그래픽 요소는 y=40..820 안에 배치하여 하단 검정 박스 자막(y=920..1045)과 절대 겹치지 않는다.
+    """6단계 [@dalbeehq 공식 레퍼런스 스타일 — 모든 한성 영상 통일 디자인]:
+    - 딥 다크 옵시디언 스튜디오(#0D0F13) + 미세 로우폴리 기하학 실루엣
+    - 좌측 상단 미니멀 브랜드 아이콘 + 우측 상단 순흑색 직사각 챕터 박스(#000000)
+    - 중앙 플로팅 순백 스튜디오 UI 카드(#FFFFFF) / 다크 글래스 카드 + 깊은 그림자 + 블루 포커스 링(#2563EB)
+    - Pretendard Bold / ExtraBold 임베딩, 모든 그래픽 y=32..835 배치(하단 자막 y=930..1045 완전 회피)
     """
     import html as _h
     sidx = int(sec.get("idx") or 0)
     spec = _build_section_visual_spec(ep, sec, total_secs)
     fscale = float(spec.get("font_scale") or 1.0)
-    is_dark = (sidx % 2 == 1) if mode == "hero" else (sidx % 2 == 0)
-    heading_raw = str(sec.get("heading") or f"파트 {sidx+1}").strip()
-    heading_short = re.sub(r"^\d+\.\s*", "", heading_raw).strip()
-    step_str = f"{sidx + 1:02d} / {max(1, int(total_secs)):02d}"
-    pct = int(round(((sidx + 1) / max(1, int(total_secs))) * 100))
+    use_dark_card = (mode == "hero" and sidx in (0, 6, 8))
+    chap_label = _dalbee_chapter_label(sec, total_secs)
 
-    if is_dark:
-        bg_css = "radial-gradient(circle at 22% 20%, #1d2433 0%, #0d1017 78%)"
-        card_bg = "#171c26"
-        card_bd = "#2d3548"
-        txt_main = "#f6f8fc"
-        txt_sub = "#b5bfd4"
-        pill_bg = "#1f2533"
-        pill_bd = "#354056"
-        accent = "#F97316"
-        accent2 = "#38BDF8"
-        accent_soft = "rgba(249, 115, 22, 0.17)"
-        accent2_soft = "rgba(56, 189, 248, 0.16)"
-        pt_bg = "#12161f"
-        concl_bg = "#231c18"
-        concl_bd = "#f97316"
-        shadow_a = "0.52"
-    else:
-        bg_css = "radial-gradient(circle at 22% 18%, #fdfcf9 0%, #ebe6dc 80%)"
-        card_bg = "#ffffff"
-        card_bd = "#dad4c8"
-        txt_main = "#12161f"
-        txt_sub = "#475063"
-        pill_bg = "#ffffff"
-        pill_bd = "#d5cfc2"
-        accent = "#2563EB"
-        accent2 = "#EA580C"
-        accent_soft = "rgba(37, 99, 235, 0.11)"
-        accent2_soft = "rgba(234, 88, 12, 0.12)"
-        pt_bg = "#f6f4ee"
-        concl_bg = "#eef4ff"
-        concl_bd = "#2563EB"
-        shadow_a = "0.13"
+    # Pretendard 폰트(Bold / ExtraBold) 우선 임베딩 (@dalbeehq 타이포그래피)
+    pf_bold = C.WEBAPP / "fonts" / "Pretendard-Bold.otf"
+    pf_ebold = C.WEBAPP / "fonts" / "Pretendard-ExtraBold.otf"
+    if not pf_bold.exists():
+        pf_bold = C.FONT_DIR / "Pretendard-Bold.otf"
+    if not pf_ebold.exists():
+        pf_ebold = C.FONT_DIR / "Pretendard-ExtraBold.otf"
+    pf_bold_uri = pf_bold.resolve().as_uri() if pf_bold.exists() else ""
+    pf_ebold_uri = pf_ebold.resolve().as_uri() if pf_ebold.exists() else ""
 
-    gf_woff = C.FONT_DIR / "GmarketSansBold.woff"
-    font_uri = gf_woff.resolve().as_uri() if gf_woff.exists() else ""
+    accent = "#2563EB"
+    accent_soft = "rgba(37, 99, 235, 0.11)"
+    accent_dark_soft = "rgba(59, 130, 246, 0.20)"
+    accent_light = "#3B82F6"
 
     layout_kind = spec.get("hero_layout") if mode == "hero" else spec.get("cmp_layout")
     vs_data = (spec.get("hero_vs") or spec.get("cmp_pair")) if mode == "hero" else (spec.get("cmp_pair") or spec.get("hero_vs"))
@@ -1114,75 +1106,105 @@ def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename="", mode=
     tri_cards = spec.get("tri_cards") or []
     hero_cards = spec.get("hero_cards") or []
     top_title = spec.get("headline") if mode == "hero" else (spec.get("cmp_title") or spec.get("headline"))
-    conclusion = spec.get("conclusion") or ""
+    conclusion = re.sub(r"^[⚠️💡👍✨]+\s*", "", str(spec.get("conclusion") or "")).strip()
 
     if layout_kind == "vs" and vs_data:
+        # @dalbeehq 시그니처: 순백 플로팅 앱 윈도우 + 좌우 2단 비교 + 추천 항목 블루 포커스 링 (#2563EB)
+        tag_a = str(vs_data.get("tagA") or "선택 A")
+        tag_b = str(vs_data.get("tagB") or "선택 B")
+        a_is_focus = any(k in tag_a for k in ("추천", "⭕", "필수")) and not any(k in tag_b for k in ("추천", "⭕", "필수"))
+        cls_a = "cmp-col focus" if a_is_focus else "cmp-col"
+        cls_b = "cmp-col" if a_is_focus else "cmp-col focus"
+        tcls_a = "col-tag blue-tag" if a_is_focus else "col-tag muted-tag"
+        tcls_b = "col-tag muted-tag" if a_is_focus else "col-tag blue-tag"
+        chk_a = '<span class="check-dot">✓</span>' if a_is_focus else ""
+        chk_b = "" if a_is_focus else '<span class="check-dot">✓</span>'
+        hl_a = accent if a_is_focus else "#64748B"
+        hl_b = "#64748B" if a_is_focus else accent
         main_inner = f"""
-        <div class="stage-wrap">
-          <div class="head-bar" id="main_card">
-            <div>
-              <div class="kicker"><span class="kicker-bar"></span><span>{_h.escape(spec.get('kicker','핵심 비교'))}</span></div>
-              <div class="head-title">{_h.escape(top_title)}</div>
+        <div class="win-card" id="main_card">
+          <div class="win-bar">
+            <div class="win-dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+            <div class="win-kicker">{_h.escape(spec.get('kicker','핵심 비교'))}</div>
+            <div class="win-step">{sidx + 1} / {max(1, int(total_secs))}</div>
+          </div>
+          <div class="win-body">
+            <div class="win-title">{_h.escape(top_title)}</div>
+            <div class="cmp-grid">
+              <div class="{cls_a}" id="pt_0">
+                <div class="col-head">
+                  <span class="{tcls_a}">{_h.escape(tag_a)}</span>{chk_a}
+                </div>
+                <div class="col-title">{_h.escape(vs_data.get('titleA',''))}</div>
+                <div class="col-desc">{_highlight_key_specs_html(vs_data.get('descA',''), hl_a)}</div>
+              </div>
+              <div class="{cls_b}" id="pt_1">
+                <div class="col-head">
+                  <span class="{tcls_b}">{_h.escape(tag_b)}</span>{chk_b}
+                </div>
+                <div class="col-title">{_h.escape(vs_data.get('titleB',''))}</div>
+                <div class="col-desc">{_highlight_key_specs_html(vs_data.get('descB',''), hl_b)}</div>
+              </div>
+            </div>
+            <div class="win-foot" id="pt_2">
+              <span class="foot-pill">핵심 기준</span>
+              <span class="foot-txt">{_highlight_key_specs_html(conclusion, accent)}</span>
             </div>
           </div>
-          <div class="cmp-grid">
-            <div class="cmp-col" id="pt_0">
-              <div class="col-tag" style="background:{accent2_soft};color:{accent2}">{_h.escape(vs_data.get('tagA','선택 A'))}</div>
-              <div class="col-title">{_h.escape(vs_data.get('titleA',''))}</div>
-              <div class="col-desc">{_highlight_key_specs_html(vs_data.get('descA',''), accent2)}</div>
-            </div>
-            <div class="vs-badge" id="pt_2">VS</div>
-            <div class="cmp-col" id="pt_1" style="border-color:{accent};border-width:3px">
-              <div class="col-tag" style="background:{accent_soft};color:{accent}">{_h.escape(vs_data.get('tagB','선택 B'))}</div>
-              <div class="col-title">{_h.escape(vs_data.get('titleB',''))}</div>
-              <div class="col-desc">{_highlight_key_specs_html(vs_data.get('descB',''), accent)}</div>
-            </div>
-          </div>
-          <div class="concl-bar" id="pt_3">{_highlight_key_specs_html(conclusion, accent)}</div>
         </div>
         """
     elif layout_kind == "quad" and len(quad_items) >= 4:
         q_html = []
         for qi, q in enumerate(quad_items[:4]):
             q_html.append(
-                f'<div class="quad-card" id="pt_{qi}">'
-                f'<div class="quad-top"><span class="quad-num">{_h.escape(q.get("num", str(qi+1)))}</span>'
-                f'<span class="quad-title">{_h.escape(q.get("title",""))}</span></div>'
-                f'<div class="quad-desc">{_highlight_key_specs_html(q.get("desc",""), accent)}</div>'
+                f'<div class="quad-item" id="pt_{qi}">'
+                f'<div class="q-top"><span class="q-num">{_h.escape(q.get("num", str(qi+1)))}</span>'
+                f'<span class="q-title">{_h.escape(q.get("title",""))}</span></div>'
+                f'<div class="q-desc">{_highlight_key_specs_html(q.get("desc",""), accent)}</div>'
                 f'</div>'
             )
         main_inner = f"""
-        <div class="stage-wrap">
-          <div class="head-bar" id="main_card">
-            <div>
-              <div class="kicker"><span class="kicker-bar"></span><span>{_h.escape(spec.get('kicker','핵심 정리'))}</span></div>
-              <div class="head-title">{_h.escape(top_title)}</div>
+        <div class="win-card" id="main_card">
+          <div class="win-bar">
+            <div class="win-dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+            <div class="win-kicker">{_h.escape(spec.get('kicker','핵심 정리'))}</div>
+            <div class="win-step">{sidx + 1} / {max(1, int(total_secs))}</div>
+          </div>
+          <div class="win-body">
+            <div class="win-title">{_h.escape(top_title)}</div>
+            <div class="quad-grid">{"".join(q_html)}</div>
+            <div class="win-foot" id="pt_4">
+              <span class="foot-pill">한눈 요약</span>
+              <span class="foot-txt">{_highlight_key_specs_html(conclusion, accent)}</span>
             </div>
           </div>
-          <div class="quad-grid">{"".join(q_html)}</div>
-          <div class="concl-bar" id="pt_4">{_highlight_key_specs_html(conclusion, accent)}</div>
         </div>
         """
     elif layout_kind == "tri" and tri_cards:
         cols = []
         for i, tc in enumerate(tri_cards[:3]):
             cols.append(
-                f'<div class="tri-card" id="pt_{i}">'
-                f'<div class="tri-top"><span class="tri-num">{_h.escape(tc.get("icon") or f"0{i+1}")}</span>'
-                f'<span class="tri-head">{_h.escape(tc.get("title",""))}</span></div>'
+                f'<div class="tri-item" id="pt_{i}">'
+                f'<div class="tri-num">0{i+1}</div>'
+                f'<div class="tri-head">{_h.escape(tc.get("title",""))}</div>'
                 f'<div class="tri-txt">{_highlight_key_specs_html(tc.get("desc",""), accent)}</div>'
                 f'</div>'
             )
         main_inner = f"""
-        <div class="stage-wrap">
-          <div class="head-bar" id="main_card">
-            <div>
-              <div class="kicker"><span class="kicker-bar"></span><span>{_h.escape(spec.get('kicker','실전 체크리스트'))}</span></div>
-              <div class="head-title">{_h.escape(top_title)}</div>
+        <div class="win-card" id="main_card">
+          <div class="win-bar">
+            <div class="win-dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+            <div class="win-kicker">{_h.escape(spec.get('kicker','실전 체크'))}</div>
+            <div class="win-step">{sidx + 1} / {max(1, int(total_secs))}</div>
+          </div>
+          <div class="win-body">
+            <div class="win-title">{_h.escape(top_title)}</div>
+            <div class="tri-grid">{"".join(cols)}</div>
+            <div class="win-foot" id="pt_3">
+              <span class="foot-pill">체크 포인트</span>
+              <span class="foot-txt">{_highlight_key_specs_html(conclusion, accent)}</span>
             </div>
           </div>
-          <div class="tri-grid">{"".join(cols)}</div>
-          <div class="concl-bar" id="pt_3">{_highlight_key_specs_html(conclusion, accent)}</div>
         </div>
         """
     else:
@@ -1190,93 +1212,149 @@ def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename="", mode=
         for i, hc in enumerate(hero_cards[:2]):
             rows.append(
                 f'<div class="hpill" id="pt_{i}">'
-                f'<span class="hnum">{_h.escape(hc.get("icon") or f"0{i+1}")}</span>'
-                f'<div style="display:flex;flex-direction:column;gap:4px">'
-                f'<span style="font-size:19px;font-weight:900;color:{accent}">{_h.escape(hc.get("tag",""))}</span>'
-                f'<span class="htxt">{_highlight_key_specs_html(hc.get("title",""), accent)}</span>'
+                f'<div class="hnum">0{i+1}</div>'
+                f'<div class="hcopy">'
+                f'<div class="htag">{_h.escape(hc.get("tag",""))}</div>'
+                f'<div class="htxt">{_highlight_key_specs_html(hc.get("title",""), accent_light if use_dark_card else accent)}</div>'
                 f'</div></div>'
             )
+        card_cls = "dark-hero-card" if use_dark_card else "win-card"
         main_inner = f"""
-        <div class="stage-wrap">
-          <div class="hero-card" id="main_card">
-            <div class="kicker"><span class="kicker-bar"></span><span>{_h.escape(spec.get('kicker','핵심 포인트'))}</span></div>
-            <div class="hero-title">{_h.escape(top_title)}</div>
+        <div class="{card_cls}" id="main_card">
+          <div class="win-bar {'dark-bar' if use_dark_card else ''}">
+            <div class="win-dots"><span class="d r"></span><span class="d y"></span><span class="d g"></span></div>
+            <div class="win-kicker">{_h.escape(spec.get('kicker','핵심 포인트'))}</div>
+            <div class="win-step">{sidx + 1} / {max(1, int(total_secs))}</div>
+          </div>
+          <div class="win-body">
+            <div class="win-title hero-big">{_h.escape(top_title)}</div>
             <div class="hero-pills">{"".join(rows)}</div>
-            <div class="concl-bar" id="pt_2">{_highlight_key_specs_html(conclusion, accent)}</div>
+            <div class="win-foot {'dark-foot' if use_dark_card else ''}" id="pt_2">
+              <span class="foot-pill">결론</span>
+              <span class="foot-txt">{_highlight_key_specs_html(conclusion, accent_light if use_dark_card else accent)}</span>
+            </div>
           </div>
         </div>
         """
 
-    sz_head = int(round(38 * fscale))
-    sz_col_t = int(round(38 * fscale))
-    sz_desc = int(round(27 * fscale))
+    sz_head = int(round(40 * fscale))
+    sz_col_t = int(round(34 * fscale))
+    sz_desc = int(round(25 * fscale))
+
+    font_css = ""
+    if pf_bold_uri:
+        font_css += f"@font-face {{ font-family:'Pretendard'; src:url('{pf_bold_uri}') format('opentype'); font-weight:700; }}\n"
+    if pf_ebold_uri:
+        font_css += f"@font-face {{ font-family:'Pretendard'; src:url('{pf_ebold_uri}') format('opentype'); font-weight:800; }}\n"
+        font_css += f"@font-face {{ font-family:'Pretendard'; src:url('{pf_ebold_uri}') format('opentype'); font-weight:900; }}\n"
 
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
-    {f"@font-face {{ font-family:'GmarketBold'; src:url('{font_uri}') format('woff'); font-weight:700; }}" if font_uri else ""}
+    {font_css}
     *{{box-sizing:border-box;margin:0;padding:0}}
-    body{{margin:0;width:1920px;height:1080px;overflow:hidden;background:{bg_css};font-family:'Malgun Gothic','Pretendard','GmarketBold',sans-serif;color:{txt_main}}}
-    #root{{position:relative;width:1920px;height:1080px;overflow:hidden}}
-    .topbar{{position:absolute;top:34px;left:96px;right:96px;display:flex;align-items:center;justify-content:space-between;z-index:5}}
-    .brand-pill{{display:inline-flex;align-items:center;gap:12px;background:{pill_bg};border:1.5px solid {pill_bd};border-radius:999px;padding:9px 22px;box-shadow:0 8px 22px rgba(0,0,0,0.08)}}
-    .brand-dot{{width:13px;height:13px;border-radius:50%;background:{accent}}}
-    .brand-txt{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:21px;font-weight:800;color:{txt_main}}}
-    .chap-pill{{display:inline-flex;align-items:center;gap:14px;background:{pill_bg};border:1.5px solid {pill_bd};border-radius:14px;padding:9px 20px;box-shadow:0 8px 22px rgba(0,0,0,0.08)}}
-    .chap-num{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:19px;font-weight:900;color:#fff;background:{accent};padding:4px 12px;border-radius:8px}}
-    .chap-txt{{font-size:21px;font-weight:800;color:{txt_main};max-width:680px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+    body{{margin:0;width:1920px;height:1080px;overflow:hidden;background:#0D0F13;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#111318}}
+    #root{{position:relative;width:1920px;height:1080px;overflow:hidden;background:radial-gradient(ellipse 80% 65% at 50% 42%, #1C2029 0%, #101217 55%, #090A0D 100%)}}
 
-    .stage-wrap{{position:absolute;left:96px;right:96px;top:112px;height:712px;display:flex;flex-direction:column;justify-content:space-between;gap:18px}}
-    .head-bar{{background:{card_bg};border:2px solid {card_bd};border-radius:22px;padding:20px 32px;box-shadow:0 16px 38px rgba(0,0,0,{shadow_a});will-change:transform,opacity}}
-    .kicker{{display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:900;color:{accent};margin-bottom:6px}}
-    .kicker-bar{{width:30px;height:6px;border-radius:99px;background:{accent}}}
-    .head-title{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:{sz_head}px;line-height:1.24;font-weight:900;color:{txt_main};word-break:keep-all}}
-    .hl{{display:inline-block;padding:1px 10px;margin:0 2px;border:2px solid {accent};border-radius:9px;background:{accent_soft};font-weight:900;color:{txt_main}}}
+    /* @dalbeehq 스타일 은은한 다크 로우폴리 기하학 스튜디오 배경 */
+    .geo-bg{{position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none;opacity:0.42;z-index:1}}
 
-    .concl-bar{{background:{concl_bg};border:2px solid {concl_bd};border-radius:18px;padding:16px 28px;font-size:26px;font-weight:900;color:{txt_main};text-align:center;box-shadow:0 12px 28px rgba(0,0,0,{shadow_a});will-change:transform,opacity;word-break:keep-all}}
+    /* 좌측 상단 미니멀 브랜드 아이콘 (@dalbeehq 시그니처 위치) */
+    .brand-mark{{position:absolute;top:30px;left:38px;width:54px;height:54px;border-radius:16px;background:#FFFFFF;box-shadow:0 10px 28px rgba(0,0,0,0.52);display:flex;align-items:center;justify-content:center;z-index:10}}
+    .brand-mark svg{{width:30px;height:30px}}
 
-    .hero-card{{flex:1;background:{card_bg};border:2px solid {card_bd};border-radius:28px;padding:42px 54px;box-shadow:0 28px 70px rgba(0,0,0,{shadow_a});display:flex;flex-direction:column;justify-content:space-between;gap:20px;will-change:transform,opacity}}
-    .hero-title{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:{int(round(44*fscale))}px;line-height:1.26;font-weight:900;color:{txt_main};word-break:keep-all}}
-    .hero-pills{{display:flex;flex-direction:column;gap:16px}}
-    .hpill{{display:flex;align-items:center;gap:20px;background:{pt_bg};border:1.5px solid {card_bd};border-radius:20px;padding:20px 26px;will-change:transform,opacity}}
-    .hnum{{flex:none;width:54px;height:54px;border-radius:15px;background:{accent_soft};color:{accent};font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center}}
-    .htxt{{font-size:{int(round(29*fscale))}px;line-height:1.38;font-weight:800;color:{txt_main};word-break:keep-all}}
+    /* 우측 상단 순흑색 직사각 챕터 라벨 (@dalbeehq 핵심 시그니처) */
+    .chap-box{{position:absolute;top:28px;right:36px;background:#000000;color:#FFFFFF;font-size:28px;font-weight:700;letter-spacing:-0.3px;padding:12px 24px;border-radius:2px;box-shadow:0 8px 24px rgba(0,0,0,0.45);z-index:10;white-space:nowrap}}
 
-    .cmp-grid{{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:42px;flex:1}}
-    .cmp-col{{background:{card_bg};border:2px solid {card_bd};border-radius:26px;padding:34px 38px;box-shadow:0 22px 54px rgba(0,0,0,{shadow_a});display:flex;flex-direction:column;justify-content:center;gap:18px;will-change:transform,opacity}}
-    .col-tag{{display:inline-flex;align-self:flex-start;padding:6px 16px;border-radius:999px;font-size:20px;font-weight:900}}
-    .col-title{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:{sz_col_t}px;line-height:1.24;font-weight:900;color:{txt_main};word-break:keep-all}}
-    .col-desc{{font-size:{sz_desc}px;line-height:1.5;font-weight:700;color:{txt_sub};word-break:keep-all}}
-    .vs-badge{{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:78px;height:78px;border-radius:50%;background:{accent};color:#fff;font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:28px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 14px 34px rgba(0,0,0,0.34);z-index:4}}
+    /* 중앙 플로팅 스튜디오 윈도우 카드 (y=102..838 → 하단 자막 y=930..1045 완전 확보) */
+    .stage-center{{position:absolute;left:140px;right:140px;top:106px;height:734px;display:flex;align-items:center;justify-content:center;z-index:5}}
+    .win-card{{width:100%;height:100%;background:#FFFFFF;border-radius:22px;box-shadow:0 36px 96px rgba(0,0,0,0.68), 0 0 0 1px rgba(255,255,255,0.14);display:flex;flex-direction:column;overflow:hidden;will-change:transform,opacity}}
+    .dark-hero-card{{width:100%;height:100%;background:rgba(20,23,30,0.92);border-radius:22px;border:1.5px solid rgba(255,255,255,0.12);box-shadow:0 36px 96px rgba(0,0,0,0.72);display:flex;flex-direction:column;overflow:hidden;color:#F8FAFC;will-change:transform,opacity}}
 
-    .tri-grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;flex:1}}
-    .tri-card{{background:{card_bg};border:2px solid {card_bd};border-radius:24px;padding:30px 28px;box-shadow:0 20px 48px rgba(0,0,0,{shadow_a});display:flex;flex-direction:column;justify-content:center;gap:18px;will-change:transform,opacity}}
-    .tri-top{{display:flex;align-items:center;gap:14px}}
-    .tri-num{{flex:none;width:54px;height:54px;border-radius:15px;background:{accent};color:#fff;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center}}
-    .tri-head{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:28px;font-weight:900;color:{txt_main};word-break:keep-all}}
-    .tri-txt{{font-size:25px;line-height:1.46;font-weight:700;color:{txt_sub};word-break:keep-all}}
+    .win-bar{{height:54px;background:#F4F5F7;border-bottom:1px solid #E5E7EB;padding:0 24px;display:flex;align-items:center;justify-content:space-between;flex:none}}
+    .win-bar.dark-bar{{background:rgba(255,255,255,0.04);border-bottom:1px solid rgba(255,255,255,0.09)}}
+    .win-dots{{display:flex;gap:9px;align-items:center}}
+    .win-dots .d{{width:13px;height:13px;border-radius:50%}}
+    .win-dots .r{{background:#FF5F56}}.win-dots .y{{background:#FFBD2E}}.win-dots .g{{background:#27C93F}}
+    .win-kicker{{font-size:19px;font-weight:700;color:#4B5563;letter-spacing:-0.2px}}
+    .dark-bar .win-kicker{{color:#94A3B8}}
+    .win-step{{font-size:17px;font-weight:700;color:#6B7280}}
+    .dark-bar .win-step{{color:#94A3B8}}
 
-    .quad-grid{{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:20px;flex:1}}
-    .quad-card{{background:{card_bg};border:2px solid {card_bd};border-radius:22px;padding:22px 28px;box-shadow:0 18px 42px rgba(0,0,0,{shadow_a});display:flex;flex-direction:column;justify-content:center;gap:10px;will-change:transform,opacity}}
-    .quad-top{{display:flex;align-items:center;gap:14px}}
-    .quad-num{{background:{accent};color:#fff;font-size:20px;font-weight:900;padding:5px 14px;border-radius:10px}}
-    .quad-title{{font-family:'GmarketBold','Malgun Gothic',sans-serif;font-size:28px;font-weight:900;color:{txt_main};word-break:keep-all}}
-    .quad-desc{{font-size:23px;line-height:1.42;font-weight:700;color:{txt_sub};word-break:keep-all}}
+    .win-body{{flex:1;padding:34px 46px 32px;display:flex;flex-direction:column;justify-content:space-between;gap:22px}}
+    .win-title{{font-size:{sz_head}px;line-height:1.25;font-weight:800;color:#111318;letter-spacing:-0.7px;word-break:keep-all}}
+    .dark-hero-card .win-title{{color:#FFFFFF}}
+    .win-title.hero-big{{font-size:{int(round(46 * fscale))}px}}
 
-    .prog-track{{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(128,128,128,0.18)}}
-    .prog-fill{{height:100%;width:{pct}%;background:{accent}}}
+    .hl{{display:inline-block;padding:1px 9px;margin:0 2px;border-radius:7px;background:{accent_soft};border:1.5px solid {accent};color:#111318;font-weight:800}}
+    .dark-hero-card .hl{{background:{accent_dark_soft};border-color:{accent_light};color:#FFFFFF}}
+
+    /* 2단 비교 카드 (@dalbeehq 블루 포커스 링) */
+    .cmp-grid{{display:grid;grid-template-columns:1fr 1fr;gap:28px;flex:1}}
+    .cmp-col{{background:#F9FAFB;border:2px solid #E5E7EB;border-radius:18px;padding:30px 32px;display:flex;flex-direction:column;justify-content:center;gap:16px;will-change:transform,opacity}}
+    .cmp-col.focus{{background:#FFFFFF;border:3px solid {accent};box-shadow:0 16px 40px rgba(37,99,235,0.14)}}
+    .col-head{{display:flex;align-items:center;justify-content:space-between}}
+    .col-tag{{display:inline-flex;padding:6px 15px;border-radius:8px;font-size:19px;font-weight:800}}
+    .muted-tag{{background:#E5E7EB;color:#374151}}
+    .blue-tag{{background:{accent_soft};color:{accent}}}
+    .check-dot{{width:34px;height:34px;border-radius:50%;background:{accent};color:#FFFFFF;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center}}
+    .col-title{{font-size:{sz_col_t}px;line-height:1.25;font-weight:800;color:#111318;letter-spacing:-0.5px;word-break:keep-all}}
+    .col-desc{{font-size:{sz_desc}px;line-height:1.52;font-weight:700;color:#4B5563;word-break:keep-all}}
+
+    /* 2x2 4단 정리 그리드 */
+    .quad-grid{{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:18px;flex:1}}
+    .quad-item{{background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:16px;padding:22px 26px;display:flex;flex-direction:column;justify-content:center;gap:10px;will-change:transform,opacity}}
+    .q-top{{display:flex;align-items:center;gap:12px}}
+    .q-num{{background:#111318;color:#FFFFFF;font-size:19px;font-weight:800;padding:4px 12px;border-radius:7px}}
+    .q-title{{font-size:26px;font-weight:800;color:#111318;letter-spacing:-0.4px;word-break:keep-all}}
+    .q-desc{{font-size:22px;line-height:1.42;font-weight:700;color:#475569;word-break:keep-all}}
+
+    /* 3단 체크카드 */
+    .tri-grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;flex:1}}
+    .tri-item{{background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:18px;padding:28px 26px;display:flex;flex-direction:column;justify-content:center;gap:16px;will-change:transform,opacity}}
+    .tri-num{{width:48px;height:48px;border-radius:12px;background:{accent};color:#FFFFFF;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center}}
+    .tri-head{{font-size:27px;font-weight:800;color:#111318;letter-spacing:-0.4px;word-break:keep-all}}
+    .tri-txt{{font-size:23px;line-height:1.48;font-weight:700;color:#475569;word-break:keep-all}}
+
+    /* 히어로 포인트 카드 */
+    .hero-pills{{display:flex;flex-direction:column;gap:18px;flex:1;justify-content:center}}
+    .hpill{{display:flex;align-items:center;gap:22px;background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:18px;padding:24px 28px;will-change:transform,opacity}}
+    .dark-hero-card .hpill{{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.12)}}
+    .hnum{{flex:none;width:54px;height:54px;border-radius:14px;background:{accent};color:#FFFFFF;font-size:23px;font-weight:800;display:flex;align-items:center;justify-content:center}}
+    .hcopy{{display:flex;flex-direction:column;gap:5px}}
+    .htag{{font-size:18px;font-weight:800;color:{accent}}}
+    .dark-hero-card .htag{{color:#60A5FA}}
+    .htxt{{font-size:{int(round(28 * fscale))}px;line-height:1.38;font-weight:800;color:#111318;word-break:keep-all}}
+    .dark-hero-card .htxt{{color:#F8FAFC}}
+
+    /* 하단 결론 스트립 */
+    .win-foot{{display:flex;align-items:center;gap:14px;background:#EFF6FF;border:1.5px solid #BFDBFE;border-radius:14px;padding:15px 22px;will-change:transform,opacity}}
+    .win-foot.dark-foot{{background:rgba(37,99,235,0.16);border-color:rgba(96,165,250,0.38)}}
+    .foot-pill{{flex:none;background:{accent};color:#FFFFFF;font-size:18px;font-weight:800;padding:5px 13px;border-radius:7px}}
+    .foot-txt{{font-size:24px;font-weight:800;color:#1E293B;word-break:keep-all}}
+    .dark-foot .foot-txt{{color:#F1F5F9}}
     </style></head><body>
-    <div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-start="0" data-duration="4.0">
-      <div class="topbar">
-        <div class="brand-pill"><span class="brand-dot"></span><span class="brand-txt">쇼케이스 실전 가이드</span></div>
-        <div class="chap-pill"><span class="chap-num">{_h.escape(step_str)}</span><span class="chap-txt">{_h.escape(spec.get("kicker") or _smart_trim(heading_short, 24))}</span></div>
+    <div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-start="0" data-duration="4.5">
+      <svg class="geo-bg" viewBox="0 0 1920 1080" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="0,780 260,540 520,760 0,1080" fill="#171A22"/>
+        <polygon points="180,620 420,470 640,740 310,830" fill="#1E222D"/>
+        <polygon points="1320,720 1620,490 1920,690 1920,1080 1400,1080" fill="#171A22"/>
+        <polygon points="1540,560 1790,440 1920,630 1660,760" fill="#202532"/>
+        <polygon points="640,780 960,640 1320,800 960,940" fill="#151820"/>
+      </svg>
+      <div class="brand-mark">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="6" width="24" height="17" rx="3" stroke="#111318" stroke-width="2.8"/>
+          <line x1="4" y1="15" x2="28" y2="15" stroke="#2563EB" stroke-width="2.4"/>
+          <line x1="9" y1="26" x2="23" y2="26" stroke="#111318" stroke-width="2.8" stroke-linecap="round"/>
+        </svg>
       </div>
-      {main_inner}
-      <div class="prog-track"><div class="prog-fill"></div></div>
+      <div class="chap-box">{_h.escape(chap_label)}</div>
+      <div class="stage-center">{main_inner}</div>
     </div>
     <script>
     (function(){{
-      var dur = 4.0, cur = 0;
+      var dur = 4.5, cur = 0;
       function clamp(x){{ return Math.max(0, Math.min(1, x)); }}
-      function easeOutCubic(x){{ x = clamp(x); return 1 - Math.pow(1 - x, 3); }}
+      function easeOutQuint(x){{ x = clamp(x); return 1 - Math.pow(1 - x, 5); }}
       var tl = {{
         duration: function(){{ return dur; }},
         time: function(t){{
@@ -1284,21 +1362,20 @@ def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename="", mode=
             cur = t;
             var card = document.getElementById('main_card');
             if (card) {{
-              var enter = easeOutCubic(t / 0.50);
-              var ty = (1 - enter) * 24;
-              card.style.opacity = (0.18 + 0.82 * enter).toFixed(3);
-              card.style.transform = 'translateY(' + ty.toFixed(2) + 'px)';
+              var enter = easeOutQuint(t / 0.55);
+              var ty = (1 - enter) * 26;
+              var sc = 0.965 + 0.035 * enter;
+              card.style.opacity = (0.12 + 0.88 * enter).toFixed(3);
+              card.style.transform = 'translateY(' + ty.toFixed(2) + 'px) scale(' + sc.toFixed(4) + ')';
             }}
             for (var i = 0; i < 5; i++) {{
               var pEl = document.getElementById('pt_' + i);
               if (pEl) {{
-                var st = 0.22 + i * 0.18;
-                var pr = easeOutCubic((t - st) / 0.42);
+                var st = 0.20 + i * 0.16;
+                var pr = easeOutQuint((t - st) / 0.45);
                 var ty2 = (1 - pr) * 20;
                 pEl.style.opacity = pr.toFixed(3);
-                pEl.style.transform = (pEl.className === 'vs-badge')
-                  ? 'translate(-50%,-50%) scale(' + (0.65 + 0.35 * pr).toFixed(3) + ')'
-                  : 'translateY(' + ty2.toFixed(2) + 'px)';
+                pEl.style.transform = 'translateY(' + ty2.toFixed(2) + 'px)';
               }}
             }}
           }}
@@ -1309,7 +1386,7 @@ def _build_dalbee_hyperframes_html(ep, sec, total_secs, still_filename="", mode=
       }};
       window.__timelines = window.__timelines || {{}};
       window.__timelines["root"] = tl;
-      tl.time(2.2);
+      tl.time(2.4);
     }})();
     </script></body></html>"""
 
@@ -1357,224 +1434,203 @@ def _wrap_pil_lines(draw, text, font, max_px):
     return lines[:2]
 
 
+def _draw_dalbee_top_chrome(cv, chap_label):
+    """@dalbeehq 시그니처 상단 크롬: 좌측 상단 미니멀 브랜드 아이콘 + 우측 상단 순흑색 직사각 챕터 박스."""
+    W, _ = cv.size
+    d = ImageDraw.Draw(cv)
+    # 좌측 상단 미니멀 화이트 브랜드 아이콘 (38, 30, 92, 84)
+    sh = Image.new("RGBA", cv.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((38, 34, 92, 88), radius=16, fill=(0, 0, 0, 120))
+    cv.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10)))
+    d = ImageDraw.Draw(cv)
+    d.rounded_rectangle((38, 30, 92, 84), radius=16, fill=(255, 255, 255, 255))
+    d.rounded_rectangle((50, 44, 80, 64), radius=3, outline=(17, 19, 24, 255), width=3)
+    d.line((50, 54, 80, 54), fill=(37, 99, 235, 255), width=3)
+    d.line((56, 70, 74, 70), fill=(17, 19, 24, 255), width=3)
+
+    # 우측 상단 순흑색 직사각 챕터 박스 (#000000 + 순백 Pretendard Bold)
+    f_chap = _pil_ko_font(28)
+    bb = d.textbbox((0, 0), chap_label, font=f_chap)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    bx1 = W - 36
+    bx0 = bx1 - (tw + 48)
+    by0 = 28
+    by1 = by0 + th + 28
+    d.rectangle((bx0, by0, bx1, by1), fill=(0, 0, 0, 255))
+    d.text((bx0 + 24, by0 + 11), chap_label, font=f_chap, fill=(255, 255, 255, 255))
+
+
 def _render_dalbee_broll_stage(ep, sec, total_secs, out_png, clip_label="실물 현장 확인", portrait=True):
-    """Beat B/D [@dalbeehq 스타일 실물 쇼케이스 + 직관적 해설 콜아웃 스테이지]:
-    - 세로 촬영 실사(portrait=True): 좌측(x=96..636, 540×700)에 쇼케이스 전체 모습을 잘림 없이 배치하고,
-      우측(x=672..1824, 1152×700)에 해당 장면 핵심 체크포인트 3줄과 결론 배너를 크게 띄워 화면만 봐도 100% 이해되게 한다!
-    - 가로 촬영 실사(portrait=False): 중앙 와이드 프레임(1560×700)으로 배치한다.
+    """Beat B/D [@dalbeehq 공식 스타일 실물 쇼케이스 + 플로팅 순백 해설 스테이지]:
+    - 딥 다크 옵시디언 스튜디오(#0D0F13) + 우측 상단 순흑색 챕터 라벨
+    - 세로 실사(portrait=True): 좌측(x=96..636, 540×700) 라운드 프레임 + 우측(x=672..1824, 1152×700) 순백 플로팅 체크 카드
+    - 가로 실사(portrait=False): 중앙 와이드 라운드 프레임(1560×700) + 깊은 드롭 섀도우
     """
     W, H = 1920, 1080
     sidx = int(sec.get("idx") or 0)
     spec = _build_section_visual_spec(ep, sec, total_secs)
-    is_dark = (sidx % 2 == 0)
 
     yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
-    if is_dark:
-        c_top = np.array((22, 27, 36), dtype=np.float32)
-        c_bot = np.array((12, 14, 19), dtype=np.float32)
-        card_fill = (25, 30, 40, 255)
-        card_out = (48, 57, 76, 255)
-        pt_fill = (18, 22, 30, 255)
-        txt_main = (245, 247, 252, 255)
-        txt_sub = (185, 195, 214, 255)
-        accent = (249, 115, 22, 255)
-        concl_fill = (38, 28, 22, 255)
-    else:
-        c_top = np.array((251, 249, 245), dtype=np.float32)
-        c_bot = np.array((235, 230, 221), dtype=np.float32)
-        card_fill = (255, 255, 255, 255)
-        card_out = (216, 211, 200, 255)
-        pt_fill = (246, 244, 238, 255)
-        txt_main = (19, 23, 32, 255)
-        txt_sub = (70, 79, 98, 255)
-        accent = (37, 99, 235, 255)
-        concl_fill = (237, 244, 255, 255)
-
+    c_top = np.array((24, 27, 35), dtype=np.float32)
+    c_bot = np.array((10, 12, 16), dtype=np.float32)
     grad = (c_top * (1.0 - yy[..., None]) + c_bot * yy[..., None])
     cv = Image.fromarray(np.broadcast_to(grad, (H, W, 3)).clip(0, 255).astype(np.uint8)).convert("RGBA")
     d = ImageDraw.Draw(cv)
 
-    f_pill = _pil_ko_font(22)
+    # 은은한 로우폴리 기하학 실루엣
+    d.polygon([(0, 780), (260, 540), (520, 760), (0, 1080)], fill=(23, 26, 34, 150))
+    d.polygon([(1320, 720), (1620, 490), (1920, 690), (1920, 1080), (1400, 1080)], fill=(23, 26, 34, 150))
+
+    chap_label = _dalbee_chapter_label(sec, total_secs)
+    _draw_dalbee_top_chrome(cv, chap_label)
+
+    f_pill = _pil_ko_font(20)
     f_tag = _pil_ko_font(19)
     f_head = _pil_ko_font(34)
-    f_pt = _pil_ko_font(25)
-    f_concl = _pil_ko_font(23)
+    f_pt = _pil_ko_font(24)
+    f_concl = _pil_ko_font(22)
+
+    accent = (37, 99, 235, 255)
+    txt_main = (17, 19, 24, 255)
+    card_fill = (255, 255, 255, 255)
+    pt_fill = (248, 250, 252, 255)
+    pt_out = (226, 232, 240, 255)
+    concl_fill = (239, 246, 255, 255)
+    concl_out = (191, 219, 254, 255)
 
     heading_short = _smart_trim(re.sub(r"^\d+\.\s*", "", str(sec.get("heading") or f"파트 {sidx+1}")).strip(), 26)
-    step_str = f"{sidx + 1:02d} / {max(1, int(total_secs)):02d}"
-
-    # 상단 좌/우 배지 (잘린 문장 없이 완결된 라벨 표시)
-    d.rounded_rectangle((96, 36, 480, 90), radius=26, fill=card_fill, outline=card_out, width=2)
-    d.ellipse((118, 55, 134, 71), fill=(239, 68, 68, 255))
-    d.text((146, 49), "실물 쇼케이스 현장 영상", font=f_pill, fill=txt_main)
-
-    chap_lbl = str(spec.get("kicker") or heading_short)
-    chap_w = 620
-    d.rounded_rectangle((W - 96 - chap_w, 36, W - 96, 90), radius=14, fill=card_fill, outline=card_out, width=2)
-    d.rounded_rectangle((W - 96 - chap_w + 14, 46, W - 96 - chap_w + 122, 80), radius=8, fill=accent)
-    d.text((W - 96 - chap_w + 25, 51), step_str, font=f_tag, fill=(255, 255, 255, 255))
-    d.text((W - 96 - chap_w + 136, 49), _smart_trim(chap_lbl, 24), font=f_pill, fill=txt_main)
 
     if portrait:
-        # 좌측: 세로 쇼케이스 전체가 한눈에 들어오는 540×700 슬롯 (x=96..636, y=120..820)
         sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ImageDraw.Draw(sh).rounded_rectangle((104, 132, 644, 832), radius=28, fill=(0, 0, 0, 95 if is_dark else 38))
-        ImageDraw.Draw(sh).rounded_rectangle((680, 132, 1832, 832), radius=28, fill=(0, 0, 0, 95 if is_dark else 38))
-        cv.alpha_composite(sh.filter(ImageFilter.GaussianBlur(18)))
+        ImageDraw.Draw(sh).rounded_rectangle((100, 132, 648, 836), radius=24, fill=(0, 0, 0, 150))
+        ImageDraw.Draw(sh).rounded_rectangle((676, 132, 1834, 836), radius=24, fill=(0, 0, 0, 150))
+        cv.alpha_composite(sh.filter(ImageFilter.GaussianBlur(22)))
         d = ImageDraw.Draw(cv)
-        d.rounded_rectangle((96, 120, 636, 820), radius=28, fill=card_fill, outline=card_out, width=3)
 
-        # 우측: 실사 옆 직관적 스펙 해설 카드 (x=672..1824, y=120..820)
-        rx0, ry0, rx1, ry1 = 672, 120, 1824, 820
-        d.rounded_rectangle((rx0, ry0, rx1, ry1), radius=28, fill=card_fill, outline=card_out, width=2)
-        d.rounded_rectangle((rx0 + 42, ry0 + 36, rx0 + 74, ry0 + 42), radius=3, fill=accent)
-        d.text((rx0 + 86, ry0 + 27), spec.get("kicker", "실물 핵심 체크"), font=f_tag, fill=accent)
+        # 좌측: 세로 실물 영상 슬롯 (다크 테두리 + 화이트 헤어라인)
+        d.rounded_rectangle((96, 118, 636, 822), radius=22, fill=(18, 21, 28, 255), outline=(65, 74, 94, 255), width=2)
+
+        # 우측: 순백 플로팅 스튜디오 스펙 카드 (x=672..1824, y=118..822)
+        rx0, ry0, rx1, ry1 = 672, 118, 1824, 822
+        d.rounded_rectangle((rx0, ry0, rx1, ry1), radius=22, fill=card_fill)
+        # 상단 미니멀 윈도우 바
+        d.rounded_rectangle((rx0, ry0, rx1, ry0 + 52), radius=22, fill=(244, 245, 247, 255))
+        d.rectangle((rx0, ry0 + 30, rx1, ry0 + 52), fill=(244, 245, 247, 255))
+        d.line((rx0, ry0 + 52, rx1, ry0 + 52), fill=(229, 231, 235, 255), width=2)
+        for ci, col in enumerate(((255, 95, 86, 255), (255, 189, 46, 255), (39, 201, 63, 255))):
+            cx = rx0 + 24 + ci * 22
+            d.ellipse((cx, ry0 + 20, cx + 13, ry0 + 33), fill=col)
+        d.text((rx0 + 104, ry0 + 15), _smart_trim(spec.get("kicker") or "실물 쇼케이스 확인 포인트", 34), font=f_tag, fill=(75, 85, 99, 255))
+
         head_lines = _wrap_pil_lines(d, spec.get("headline", heading_short), f_head, rx1 - rx0 - 84)
-        hy = ry0 + 62
+        hy = ry0 + 76
         for hl in head_lines:
             d.text((rx0 + 42, hy), hl, font=f_head, fill=txt_main)
             hy += 44
 
         bpts = spec.get("broll_points") or _extract_dalbee_spec_points(sec)
-        py = max(ry0 + 168, hy + 18)
+        py = max(ry0 + 178, hy + 18)
         for i, bp in enumerate(bpts[:3]):
-            box_h = 128
-            d.rounded_rectangle((rx0 + 42, py, rx1 - 42, py + box_h), radius=18, fill=pt_fill, outline=card_out, width=2)
-            d.rounded_rectangle((rx0 + 62, py + 34, rx0 + 118, py + 90), radius=14, fill=accent)
-            d.text((rx0 + 75, py + 49), f"0{i+1}", font=f_pill, fill=(255, 255, 255, 255))
-            plines = _wrap_pil_lines(d, bp, f_pt, rx1 - rx0 - 200)
-            ty = py + (46 if len(plines) == 1 else 28)
+            box_h = 122
+            d.rounded_rectangle((rx0 + 42, py, rx1 - 42, py + box_h), radius=16, fill=pt_fill, outline=pt_out, width=2)
+            d.rounded_rectangle((rx0 + 62, py + 33, rx0 + 114, py + 85), radius=12, fill=accent)
+            d.text((rx0 + 74, py + 47), f"0{i+1}", font=f_pill, fill=(255, 255, 255, 255))
+            plines = _wrap_pil_lines(d, bp, f_pt, rx1 - rx0 - 196)
+            ty = py + (44 if len(plines) == 1 else 26)
             for pl in plines:
-                d.text((rx0 + 138, ty), pl, font=f_pt, fill=txt_main)
-                ty += 36
-            py += box_h + 16
+                d.text((rx0 + 134, ty), pl, font=f_pt, fill=txt_main)
+                ty += 35
+            py += box_h + 14
 
         concl_txt = re.sub(r"^[⚠️💡👍✨]+\s*", "", str(spec.get("conclusion") or "")).strip()
         if concl_txt:
-            cy0 = ry1 - 88
-            d.rounded_rectangle((rx0 + 42, cy0, rx1 - 42, ry1 - 26), radius=16, fill=concl_fill, outline=accent, width=2)
-            d.text((rx0 + 66, cy0 + 16), _smart_trim("핵심 결론 · " + concl_txt, 46), font=f_concl, fill=txt_main)
+            cy0 = ry1 - 84
+            d.rounded_rectangle((rx0 + 42, cy0, rx1 - 42, ry1 - 24), radius=14, fill=concl_fill, outline=concl_out, width=2)
+            d.rounded_rectangle((rx0 + 58, cy0 + 13, rx0 + 154, cy0 + 47), radius=7, fill=accent)
+            d.text((rx0 + 69, cy0 + 19), "핵심 기준", font=f_tag, fill=(255, 255, 255, 255))
+            d.text((rx0 + 168, cy0 + 18), _smart_trim(concl_txt, 46), font=_pil_ko_font(21), fill=(30, 41, 59, 255))
     else:
         sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ImageDraw.Draw(sh).rounded_rectangle((190, 134, 1750, 834), radius=28, fill=(0, 0, 0, 110 if is_dark else 42))
-        cv.alpha_composite(sh.filter(ImageFilter.GaussianBlur(20)))
+        ImageDraw.Draw(sh).rounded_rectangle((186, 134, 1748, 836), radius=24, fill=(0, 0, 0, 165))
+        cv.alpha_composite(sh.filter(ImageFilter.GaussianBlur(24)))
         d = ImageDraw.Draw(cv)
-        d.rounded_rectangle((180, 120, 1740, 820), radius=28, fill=card_fill, outline=card_out, width=3)
-
-    pct_w = int(W * ((sidx + 1) / max(1, int(total_secs))))
-    d.rectangle((0, H - 6, W, H), fill=(128, 128, 128, 60))
-    d.rectangle((0, H - 6, pct_w, H), fill=accent)
+        d.rounded_rectangle((180, 118, 1740, 822), radius=22, fill=(18, 21, 28, 255), outline=(65, 74, 94, 255), width=2)
 
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    cv.convert("RGB").save(str(out_png), quality=92)
+    cv.convert("RGB").save(str(out_png), quality=93)
     return out_png
 
 
 def _render_reference_scene_card(ep, sec, stills, unsplash_imgs, out_png, total_secs=9):
-    """6단계 [@dalbeehq 레퍼런스 스타일 Fallback 카드]:
-    라이트/다크 교차 클린 미니멀 스튜디오 + 우측 상단 챕터 배지 + 둥근 실사 슬롯 + 핵심 스펙 3줄 카드 (1920x1080)."""
+    """6단계 [@dalbeehq 공식 레퍼런스 스타일 Fallback 카드]:
+    딥 다크 옵시디언 스튜디오 + 우측 상단 순흑색 챕터 라벨 + 플로팅 순백 UI 카드 (1920x1080)."""
     W, H = 1920, 1080
     sidx = int(sec.get("idx") or 0)
-    is_dark = (sidx % 2 == 1)
 
-    # 1) 클린 스튜디오 배경 그라데이션 (라이트 #F5F3EE ↔ 다크 #10131A)
     yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
-    if is_dark:
-        c_top = np.array((24, 29, 39), dtype=np.float32)
-        c_bot = np.array((13, 15, 20), dtype=np.float32)
-        card_fill = (25, 29, 38, 255)
-        card_out = (45, 53, 70, 255)
-        pt_fill = (20, 24, 32, 255)
-        txt_main = (244, 246, 250, 255)
-        accent = (224, 108, 79, 255)
-    else:
-        c_top = np.array((250, 248, 244), dtype=np.float32)
-        c_bot = np.array((235, 231, 222), dtype=np.float32)
-        card_fill = (255, 255, 255, 255)
-        card_out = (218, 213, 202, 255)
-        pt_fill = (247, 245, 240, 255)
-        txt_main = (20, 23, 31, 255)
-        accent = (37, 99, 235, 255)
-
+    c_top = np.array((24, 27, 35), dtype=np.float32)
+    c_bot = np.array((10, 12, 16), dtype=np.float32)
     grad = (c_top * (1.0 - yy[..., None]) + c_bot * yy[..., None])
-    bg_arr = np.broadcast_to(grad, (H, W, 3)).clip(0, 255).astype(np.uint8)
-    cv = Image.fromarray(bg_arr).convert("RGBA")
+    cv = Image.fromarray(np.broadcast_to(grad, (H, W, 3)).clip(0, 255).astype(np.uint8)).convert("RGBA")
     d = ImageDraw.Draw(cv)
+    d.polygon([(0, 780), (260, 540), (520, 760), (0, 1080)], fill=(23, 26, 34, 150))
+    d.polygon([(1320, 720), (1620, 490), (1920, 690), (1920, 1080), (1400, 1080)], fill=(23, 26, 34, 150))
+
+    _draw_dalbee_top_chrome(cv, _dalbee_chapter_label(sec, total_secs))
 
     f_title = _pil_ko_font(38)
-    f_pill = _pil_ko_font(24)
     f_body = _pil_ko_font(25)
     f_tag = _pil_ko_font(20)
-
+    accent = (37, 99, 235, 255)
+    txt_main = (17, 19, 24, 255)
     heading_short = re.sub(r"^\d+\.\s*", "", str(sec.get("heading") or f"파트 {sidx+1}")).strip()
-    step_str = f"{sidx + 1:02d} / {max(1, int(total_secs)):02d}"
 
-    # 2) 상단 좌측 브랜드 배지 + 우측 챕터 진행 배지
-    d.rounded_rectangle((84, 40, 380, 96), radius=28, fill=card_fill, outline=card_out, width=2)
-    d.ellipse((106, 60, 122, 76), fill=accent)
-    d.text((136, 56), "쇼케이스 실전 가이드", font=f_pill, fill=txt_main)
-
-    chap_w = 640
-    d.rounded_rectangle((W - 84 - chap_w, 40, W - 84, 96), radius=16, fill=card_fill, outline=card_out, width=2)
-    d.rounded_rectangle((W - 84 - chap_w + 14, 51, W - 84 - chap_w + 124, 85), radius=8, fill=accent)
-    d.text((W - 84 - chap_w + 26, 57), step_str, font=f_tag, fill=(255, 255, 255, 255))
-    d.text((W - 84 - chap_w + 138, 56), heading_short[:22], font=f_pill, fill=txt_main)
-
-    # 3) 좌측 실사 영상 프레임 슬롯 (8단계에서 실사 클립이 올라감)
-    sh_l = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh_l).rounded_rectangle((94, 146, 922, 926), radius=26, fill=(0, 0, 0, 95 if is_dark else 38))
-    cv.alpha_composite(sh_l.filter(ImageFilter.GaussianBlur(18)))
+    # 중앙 플로팅 순백 카드
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((146, 126, 1786, 856), radius=24, fill=(0, 0, 0, 165))
+    cv.alpha_composite(sh.filter(ImageFilter.GaussianBlur(24)))
     d = ImageDraw.Draw(cv)
-    d.rounded_rectangle((84, 132, 912, 912), radius=26, fill=card_fill, outline=card_out, width=2)
+    x0, y0, x1, y1 = 140, 110, 1780, 840
+    d.rounded_rectangle((x0, y0, x1, y1), radius=22, fill=(255, 255, 255, 255))
+    d.rounded_rectangle((x0, y0, x1, y0 + 54), radius=22, fill=(244, 245, 247, 255))
+    d.rectangle((x0, y0 + 32, x1, y0 + 54), fill=(244, 245, 247, 255))
+    d.line((x0, y0 + 54, x1, y0 + 54), fill=(229, 231, 235, 255), width=2)
+    for ci, col in enumerate(((255, 95, 86, 255), (255, 189, 46, 255), (39, 201, 63, 255))):
+        cx = x0 + 24 + ci * 22
+        d.ellipse((cx, y0 + 21, cx + 13, y0 + 34), fill=col)
+    d.text((x0 + 106, y0 + 16), "쇼케이스 핵심 기준", font=f_tag, fill=(75, 85, 99, 255))
 
-    # 4) 우측 스펙 인포그래픽 카드
-    rx0, ry0, rx1, ry1 = 954, 132, 1836, 912
-    sh_r = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh_r).rounded_rectangle((rx0 + 10, ry0 + 14, rx1 + 10, ry1 + 14), radius=28, fill=(0, 0, 0, 105 if is_dark else 42))
-    cv.alpha_composite(sh_r.filter(ImageFilter.GaussianBlur(20)))
-    d = ImageDraw.Draw(cv)
-    d.rounded_rectangle((rx0, ry0, rx1, ry1), radius=28, fill=card_fill, outline=card_out, width=2)
-
-    d.rounded_rectangle((rx0 + 40, ry0 + 38, rx0 + 72, ry0 + 44), radius=3, fill=accent)
-    d.text((rx0 + 84, ry0 + 30), "KEY SPEC CHECK", font=f_tag, fill=accent)
-    d.text((rx0 + 40, ry0 + 68), heading_short[:22], font=f_title, fill=txt_main)
+    d.text((x0 + 48, y0 + 82), _smart_trim(heading_short, 32), font=f_title, fill=txt_main)
 
     pts = _extract_dalbee_spec_points(sec)
     for i, sl in enumerate(pts):
-        py0 = ry0 + 145 + i * 116
-        d.rounded_rectangle((rx0 + 40, py0, rx1 - 40, py0 + 96), radius=16, fill=pt_fill, outline=card_out, width=2)
-        d.rounded_rectangle((rx0 + 58, py0 + 24, rx0 + 106, py0 + 72), radius=10, fill=accent)
-        d.text((rx0 + 68, py0 + 36), f"{i+1:02d}", font=f_tag, fill=(255, 255, 255, 255))
-        d.text((rx0 + 124, py0 + 34), sl[:29], font=f_body, fill=txt_main)
+        py0 = y0 + 166 + i * 124
+        d.rounded_rectangle((x0 + 48, py0, x0 + 960, py0 + 104), radius=16, fill=(248, 250, 252, 255), outline=(226, 232, 240, 255), width=2)
+        d.rounded_rectangle((x0 + 68, py0 + 26, x0 + 120, py0 + 78), radius=12, fill=accent)
+        d.text((x0 + 80, py0 + 40), f"0{i+1}", font=f_tag, fill=(255, 255, 255, 255))
+        d.text((x0 + 140, py0 + 38), _smart_trim(sl, 32), font=f_body, fill=txt_main)
 
-    # 5) 우측 하단 보조 실사 인셋 이미지
     pool = list(stills) + list(unsplash_imgs)
     if pool:
         p_img = Image.open(pool[sidx % len(pool)]).convert("RGB")
-        sw, sh = rx1 - rx0 - 80, 210
+        sw, sh_h = 620, 352
         iw, ih = p_img.size
-        tr = sw / sh
+        tr = sw / sh_h
         if iw / ih > tr:
             nw = int(ih * tr)
             p_img = p_img.crop(((iw - nw) // 2, 0, (iw + nw) // 2, ih))
         else:
             nh = int(iw / tr)
             p_img = p_img.crop((0, (ih - nh) // 2, iw, (ih + nh) // 2))
-        p_img = p_img.resize((sw, sh), Image.LANCZOS)
-        mask = Image.new("L", (sw, sh), 0)
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, sw - 1, sh - 1), radius=18, fill=255)
-        cv.paste(p_img.convert("RGBA"), (rx0 + 40, ry1 - sh - 36), mask)
-
-    # 최하단 진행률 트랙
-    pct_w = int(W * ((sidx + 1) / max(1, int(total_secs))))
-    d = ImageDraw.Draw(cv)
-    d.rectangle((0, H - 6, W, H), fill=(128, 128, 128, 60))
-    d.rectangle((0, H - 6, pct_w, H), fill=accent)
+        p_img = p_img.resize((sw, sh_h), Image.LANCZOS)
+        mask = Image.new("L", (sw, sh_h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, sw - 1, sh_h - 1), radius=18, fill=255)
+        cv.paste(p_img.convert("RGBA"), (x1 - sw - 48, y0 + 166), mask)
 
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    cv.convert("RGB").save(str(out_png), quality=92)
+    cv.convert("RGB").save(str(out_png), quality=93)
     return out_png
 
 
@@ -1744,6 +1800,7 @@ def _run_stage_impl(ep, num, log):
             raise RuntimeError("대본에서 섹션을 추출하지 못했습니다.")
 
         if not nw.exists() or not timing_f.exists():
+            T.restore_base(ep, log)  # 새 음성은 배속 전 원본 상태에서 만든다
             if is_tts_paid_approval_needed(ep):
                 raise RuntimeError("HeyGen 무료 모델 기간(2026-11-30)이 종료되었습니다. 화면에서 유료 모델(heygen-voice-1, 크레딧 차감) 사용을 승인한 뒤 실행해 주세요.")
             hkey = C.cred_get("heygen", "api")
@@ -1814,6 +1871,10 @@ def _run_stage_impl(ep, num, log):
             section_timings = C.read_json(timing_f, [])
 
         # [descript (WORDS) / ai-voiceover / captions-and-clipping] ElevenLabs scribe_v2로 편집본(narration.wav)을 재전사해 단어 타임스탬프 추출 후 대본 원문 글자로 SRT 생성
+        if T.load_map(ep) is not None:  # 이미 배속한 음성은 다시 전사하지 않는다(유료). 설정만 다시 맞춘다
+            T.apply(ep, log)
+            return "말속도 설정이 적용된 편집본입니다. 재전사 없이 자막·단어 시각을 유지했습니다."
+
         stt_words = []
         full_dialogue_hint = " ".join(s.get("dialogue", "") for s in sections)
         try:
@@ -1828,6 +1889,7 @@ def _run_stage_impl(ep, num, log):
         srt_text, line_cnt = _build_script_aligned_srt(section_timings, stt_words=stt_words)
         srt_p = w / "narration.srt"
         C.atomic_write_text(srt_p, srt_text)
+        T.apply(ep, log)  # 말속도: 챕터 동기화가 새 시각을 읽도록 그 앞에서 적용
         try:
             from . import generator as G
             G.sync_youtube_chapter_timings(ep)
@@ -1955,6 +2017,22 @@ def _run_stage_impl(ep, num, log):
         return f"화면 메모 기반 Pexels/Unsplash 이미지 {got}장 보충 및 credits.txt 기록 완료"
 
     # ---------------- 6단계: HyperFrames 모션 장면 렌더 ----------------
+    if num == 6 and _visual_engine(ep) == "hf":
+        _update_stage(ep, 6, msg="HyperFrames 설명 그래픽 장면 렌더링 중...")
+        r = HF.render_all(ep, log)
+        return f"HyperFrames 설명 그래픽 장면 {r['scenes']}개 렌더 완료 (캐시 {r['cached']}개 · {r['sec']}초)"
+    if num == 6 and _visual_engine(ep) == "collage":
+        assets = CS.ensure_cutouts(ep, sections, log)
+        timings = _load_or_estimate_section_timings(ep, sections)
+        scene_cnt = 0
+        for i, st_item in enumerate(timings):
+            sidx = int(st_item.get("section_idx", i))
+            sec = sections[min(sidx, len(sections) - 1)]
+            _update_stage(ep, 6, msg=f"종이 콜라주 장면 렌더링 중 ({i+1}/{len(timings)} 파트 · {sec['heading'][:18]})...")
+            plan = _render_collage_section(ep, i, timings, sections, assets, log)
+            scene_cnt += len(plan["scenes"])
+        return f"종이 콜라주 스톱모션 장면 {scene_cnt}개 렌더 완료 (파트 {len(timings)}개 · 실물 누끼 {len(assets['show'])}종 · 사물 {len(assets['lex'])}종)"
+
     if num == 6:
         stills, unsplash_imgs, hf_cli = _prepare_scene_render_context(ep)
         cards_created = 0
@@ -2002,10 +2080,101 @@ def _run_stage_impl(ep, num, log):
             beat_trans_ms.extend(sec_trans)
             running_t += sec_dur_done
 
-        _update_stage(ep, 8, msg="최종 오디오 믹싱(로직남 음성 + BGM) 및 @dalbeehq 검정 박스 자막 인코딩 중...")
+        _update_stage(ep, 8, msg="최종 오디오 믹싱(로직남 음성 + BGM + 장면 전환 효과음) 및 검정 박스 자막 인코딩 중...")
         return _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebuild_audio=True)
 
     raise RuntimeError("지원하지 않는 단계 번호")
+
+
+def _visual_engine(ep):
+    """화면 엔진: 기본 collage(종이 콜라주). meta.produce_style_overrides.visual_engine == "dalbee" 면 옛 다크 스튜디오."""
+    meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
+    v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "collage").strip().lower()
+    return v if v in ("dalbee", "hf") else "collage"
+
+
+def default_sub_style(ep):
+    """자막 기본값 (크기, 아래 여백). 콜라주는 레퍼런스 실측(상자 중심 높이 89%)에 맞춘다."""
+    return (23, 53) if _visual_engine(ep) in ("collage", "hf") else (19, 24)
+
+
+def _section_seg_dur(idx, section_timings):
+    st_item = section_timings[idx]
+    nxt = float(section_timings[idx + 1]["start_sec"]) if idx + 1 < len(section_timings) else float(st_item["end_sec"])
+    return max(4.0, round(nxt - float(st_item["start_sec"]), 3))
+
+
+def _collage_photos(ep):
+    w = C.work_dir(ep)
+    stills = sorted((w / "stills_sdr").glob("*.jpg")) or sorted((C.SOURCE / "stills_sdr").glob("*.jpg"))
+    return [str(p) for p in stills + sorted((w / "unsplash").glob("*.jpg"))]
+
+
+def _collage_boom_paths(ep, plan):
+    tdir = C.work_dir(ep) / "timeline"
+    tdir.mkdir(parents=True, exist_ok=True)
+    return {s["video"]["clip"]: str(CS.ensure_boom(s["video"]["clip"], tdir))
+            for s in plan["scenes"] if s.get("video")}
+
+
+def _render_collage_section(ep, idx, section_timings, sections, assets, log):
+    """콜라주 엔진: 한 섹션의 scene_plan.json · collage_base.mp4 · preview.jpg · motion_card.mp4 를 만든다."""
+    w = C.work_dir(ep)
+    st_item = section_timings[idx]
+    sidx = int(st_item.get("section_idx", idx))
+    sec = sections[min(sidx, len(sections) - 1)]
+    sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
+    sc_sub.mkdir(parents=True, exist_ok=True)
+    srt_p = w / "narration.srt"
+    if not srt_p.exists():
+        raise RuntimeError("work/narration.srt 가 없습니다. 3단계를 먼저 실행해 주세요.")
+    captions = CS.parse_srt(srt_p)
+
+    def caps_of(j):
+        dur = _section_seg_dur(j, section_timings)
+        return CS.section_captions(captions, float(section_timings[j]["start_sec"]), dur), dur
+
+    caps, seg_dur = caps_of(idx)
+    offset, carry = 0, None
+    for j in range(idx):
+        pj = w / "scenes" / f"sec_{int(section_timings[j].get('section_idx', j))+1:02d}" / "scene_plan.json"
+        prev = C.read_json(pj, {}) if pj.exists() else {}
+        offset += len(prev.get("scenes") or []) or len(CS.group_scenes(*caps_of(j)))
+        carry = prev.get("carry_key")
+
+    custom = dict(_get_section_custom_spec(ep, sidx))
+    custom["_carry_key"] = carry
+    override = str(custom.get("override_video") or "").strip()
+    clips = []
+    if override:
+        cand = w / "sdr" / f"sec{sidx+1:02d}_override_{Path(override).stem}_sdr.mp4"
+        cand = cand if cand.exists() else _ensure_sdr_clip_for_source(ep, sidx, override, log)
+        if cand:
+            clips = [cand]
+    if not clips:
+        all_sdr = sorted(p for p in (w / "sdr").glob("*.mp4") if "_override_" not in p.name)
+        if not all_sdr:
+            raise RuntimeError("work/sdr/ 에 색보정된 영상 클립이 없습니다. 4단계를 먼저 완료해 주세요.")
+        clips = [p for p in all_sdr if p.name.startswith(f"sec{sidx+1:02d}_")] or [all_sdr[idx % len(all_sdr)]]
+    assets = dict(assets, clips=[{"path": str(p), "portrait": _is_portrait_video(p)} for p in clips])
+
+    plan = CS.build_scene_plan(ep, sec, st_item, caps, assets, seg_dur=seg_dur, scene_offset=offset,
+                               is_last_section=idx == len(section_timings) - 1, custom=custom,
+                               broll_ratio=str(custom.get("broll_ratio") or "normal"))
+    C.write_json(sc_sub / "scene_plan.json", plan)
+    photos = _collage_photos(ep)
+    boom = _collage_boom_paths(ep, plan)
+    base = sc_sub / "collage_base.mp4"
+    bgs = {}
+    CS.render_section(plan, assets, base, photos=photos, boom_paths=boom, bgs=bgs)
+    CS.make_preview(plan, assets, sc_sub / "preview.jpg", photos=photos, boom_paths=boom, bgs=bgs)
+    subprocess.run(
+        [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(base), "-t", "6", "-c", "copy",
+         str(sc_sub / "motion_card.mp4")],
+        check=True, env=C.env(), creationflags=0x08000000 if os.name == "nt" else 0
+    )
+    log(f"[섹션 {sidx+1}/{len(sections)}] 종이 콜라주 장면 {len(plan['scenes'])}개 렌더 완료 ({seg_dur:.1f}초)")
+    return plan
 
 
 def _prepare_scene_render_context(ep):
@@ -2027,6 +2196,18 @@ def _render_single_section_assets(ep, sec, total_secs, stills, unsplash_imgs, hf
     w = C.work_dir(ep)
     flags = 0x08000000 if os.name == "nt" else 0
     sidx = int(sec["idx"])
+    if _visual_engine(ep) == "hf":
+        sections = _parse_script_sections_full(E.read_script(ep))
+        timings = _load_or_estimate_section_timings(ep, sections)
+        idx = next((i for i, t in enumerate(timings) if int(t.get("section_idx", i)) == sidx), min(sidx, len(timings) - 1))
+        HF.render_section_scenes(ep, idx, timings, log)
+        return 0
+    if _visual_engine(ep) == "collage":
+        sections = _parse_script_sections_full(E.read_script(ep))
+        timings = _load_or_estimate_section_timings(ep, sections)
+        idx = next((i for i, t in enumerate(timings) if int(t.get("section_idx", i)) == sidx), min(sidx, len(timings) - 1))
+        _render_collage_section(ep, idx, timings, sections, CS.ensure_cutouts(ep, sections, log), log)
+        return 0
     sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
     sc_sub.mkdir(parents=True, exist_ok=True)
     card_png = sc_sub / "card.png"
@@ -2169,6 +2350,24 @@ def _render_single_section_timeline_beats(ep, idx, st_item, section_timings, sec
     for old_f in timeline_dir.glob(f"seg_{idx+1:02d}_b*.mp4"):
         old_f.unlink(missing_ok=True)
 
+    if _visual_engine(ep) == "hf":
+        seg, sfx, want = HF.build_section_segment(ep, idx, section_timings, log)
+        trans = [int(round((running_t + t) * 1000)) for t in sfx if running_t + t > 0.5]
+        return [seg], trans, want
+
+    if _visual_engine(ep) == "collage":
+        sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
+        base, plan_f = sc_sub / "collage_base.mp4", sc_sub / "scene_plan.json"
+        plan = C.read_json(plan_f, {}) if plan_f.exists() else {}
+        want = _section_seg_dur(idx, section_timings)
+        if not base.exists() or not plan or abs(float(plan.get("seg_dur") or 0) - want) > 0.01:
+            plan = _render_collage_section(ep, idx, section_timings, sections, CS.ensure_cutouts(ep, sections, log), log)
+        seg_out = timeline_dir / f"seg_{idx+1:02d}_b1_collage.mp4"
+        log(f"[타임라인 {idx+1}/{len(section_timings)}] 섹션 {sidx+1} ({want:.1f}초): 콜라주 바탕에 실물 쇼케이스 영상 스티커 합성 중...")
+        CS.overlay_video(plan, base, seg_out, boom_paths=_collage_boom_paths(ep, plan))
+        trans = [int(round((running_t + t) * 1000)) for t in plan.get("wipes") or [] if running_t + t > 0.5]
+        return [seg_out], trans, want
+
     sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
     hero_mp4 = sc_sub / "hero.mp4"
     cmp_mp4 = sc_sub / "compare.mp4"
@@ -2302,6 +2501,53 @@ def _render_single_section_timeline_beats(ep, idx, st_item, section_timings, sec
     return sec_segs, sec_trans, round(cur_t - running_t, 3)
 
 
+def _srt_to_ass_ts(srt_t):
+    """'00:01:02,345' → '0:01:02.35' ASS 타임스탬프 변환."""
+    m = re.match(r"(\d+):(\d+):(\d+)[,.](\d+)", str(srt_t or "").strip())
+    if not m:
+        return "0:00:00.00"
+    h, mn, sc, ms = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)[:3].ljust(3, "0"))
+    cs = min(99, int(round(ms / 10.0)))
+    return f"{h}:{mn:02d}:{sc:02d}.{cs:02d}"
+
+
+def _write_dalbee_ass_from_srt(srt_path, ass_path, fontsize_pt=19, margin_v=24):
+    """SRT를 @dalbeehq 시그니처 1920×1080 네이티브 ASS 자막(Pretendard Bold + 순흑색 직사각 박스)으로 변환한다."""
+    font_px = max(34, min(72, int(round(int(fontsize_pt or 19) * 2.55))))
+    mv_px = max(24, min(90, int(round(int(margin_v or 24) * 1.65))))
+    header = (
+        "[Script Info]\n"
+        "ScriptType: v4.00+\n"
+        "PlayResX: 1920\n"
+        "PlayResY: 1080\n"
+        "WrapStyle: 2\n"
+        "ScaledBorderAndShadow: yes\n\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+        "Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        f"Style: Dalbee,Pretendard,{font_px},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+        f"-1,0,0,0,100,100,0,0,3,15,0,2,80,80,{mv_px},1\n\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    )
+    raw = Path(srt_path).read_text(encoding="utf-8", errors="replace")
+    blocks = re.split(r"\r?\n\r?\n+", raw.strip())
+    events = []
+    for blk in blocks:
+        lines = [ln.strip() for ln in blk.splitlines() if ln.strip()]
+        if len(lines) < 2:
+            continue
+        ts_idx = next((i for i, ln in enumerate(lines) if "-->" in ln), -1)
+        if ts_idx < 0 or ts_idx + 1 >= len(lines):
+            continue
+        st_s, en_s = [p.strip() for p in lines[ts_idx].split("-->", 1)]
+        txt = r"\N".join(lines[ts_idx + 1:]).replace("{", "(").replace("}", ")")
+        events.append(f"Dialogue: 0,{_srt_to_ass_ts(st_s)},{_srt_to_ass_ts(en_s)},Dalbee,,0,0,0,, {txt} ")
+    C.atomic_write_text(ass_path, header + "\n".join(events) + "\n")
+    return ass_path
+
+
 def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebuild_audio=True):
     """seg_files 결합 + 오디오 믹싱(재사용 가능) + @dalbeehq 자막 스타일 오버라이드 반영 final.mp4 출력."""
     w = C.work_dir(ep)
@@ -2309,8 +2555,10 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     flags = 0x08000000 if os.name == "nt" else 0
     meta = C.read_json(ed / "meta.json", {}) or {}
     style_ov = meta.get("produce_style_overrides") or {}
-    sub_fontsize = int(style_ov.get("sub_fontsize") or 19)
-    sub_margin_v = int(style_ov.get("sub_margin_v") or 24)
+    collage = _visual_engine(ep) in ("collage", "hf")
+    base_size, base_margin = default_sub_style(ep)
+    sub_fontsize = int(style_ov.get("sub_fontsize") or base_size)
+    sub_margin_v = int(style_ov.get("sub_margin_v") or base_margin)
     bgm_vol = float(style_ov.get("bgm_volume") if style_ov.get("bgm_volume") is not None else 0.07)
 
     concat_f = w / "final_concat.txt"
@@ -2330,7 +2578,7 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     mixed_audio = w / "final_audio.m4a"
     if rebuild_audio or not mixed_audio.exists():
         bgm_p, sfx_p = _ensure_bgm_and_sfx(ep, vis_dur, log)
-        trans_ms = sorted(set(beat_trans_ms))[:24]
+        trans_ms = sorted(set(beat_trans_ms))[:140 if _visual_engine(ep) == "hf" else (90 if collage else 24)]
         if nw.exists():
             nar_dur = _probe_duration(nw)
             target_dur = max(vis_dur, nar_dur)
@@ -2370,13 +2618,19 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
         srt_text, _ = _build_script_aligned_srt(section_timings)
         C.atomic_write_text(srt_p, srt_text)
 
-    sub_style = (
-        f"Fontname=Malgun Gothic,Fontsize={sub_fontsize},Bold=1,"
-        "PrimaryColour=&H00FFFFFF,OutlineColour=&H000A0A0A,BackColour=&H000A0A0A,"
-        f"BorderStyle=3,Outline=6,Shadow=0,Alignment=2,MarginV={sub_margin_v}"
-    )
-    vf_final = f"subtitles='narration.srt':force_style='{sub_style}',fps=30,format=yuv420p"
-    log(f"최종 final.mp4 (@dalbeehq 검정 박스 자막 {sub_fontsize}pt + 로직남 음성 + 1920×1080 30fps) 인코딩 중...")
+    # Pretendard 폰트를 work/fonts 로 복사해 Windows libass 경로 이스케이프 없이 네이티브 Pretendard Bold 자막 렌더링
+    w_fonts = w / "fonts"
+    w_fonts.mkdir(parents=True, exist_ok=True)
+    for fn in ("Pretendard-Bold.otf", "Pretendard-ExtraBold.otf"):
+        src_f = (C.WEBAPP / "fonts" / fn) if (C.WEBAPP / "fonts" / fn).exists() else (C.FONT_DIR / fn)
+        dst_f = w_fonts / fn
+        if src_f.exists() and not dst_f.exists():
+            shutil.copy2(str(src_f), str(dst_f))
+
+    ass_p = w / "narration.ass"
+    _write_dalbee_ass_from_srt(srt_p, ass_p, fontsize_pt=sub_fontsize, margin_v=sub_margin_v)
+    vf_final = "ass='narration.ass':fontsdir='fonts',fps=30,format=yuv420p"
+    log(f"최종 final.mp4 (순흑색 박스 Pretendard Bold 자막 + 로직남 음성 + 1920×1080 30fps) 인코딩 중...")
     subprocess.run(
         [C.ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
          "-i", str(raw_visual_mp4), "-i", str(mixed_audio),
@@ -2635,9 +2889,9 @@ def start_partial_reedit(ep, payload):
         if payload.get("sub_fontsize"):
             st_ov["sub_fontsize"] = max(13, min(30, int(payload["sub_fontsize"])))
         elif any(k in fb_txt for k in ("크게", "키워", "잘 안 보")):
-            st_ov["sub_fontsize"] = min(28, int(st_ov.get("sub_fontsize") or 19) + 3)
+            st_ov["sub_fontsize"] = min(28, int(st_ov.get("sub_fontsize") or default_sub_style(ep)[0]) + 3)
         elif any(k in fb_txt for k in ("작게", "줄여")):
-            st_ov["sub_fontsize"] = max(14, int(st_ov.get("sub_fontsize") or 19) - 2)
+            st_ov["sub_fontsize"] = max(14, int(st_ov.get("sub_fontsize") or default_sub_style(ep)[0]) - 2)
         if payload.get("bgm_volume") is not None and str(payload.get("bgm_volume")) != "":
             st_ov["bgm_volume"] = max(0.0, min(0.25, float(payload["bgm_volume"])))
         elif ("배경음" in fb_txt or "음악" in fb_txt) and any(k in fb_txt for k in ("작게", "줄여", "시끄")):
@@ -2686,11 +2940,11 @@ def _cli_reedit(ep, job_path):
 
         try:
             sec_obj = sections[min(max(0, sec_idx), len(sections) - 1)]
-            _update_stage(ep, 6, state="running", pid=os.getpid(), msg=f"[{sec_idx+1}번 파트 부분 수정] 피드백 반영 및 HyperFrames 그래픽 재렌더링 중...")
+            _update_stage(ep, 6, state="running", pid=os.getpid(), msg=f"[{sec_idx+1}번 파트 부분 수정] 피드백 반영 및 화면 장면 재렌더링 중...")
             _apply_feedback_to_section_spec(ep, sec_idx, sec_obj, len(sections), fb_txt, override_video=ov_vid, broll_ratio=b_ratio)
             stills, unsplash_imgs, hf_cli = _prepare_scene_render_context(ep)
             _render_single_section_assets(ep, sec_obj, len(sections), stills, unsplash_imgs, hf_cli, _log6)
-            _update_stage(ep, 6, state="done", ended_at=C.now_iso(), msg=f"{sec_idx+1}번 파트 HyperFrames 그래픽 부분 수정 완료", pid=None)
+            _update_stage(ep, 6, state="done", ended_at=C.now_iso(), msg=f"{sec_idx+1}번 파트 화면 장면 부분 수정 완료", pid=None)
 
             # 8단계: 오직 수정된 섹션의 seg 파일만 다시 만들고 나머지는 그대로 재결합!
             lf8 = log_file(ep, 8)
@@ -2772,6 +3026,15 @@ def _cli_run(ep, num):
         sys.exit(1)
 
 
+def _cli_tempo(ep):
+    """3단계(유료 전사)를 다시 돌리지 않고 말속도 설정만 적용한다."""
+    try:
+        T.apply(ep, lambda m: print(f"[{C.now_iso()}] {m}", flush=True))
+    except Exception as e:
+        print(f"오류: {e}", flush=True)
+        sys.exit(1)
+
+
 def _cli_pipeline(ep, start_num=1, auto_upload=False, upload_privacy="unlisted"):
     """내부 파이프라인을 끝까지 자동 실행해 최종 영상을 만들고, auto_upload=True이면 유튜브 자동 업로드까지 이어서 실행한다."""
     start_num = max(1, min(8, int(start_num or 1)))
@@ -2812,6 +3075,8 @@ def _cli_pipeline(ep, start_num=1, auto_upload=False, upload_privacy="unlisted")
 if __name__ == "__main__":
     if len(sys.argv) >= 4 and sys.argv[1] == "run":
         _cli_run(sys.argv[2], int(sys.argv[3]))
+    elif len(sys.argv) >= 3 and sys.argv[1] == "tempo":
+        _cli_tempo(sys.argv[2])
     elif len(sys.argv) >= 4 and sys.argv[1] == "reedit":
         _cli_reedit(sys.argv[2], sys.argv[3])
     elif len(sys.argv) >= 3 and sys.argv[1] == "pipeline":
