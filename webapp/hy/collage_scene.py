@@ -276,11 +276,12 @@ def group_scenes(caps, seg_dur):
             j += 1
         while j - i > 1 and at(j) - at(i) > 9.0:
             j -= 1
-        # 화제가 명확히 바뀌는 줄(예: 오픈형->미닫이, 주광색->주백색)이 4초 이후에 있으면 그 자막 시작 시각에 정확히 컷 분할
-        first_topic = next((_detect_explain_mode(caps[k]["text"]) for k in range(i, j) if _detect_explain_mode(caps[k]["text"])), None)
+        # 화제 전환점(예: 오픈형->미닫이, 예고->오픈형, 주광색->주백색)이 4초 이후에 있으면 그 자막 시작 시각에 정확히 컷 분할
+        first_topic = _detect_explain_mode(caps[i]["text"])
         for k in range(i + 1, j):
             tk = _detect_explain_mode(caps[k]["text"])
-            if tk and first_topic and tk != first_topic and at(k) - at(i) >= 4.0:
+            is_pivot = bool(re.search(r"반대로|첫\s*번째로|두\s*번째로|세\s*번째로|편의점처럼", caps[k]["text"]))
+            if ((tk and tk != first_topic) or is_pivot) and at(k) - at(i) >= 4.0:
                 j = k
                 break
         groups.append([i, j])
@@ -370,19 +371,35 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
 
     show = list(assets.get("show") or [])
     show_ids = [s["id"] for s in show if s.get("sec") == sidx] + [s["id"] for s in show if s.get("sec") != sidx]
+    # 기본 대표 쇼케이스는 미닫이(sliding)를 우선 배치해 일반 반찬쇼케이스 대사에 오픈형이 오노출되지 않게 한다
+    show_ids.sort(key=lambda x: (0 if "sliding" in x else 1))
     if not show_ids:
         show_ids = ["show:a", "show:b", "show:c", "show:d"]
-    show_cur = [sidx]  # 섹션마다 다른 실물부터 돌려 쓴다
+    show_cur = [0]
     lex_ok = assets.get("lex") or {}
     used_count = {}
     last_key = [None]
+    sticky_show = [show_ids[0] if show_ids else None]
 
-    def pick(text, used):
+    def pick(text, used, allow_open=False):
+        t = text or ""
+        if re.search(r"미닫이|앞문|유리문|보온병|2도|5도", t):
+            for s in show_ids:
+                if "sliding" in s and s not in used:
+                    sticky_show[0] = s
+                    return s
+        if re.search(r"오픈형|에어커튼|앞유리.*없|롤스크린", t) and not re.search(r"미닫이|앞문", t):
+            for s in show_ids:
+                if "open" in s and s not in used:
+                    sticky_show[0] = s
+                    return s
         for k, rx, _q, _ko in LEXICON:
-            if k in lex_ok and "lex:" + k not in used and re.search(rx, text or ""):
+            if k in lex_ok and "lex:" + k not in used and re.search(rx, t):
                 return "lex:" + k
         for n in range(len(show_ids)):
             cand = show_ids[(show_cur[0] + n) % len(show_ids)]
+            if "open" in cand and not allow_open and ("sliding" in str(sticky_show[0])):
+                continue
             if cand not in used:
                 show_cur[0] += n + 1
                 return cand
@@ -422,10 +439,24 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
             return len(events) - 1
 
         def first_key(j):
+            txt = lines[j]["text"] if j < len(lines) else ""
+            # 현재 장면 대사가 미닫이/오픈형을 명시하면 직전 승계보다 대사 일치 쇼케이스를 최우선
+            if re.search(r"미닫이|앞문|유리문|2도|5도", txt):
+                for s in show_ids:
+                    if "sliding" in s:
+                        sticky_show[0] = s
+                        return s
+            if re.search(r"오픈형|에어커튼|롤스크린", txt) and not re.search(r"미닫이|앞문", txt):
+                for s in show_ids:
+                    if "open" in s:
+                        sticky_show[0] = s
+                        return s
             k = last_key[0]
+            if k and ("open" in k) and not re.search(r"오픈형|에어커튼|롤스크린", " ".join(x.get("text", "") for x in lines)):
+                k = sticky_show[0]
             if k and (k.startswith("show:") and k in show_ids or k.startswith("lex:") and k[4:] in lex_ok):
                 return k
-            return pick(lines[j]["text"] if j < len(lines) else "", used)
+            return pick(txt, used)
 
         n = max(1, len(lines))
         if not lines:
@@ -443,7 +474,17 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
         has_exp_card = bool(exp_mode and exp_mode in exp_cards)
 
         if kind in ("hero", "row3") and has_exp_card:
-            # 1장면 = 1전용 도해: 뜬금없는 보조 그림(온도계 2개·공구함 겹침) 완전 차단!
+            # 1장면 = 1전용 도해: 뜬금없는 보조 그림 완전 차단 + 문맥 승계 갱신
+            if exp_mode == "air_closed":
+                for s in show_ids:
+                    if "sliding" in s:
+                        sticky_show[0] = s
+                        last_key[0] = s
+            elif exp_mode == "air_open":
+                for s in show_ids:
+                    if "open" in s:
+                        sticky_show[0] = s
+                        last_key[0] = s
             ei_ec = add(0, "explain_card", [960, 495, 1340, 680])
             events[ei_ec]["mode"] = exp_mode
             events[ei_ec]["card_path"] = exp_cards[exp_mode]
@@ -1346,22 +1387,94 @@ EXPLAIN_CARD_LABELS = {
 }
 
 
-def draw_explain_card_callout(canvas, mode, card_xy, bw, bh, bg, elapsed):
-    """전용 설명 일러스트 위에 찢어진 색종이 제목 + 해당 비교 열(2열/3열) 강조 테두리를 그린다."""
+def draw_explain_card_callout(canvas, mode, card_xy, bw, bh, bg, elapsed, phase=0):
+    """전용 설명 일러스트 위에 찢어진 색종이 제목 + 살아 움직이는 6fps 화살표·수치 애니메이션 오버레이를 그린다."""
     cx, cy = card_xy
     x0, y0 = cx - bw // 2, cy - bh // 2
+    x1, y1 = cx + bw // 2, cy + bh // 2
     lbl, bf, bt, col_spec = EXPLAIN_CARD_LABELS.get(mode, ("", YELLOW, INK, None))
     ov = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
+    ph = int(phase)
+    ice = (35, 165, 240, 245)
+    warm = (238, 72, 44, 245)
+    pulse_w = 10 + (ph % 2) * 4
+
     if col_spec:
         ci, cn = col_spec
         cw = bw / cn
         hx0, hx1 = x0 + ci * cw + 12, x0 + (ci + 1) * cw - 12
         hy0, hy1 = y0 + 12, y0 + bh - 12
-        hl_col = (242, 210, 31, 245) if bf != CORAL else (232, 80, 58, 245)
-        d.rounded_rectangle((hx0, hy0, hx1, hy1), radius=14, outline=hl_col, width=12)
+        hl_col = (242, 210, 31, 250) if bf != CORAL else (232, 80, 58, 250)
+        d.rounded_rectangle((hx0, hy0, hx1, hy1), radius=14, outline=hl_col, width=pulse_w)
+        # 활성 열 상단에서 아래로 꽂히는 움직이는 지시 화살표
+        hcx = (hx0 + hx1) / 2
+        ay_off = (ph % 3) * 8
+        d.line([(hcx, hy0 - 24 + ay_off), (hcx, hy0 + 42 + ay_off)], fill=hl_col, width=10)
+        _arrow_head(d, (hcx, hy0 - 24 + ay_off), (hcx, hy0 + 42 + ay_off), hl_col, size=24, width=9)
+
+    # 모드별 살아 움직이는 화살표·핵심 수치 애니메이션
+    if mode == "air_open":
+        for idx_a, fx in enumerate((0.49, 0.54)):
+            sx = x0 + bw * fx
+            pts = [(sx + (k / 10.0) ** 1.8 * 65, y0 + bh * 0.14 + k * (bh * 0.072)) for k in range(11)]
+            _dashed_curve(d, pts, ice, width=10, dash=2, gap=1, phase=(ph + idx_a) % 3)
+            _arrow_head(d, pts[-2], pts[-1], ice, size=22, width=8)
+        if elapsed > 0.45:
+            _hand_tag(ov, x1 - 210, y1 - 78, "냉기 유출 → 전기세 ↑", CORAL, PAPER_WHITE, angle=-2, font_size=34)
+
+    elif mode == "air_closed":
+        rx, ry = bw * 0.11, bh * 0.20
+        pts = [(cx - bw * 0.06 + rx * math.cos((k / 20.0) * math.pi * 2 + ph * 0.4),
+                cy + ry * math.sin((k / 20.0) * math.pi * 2 + ph * 0.4)) for k in range(21)]
+        _dashed_curve(d, pts, ice, width=9, dash=2, gap=1, phase=ph % 3)
+        _arrow_head(d, pts[4], pts[5], ice, size=20, width=8)
+        if elapsed > 0.45:
+            _hand_tag(ov, x1 - 215, y1 - 78, "2°C ~ 5°C 밀폐 유지 ✓", TEAL, PAPER_WHITE, angle=2, font_size=34)
+
+    elif mode == "door_fit":
+        # 출입문 폭 양방향 치수 화살표 (하단 문틀)
+        frac = min(1.0, max(0.25, elapsed / 0.5))
+        ay = y1 - 54
+        ax0, ax1 = x0 + bw * 0.24, x0 + bw * (0.24 + 0.26 * frac)
+        d.line([(ax0, ay), (ax1, ay)], fill=warm, width=10)
+        if frac > 0.8:
+            _arrow_head(d, (ax0 + 28, ay), (ax0, ay), warm, size=20, width=8)
+            _arrow_head(d, (ax1 - 28, ay), (ax1, ay), warm, size=20, width=8)
+        _hand_tag(ov, x1 - 230, y0 + 76, "문 폭 850~900mm 실측!", YELLOW, INK, angle=2, font_size=34)
+
+    elif mode in ("light_6500", "light_4000", "light_3000"):
+        k_badge = {
+            "light_6500": ("6500K · 밀키트/샐러드", BLUE, PAPER_WHITE, 0),
+            "light_4000": ("4000K ★ 종합 반찬 표준", YELLOW, INK, 1),
+            "light_3000": ("3000K · 전/튀김/구이", CORAL, PAPER_WHITE, 2),
+        }[mode]
+        klbl, kbf, kbt, ki = k_badge
+        _hand_tag(ov, x0 + bw * (ki + 0.5) / 3.0, y1 - 54, klbl, kbf, kbt, angle=0, font_size=32)
+
+    elif mode == "led_shadow":
+        _hand_tag(ov, x0 + bw * 0.25, y1 - 54, "천장 1줄 → 아랫단 그늘", CORAL, PAPER_WHITE, angle=-1, font_size=32)
+        if elapsed > 0.55:
+            _hand_tag(ov, x0 + bw * 0.75, y1 - 54, "단별 LED → 전 단 환함 ✓", TEAL, PAPER_WHITE, angle=1, font_size=32)
+
+    elif mode == "heat_in":
+        _hand_tag(ov, x0 + bw * 0.25, y1 - 54, "실내 38°C↑ · 소음 · 에어컨 무력화", CORAL, PAPER_WHITE, angle=-1, font_size=30)
+
+    elif mode == "heat_out":
+        _hand_tag(ov, x0 + bw * 0.75, y1 - 54, "실내 22°C 쾌적 ✓ · 배관 30~70만", TEAL, PAPER_WHITE, angle=1, font_size=30)
+
+    elif mode == "drain":
+        _hand_tag(ov, x0 + bw * 0.25, y1 - 54, "자동 증발접시 (배수관 불필요)", YELLOW, INK, angle=-1, font_size=30)
+        if elapsed > 0.55:
+            _hand_tag(ov, x0 + bw * 0.75, y1 - 54, "바닥 배수관 직결 (위치 사전 확보)", BLUE, PAPER_WHITE, angle=1, font_size=30)
+
+    elif mode == "summer_as":
+        _hand_tag(ov, x0 + bw * 0.25, y1 - 54, "7~8월 폭염 고장 → 반찬 전량 폐기!", CORAL, PAPER_WHITE, angle=-1, font_size=30)
+        if elapsed > 0.55:
+            _hand_tag(ov, x0 + bw * 0.75, y1 - 54, "1년 무상 · 당일 출동 · 국산 부품 ✓", TEAL, PAPER_WHITE, angle=1, font_size=30)
+
     if lbl:
-        _hand_tag(ov, cx, max(82, y0 - 44), lbl, bf, bt, angle=0, font_size=42)
+        _hand_tag(ov, cx, max(80, y0 - 44), lbl, bf, bt, angle=0, font_size=42)
     canvas.paste(ov, (0, 0), ov)
 
 
@@ -1466,7 +1579,7 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
             step = int(round((t - i["t"]) * STATE_FPS))
             if i["t"] <= sc["t0"] + 1e-6 or i["kind"] == "swap":
                 step = 99  # 장면 첫 요소와 하드 스왑은 바로 놓인다
-            if i["kind"] in ("explain", "callout"):
+            if i["kind"] in ("explain", "callout", "explain_card"):
                 step = int(t * BOIL_FPS + 1e-6)  # 6fps 애니메이션 위상
             else:
                 step = min(step, 4 if i["kind"] == "circle" else 3)
@@ -1492,13 +1605,15 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
                 _blit(cv, lay, *win["xy"])
             for i, step, dy in draw:
                 if "imgs" in i:
-                    key = (boil, step)
+                    es = min(3, step)
+                    key = (boil, es)
                     if key not in i["frames"]:
-                        i["frames"][key] = _faded(i["imgs"][boil], ENTER_ALPHA[step], ENTER_SCALE[step])
+                        i["frames"][key] = _faded(i["imgs"][boil], ENTER_ALPHA[es], ENTER_SCALE[es])
                     _blit(cv, i["frames"][key], i["xy"][0], i["xy"][1] + dy)
                     if i["kind"] == "explain_card":
                         bw_c, bh_c = i["card_wh"]
-                        draw_explain_card_callout(cv, i.get("mode"), i["xy"], bw_c, bh_c, sc["bg"], max(0.0, t - i.get("hl_t", i["t"])))
+                        draw_explain_card_callout(cv, i.get("mode"), i["xy"], bw_c, bh_c, sc["bg"],
+                                                  max(0.0, t - i.get("hl_t", i["t"])), phase=step)
                 elif i["kind"] == "explain":
                     tgt = next((d for d in draw if d[0]["ei"] == i.get("target")), None)
                     if tgt and "imgs" in tgt[0]:
