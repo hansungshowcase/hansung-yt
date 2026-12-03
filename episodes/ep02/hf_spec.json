@@ -976,8 +976,8 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_7.jpg",
-        "heroImg2": "ep_still_8.jpg"
+        "heroImg": "ep_shelf_led.jpg",
+        "heroImg2": "ep_led_inside.jpg"
       },
       "shapes": false,
       "beats": [
@@ -1344,60 +1344,61 @@
       "id": "a024",
       "start": 167.801,
       "end": 175.904,
-      "template": "light_swatch",
+      "template": "kinetic",
       "bg": "olive",
       "intro": "snap",
-      "grow": false,
+      "grow": true,
       "props": {
-        "title": "선반마다 밝히는 단별 전용 LED",
-        "panels": [
+        "title": "전구색 (2700~3000K) 특징",
+        "left": [
           {
-            "el": "p0",
-            "mode": "shelf",
-            "items": [
-              {
-                "el": "p0_0",
-                "text": "윗단 반찬통에 가려지는 그늘 차단",
-                "type": "chip"
-              },
-              {
-                "el": "p0_1",
-                "text": "1단~3단 선반 하부 개별 점등",
-                "type": "chip",
-                "color": "good"
-              }
-            ]
+            "el": "cut",
+            "type": "cut",
+            "src": "ep_led_inside.jpg",
+            "height": 500
           }
         ],
-        "isMeat": false,
-        "heroImg": "ep_led_inside.jpg"
+        "right": [
+          {
+            "el": "p0",
+            "type": "chip",
+            "text": "백열등처럼 따뜻하고 노란 불빛",
+            "color": "yellow"
+          },
+          {
+            "el": "p1",
+            "type": "stamp",
+            "text": "전 · 구이 · 튀김 · 족발 윤기 강조",
+            "color": ""
+          }
+        ],
+        "isMeat": false
       },
       "shapes": false,
       "beats": [
         {
           "at": 167.801,
+          "el": "cut"
+        },
+        {
+          "at": 168.101,
           "el": "p0",
           "sfx": true
         },
         {
-          "at": 168.301,
-          "el": "p0_0"
+          "at": 170.601,
+          "el": "p0",
+          "act": "hl"
         },
         {
-          "at": 169.746,
-          "el": "shelf1"
+          "at": 172.015,
+          "el": "p1",
+          "sfx": true
         },
         {
-          "at": 171.366,
-          "el": "shelf2"
-        },
-        {
-          "at": 172.987,
-          "el": "shelf3"
-        },
-        {
-          "at": 174.121,
-          "el": "p0_1"
+          "at": 174.515,
+          "el": "p1",
+          "act": "hl"
         }
       ],
       "real": null
@@ -1459,61 +1460,61 @@
       "id": "a026",
       "start": 182.999,
       "end": 190.996,
-      "template": "kinetic",
+      "template": "light_swatch",
       "bg": "olive",
       "intro": "snap",
-      "grow": true,
+      "grow": false,
       "props": {
-        "title": "전구색 주의 · 천장등 한계",
-        "left": [
-          {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_3.jpg",
-            "height": 520
-          }
-        ],
-        "right": [
+        "title": "선반마다 밝히는 단별 전용 LED",
+        "panels": [
           {
             "el": "p0",
-            "type": "chip",
-            "text": "나물·백김치·연두부는 누렇게 보임",
-            "color": "yellow"
-          },
-          {
-            "el": "p1",
-            "type": "stamp",
-            "text": "천장 1등만 있으면 아랫단 그늘",
-            "color": ""
+            "mode": "shelf",
+            "items": [
+              {
+                "el": "p0_0",
+                "text": "윗단 반찬통에 가려지는 그늘 차단",
+                "type": "chip"
+              },
+              {
+                "el": "p0_1",
+                "text": "1단~4단 선반 하부 개별 점등",
+                "type": "chip",
+                "color": "good"
+              }
+            ]
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "heroImg": "ep_shelf_led.jpg",
+        "caseImg": "ep_case.png"
       },
       "shapes": false,
       "beats": [
         {
           "at": 182.999,
-          "el": "cut"
-        },
-        {
-          "at": 183.179,
           "el": "p0",
           "sfx": true
         },
         {
-          "at": 185.679,
-          "el": "p0",
-          "act": "hl"
+          "at": 183.499,
+          "el": "p0_0"
         },
         {
-          "at": 186.998,
-          "el": "p1",
-          "sfx": false
+          "at": 184.918,
+          "el": "shelf1"
         },
         {
-          "at": 189.498,
-          "el": "p1",
-          "act": "hl"
+          "at": 186.518,
+          "el": "shelf2"
+        },
+        {
+          "at": 188.117,
+          "el": "shelf3"
+        },
+        {
+          "at": 189.237,
+          "el": "p0_1"
         }
       ],
       "real": null
@@ -3199,7 +3200,7 @@
         }
       ],
       "real": {
-        "clip": "IMG_0475",
+        "clip": "IMG_0472",
         "win": [
           74,
           54,

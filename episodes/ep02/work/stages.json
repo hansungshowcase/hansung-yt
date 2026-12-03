@@ -37,22 +37,22 @@
   "s6": {
     "state": "done",
     "pid": null,
-    "started_at": "2026-12-03T15:11:25",
-    "ended_at": "2026-12-03T15:21:11",
-    "msg": "HyperFrames 설명 그래픽 장면 46개 렌더 완료 (캐시 0개 · 586.5초)"
+    "started_at": "2026-12-03T16:58:35",
+    "ended_at": "2026-12-03T17:00:53",
+    "msg": "HyperFrames 설명 그래픽 장면 55개 렌더 완료 (캐시 40개 · 137.6초)"
   },
   "s7": {
     "state": "done",
     "pid": null,
-    "started_at": "2026-12-03T15:21:11",
-    "ended_at": "2026-12-03T15:21:12",
+    "started_at": "2026-12-03T17:00:53",
+    "ended_at": "2026-12-03T17:00:53",
     "msg": "Mixkit 배경음악 · 효과음 준비 및 credits.txt 출처 기록 완료"
   },
   "s8": {
     "state": "done",
     "pid": null,
-    "started_at": "2026-12-03T15:21:12",
-    "ended_at": "2026-12-03T15:23:02",
-    "msg": "final.mp4 완성 (길이 6.5분 · 77.8 MB)"
+    "started_at": "2026-12-03T17:00:53",
+    "ended_at": "2026-12-03T17:03:11",
+    "msg": "final.mp4 완성 (길이 7.2분 · 77.4 MB)"
   }
 }

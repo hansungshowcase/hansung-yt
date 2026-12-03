@@ -67,8 +67,8 @@ def options(ep):
         v = ov.get(key)
         return default if v is None or v == "" else float(v)
 
-    return {"tempo": num("narration_tempo", 1.0), "max_gap": num("narration_max_gap", 0.14),
-            "section_pause": num("narration_section_pause", 0.25)}
+    return {"tempo": num("narration_tempo", 1.0), "max_gap": num("narration_max_gap", 0.20),
+            "section_pause": num("narration_section_pause", 0.38)}
 
 
 def map_time(t, tmap):

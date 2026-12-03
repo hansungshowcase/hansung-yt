@@ -7,7 +7,7 @@ function build(root, p, beats, tl, H){
 
   var isMeat = (p.isMeat !== false);
   var meatHero = H.preload(isMeat ? 'vault_hanwoo_macro.jpg' : (p.heroImg || 'macro_glass_shelf.jpg'));
-  var caseShelf = H.preload('p100_0.png');
+  var caseShelf = H.preload(isMeat ? 'p100_0.png' : (p.caseImg || p.heroImg || 'ep_still.jpg'));
   var shelfMacro = H.preload('macro_glass_shelf.jpg');
 
   /* 동일 1++ 마블링 원육 실사의 살코기(M)·지방(F) 픽셀 분리 광학 프리베이크 */
@@ -70,7 +70,54 @@ function build(root, p, beats, tl, H){
     col.style.gap = '16px';
     var stg = H.stage(col, W, Ht);
 
-    if(q.mode === 'shelf' || !isMeat){
+    if(q.mode === 'daylight' || q.mode === 'neutral' || q.mode === 'warm'){
+      var cvK = H.add(stg, 'canvas', ''); cvK.width = W; cvK.height = Ht;
+      cvK.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+      var kctx = cvK.getContext('2d');
+      var kHead = {
+        daylight: '주광색 (6000~6500K · 시원한 백색광)',
+        neutral: '주백색 (4000K · 자연 낮 햇살광)',
+        warm: '전구색 (2700~3000K · 따뜻한 노란광)'
+      }[q.mode];
+      var kFoot = {
+        daylight: '밀키트 · 샐러드 · 포장 진열에 적합',
+        neutral: '✓ 나물 · 김치 · 조림 종합 매장 표준',
+        warm: '전 · 구이 · 튀김 노릇한 윤기 강조'
+      }[q.mode];
+      var kTone = q.mode === 'neutral' ? 'green' : (q.mode === 'warm' ? 'amber' : '');
+
+      H.bindTime(function(t){
+        kctx.clearRect(0, 0, W, Ht);
+        var srcIm = meatHero.naturalWidth ? meatHero : shelfMacro;
+        if(!srcIm.naturalWidth) return;
+        var sc = Math.max(W / srcIm.naturalWidth, Ht / srcIm.naturalHeight) * 1.05;
+        var dw = srcIm.naturalWidth * sc, dh = srcIm.naturalHeight * sc;
+        kctx.save();
+        if(q.mode === 'daylight'){
+          kctx.filter = 'saturate(0.92) contrast(1.06) brightness(1.06)';
+        } else if(q.mode === 'warm'){
+          kctx.filter = 'sepia(0.28) saturate(1.18) brightness(1.02)';
+        } else {
+          kctx.filter = 'saturate(1.08) contrast(1.04) brightness(1.03)';
+        }
+        kctx.drawImage(srcIm, (W - dw) * 0.5, (Ht - dh) * 0.5, dw, dh);
+        kctx.restore();
+
+        var coneC = q.mode === 'daylight'
+          ? 'rgba(186,230,253,0.34)'
+          : (q.mode === 'warm' ? 'rgba(251,191,36,0.34)' : 'rgba(254,249,195,0.24)');
+        var cg = kctx.createLinearGradient(0, 0, 0, Ht * 0.72);
+        cg.addColorStop(0, coneC);
+        cg.addColorStop(1, 'rgba(0,0,0,0)');
+        kctx.fillStyle = cg;
+        kctx.fillRect(0, 0, W, Ht * 0.72);
+      });
+
+      var khp = H.add(stg, 'div', 'hud-pill', kHead);
+      khp.style.cssText = 'left:50%;top:14px;transform:translateX(-50%);font-size:20px;padding:6px 16px;white-space:nowrap';
+      var kfp = H.add(stg, 'div', 'hud-pill ' + kTone, kFoot);
+      kfp.style.cssText = 'left:50%;bottom:14px;transform:translateX(-50%);font-size:21px;padding:7px 18px;white-space:nowrap';
+    } else if(q.mode === 'shelf' || !isMeat){
       /* 실제 3단 개별 LED 쇼케이스 실사 누끼(p100_0.png) + 선반별 광원 스윕 */
       var cvS = H.add(stg, 'canvas', ''); cvS.width = W; cvS.height = Ht;
       cvS.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';

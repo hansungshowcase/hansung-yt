@@ -24,19 +24,31 @@ function build(root, p, beats, tl, H){
     midWrap.style.cssText = 'width:100%;height:268px;border-radius:14px;overflow:hidden;background:#f4efe2;border:2px solid #151515;display:flex;align-items:center;justify-content:center;position:relative';
 
     if(s.src){
-      H.block(midWrap, {type:'photo', src:s.src, height:246});
+      H.preload(s.src);
+      var customIm = H.add(midWrap, 'img', '');
+      customIm.src = 'assets/' + s.src;
+      customIm.style.cssText = /\.png$/i.test(s.src)
+        ? 'max-height:242px;max-width:92%;object-fit:contain;filter:drop-shadow(8px 10px 0 rgba(0,0,0,0.22))'
+        : 'width:100%;height:100%;object-fit:cover';
     } else if(s.icon && iconPhotoMap[s.icon]){
       var pSrc = iconPhotoMap[s.icon]; H.preload(pSrc);
       var pim = H.add(midWrap, 'img', '');
       pim.src = 'assets/' + pSrc;
       pim.style.cssText = 'width:100%;height:100%;object-fit:cover';
-    } else if(key === 'right' && !s.src){
+    } else if(key === 'right' && (isMeat || String(s.head || '').indexOf('외치') >= 0) && !s.icon){
       H.preload('vault_outdoor_unit.png');
       var oim = H.add(midWrap, 'img', '');
       oim.src = 'assets/vault_outdoor_unit.png';
       oim.style.cssText = 'height:236px;width:auto;object-fit:contain;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
     } else if(s.icon){
       H.add(midWrap, 'div', '', H.icon(s.icon, 160));
+    } else {
+      H.preload(fallbackPhoto);
+      var fbIm = H.add(midWrap, 'img', '');
+      fbIm.src = 'assets/' + fallbackPhoto;
+      fbIm.style.cssText = /\.png$/i.test(fallbackPhoto)
+        ? 'max-height:242px;max-width:92%;object-fit:contain;filter:drop-shadow(8px 10px 0 rgba(0,0,0,0.22))'
+        : 'width:100%;height:100%;object-fit:cover';
     }
 
     var botWrap = H.add(c, 'div', 'col');

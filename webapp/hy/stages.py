@@ -2402,10 +2402,10 @@ def _run_stage_impl(ep, num, log):
 
 
 def _visual_engine(ep):
-    """화면 엔진: 기본 collage(@thedalbee 종이 콜라주 스톱모션 — 크림/올리브·누끼 스티커·손그림 동그라미·마른붓 와이프·대형 타이포)."""
+    """화면 엔진: 기본 hf(HyperFrames @thedalbee 색감 + 실사 그래픽 + 1프레임 자막 동기화)."""
     meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
-    v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "collage").strip().lower()
-    return v if v in ("dalbee", "collage", "hf") else "collage"
+    v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "hf").strip().lower()
+    return v if v in ("dalbee", "collage", "hf") else "hf"
 
 
 def default_sub_style(ep):

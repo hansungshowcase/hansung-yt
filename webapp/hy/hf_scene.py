@@ -843,13 +843,14 @@ def showcase_dir(ep):
 
 
 def photo_sources(node):
-    """장면 안의 사진 파일 이름(src). 실물 창의 img 는 따로 합성하므로 제외한다."""
+    """장면 안의 사진 파일 이름(src/heroImg/heroImg2/caseImg/openImg). 실물 창의 img 는 따로 합성하므로 제외한다."""
     out = set()
 
     def walk(n):
         if isinstance(n, dict):
-            if isinstance(n.get("src"), str):
-                out.add(n["src"])
+            for ik in ("src", "heroImg", "heroImg2", "caseImg", "openImg"):
+                if isinstance(n.get(ik), str) and n.get(ik):
+                    out.add(n[ik])
             for k, v in n.items():
                 if k != "real":
                     walk(v)

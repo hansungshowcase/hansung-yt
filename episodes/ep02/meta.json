@@ -180,7 +180,7 @@
     }
   ],
   "produce_style_overrides": {
-    "visual_engine": "collage",
+    "visual_engine": "hf",
     "narration_tempo": 1.1,
     "narration_max_gap": 0.2,
     "narration_section_pause": 0.38
@@ -295,7 +295,7 @@
     ],
     "category_id": "27",
     "made_for_kids": false,
-    "updated_at": "2026-12-03 16:55",
+    "updated_at": "2026-12-03 17:03",
     "seo_mode": "custom_edited"
   },
   "section_feedbacks": {

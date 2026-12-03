@@ -66,7 +66,7 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
             self.assertNotIn(bad_intro, det_pkg["description"])
 
     def test_future_episode_defaults(self):
-        self.assertEqual(S._visual_engine("ep_future_default"), "collage")
+        self.assertEqual(S._visual_engine("ep_future_default"), "hf")
         self.assertEqual(G.VIDEO_EDIT_MODEL, "claude-opus-5-5")
         self.assertEqual(Y.HANSUNG_YT_POSTY_ID, "cmx5eiii20084p88w3j269de3")
         self.assertEqual(Y.HANSUNG_YT_GOOGLE_EMAIL, "qhdl30@gmail.com")
@@ -406,7 +406,7 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         self.assertIn("모양만 보면", th_blk)
         self.assertIn("EP01 확정 원고", sc_blk)
         self.assertIn("[타임라인 챕터]", seo_blk)
-        self.assertEqual(st_ov.get("visual_engine"), "collage")
+        self.assertEqual(st_ov.get("visual_engine"), "hf")
         self.assertEqual(float(st_ov.get("narration_tempo")), 1.1)
 
         # 2) 새 회차(ep03)에서 특정 파트를 컨펌하면 같은 회차 옆 파트 재작성 및 다음 회차(ep04)에 즉시 반영되는지 검증
