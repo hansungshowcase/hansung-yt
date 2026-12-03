@@ -2366,8 +2366,19 @@ def generate_youtube_seo_package(ep, use_llm=True):
 
 
 def trigger_youtube_seo_on_confirm(ep):
-    """컨펌 완료 직후 즉시 대본 기반 SEO 패키지(설명·챕터 타임라인·메타태그·첫 댓글)를 저장하고,
-    백그라운드에서 LLM 심층 SEO 최적화로 한 번 더 업그레이드한다."""
+    """컨펌 완료 직후 기존 AI/사용자 편집 SEO가 있으면 이를 보존한 채 챕터 시각만 맞추고,
+    비어 있거나 초기 상태일 때만 즉시 대본 기반 SEO를 생성한 뒤 백그라운드에서 LLM SEO로 고도화한다."""
+    meta = get_meta(ep)
+    cur_yt = meta.get("youtube_metadata") or {}
+    cur_mode = str(cur_yt.get("seo_mode") or "")
+    if cur_yt.get("description") and cur_mode == "custom_edited":
+        sync_youtube_chapter_timings(ep)
+        return get_meta(ep).get("youtube_metadata") or cur_yt
+    if cur_yt.get("description") and cur_mode == "ai_script_analysis":
+        sync_youtube_chapter_timings(ep)
+        if not os.environ.get("VERCEL") and _has_any_llm_backend():
+            threading.Thread(target=generate_youtube_seo_package, args=(ep, True), daemon=True).start()
+        return get_meta(ep).get("youtube_metadata") or cur_yt
     pkg = generate_youtube_seo_package(ep, use_llm=False)
     if not os.environ.get("VERCEL") and _has_any_llm_backend():
         threading.Thread(target=generate_youtube_seo_package, args=(ep, True), daemon=True).start()

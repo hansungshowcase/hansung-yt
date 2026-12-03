@@ -55,6 +55,16 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
                 continue
             self.assertLessEqual(len(blk.splitlines()), 3, f"Non-timeline block exceeded 3 lines:\n{blk}")
 
+        # 결정론적 SEO 빌더가 본론 구어 도입 멘트('세 번째는 ~입니다')를 그대로 설명란에 노출하지 않는지 검증
+        det_pkg = SK.build_youtube_metadata_from_skills(
+            "ep02",
+            "반찬쇼케이스 아무 데서나 사면 한여름에 반찬 통째로 버립니다",
+            "반찬쇼케이스",
+            [{"idx": sc["idx"], "title": sc["heading"], "speech": sc["dialogue"]} for sc in S._parse_script_sections_full(E.read_script("ep02"))],
+        )
+        for bad_intro in ("첫 번째는 ", "두 번째는 ", "세 번째는 ", "네 번째는 ", "대표님, 똑같은"):
+            self.assertNotIn(bad_intro, det_pkg["description"])
+
     def test_future_episode_defaults(self):
         self.assertEqual(S._visual_engine("ep_future_default"), "hf")
         self.assertEqual(G.VIDEO_EDIT_MODEL, "claude-opus-5-5")

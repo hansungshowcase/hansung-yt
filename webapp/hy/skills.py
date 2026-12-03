@@ -1327,16 +1327,50 @@ def format_youtube_description_readable(desc: str) -> str:
     return "\n\n".join(b for b in out_blocks if b.strip()).strip()
 
 
+_SPOKEN_INTRO_SENT_RE = re.compile(
+    r"^(?:대표님,\s*)?(?:첫\s*번째는|두\s*번째는|세\s*번째는|네\s*번째는|다섯\s*번째는|첫째,|둘째,|셋째,|넷째,|먼저\s*보실\s*건|그다음\s*고민이)"
+    r"|(?:자리를\s*잡는\s*법입니다|배수\s*방식입니다|고장\s*대비입니다|선택하는\s*법입니다|보는\s*부분이에요|신선도가\s*확\s*달라집니다)[.?!]?$"
+)
+
+
+def _extract_summary_section_items(sections: list[dict[str, Any]]) -> list[str]:
+    """`## 내용 정리` 섹션의 첫째~넷째 문단에서 서두 항목명('셋째, ~입니다.')을 뺀 핵심 실천 문장을 추출한다."""
+    for sec in sections or []:
+        raw_t = str(sec.get("title") or sec.get("heading") or "").strip()
+        if "내용 정리" not in raw_t and "요약" not in raw_t:
+            continue
+        dlg = str(sec.get("speech") or sec.get("dialogue") or "").strip()
+        if not dlg:
+            continue
+        items: list[str] = []
+        for para in [p.strip() for p in dlg.splitlines() if p.strip()]:
+            sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", para) if s.strip()]
+            if len(sents) >= 2 and re.match(r"^(?:첫째|둘째|셋째|넷째|다섯째)[,\s]", sents[0]) and len(sents[0]) <= 36:
+                body_s = sents[1]
+            else:
+                body_s = re.sub(r"^(?:첫째|둘째|셋째|넷째|다섯째)[,·\s]*", "", sents[0]).strip()
+            if len(body_s) > 88:
+                wrapped = _wrap_ko_sentence(body_s, target_len=38, max_len=44)
+                body_s = " ".join(wrapped[:2]).rstrip(" ,")
+                if not body_s.endswith(("다.", "요.", "세요.", "니다.")):
+                    body_s = body_s.rstrip(".") + "."
+            items.append(body_s)
+        if items:
+            return items
+    return []
+
+
 def _summarize_section_for_takeaway(dialogue: str) -> str:
-    """본론 대사에서 첫 핵심 기준 문장 1개(60~80자 내외)를 깔끔하게 추출한다."""
+    """본론 대사에서 구어 도입 멘트('세 번째는 ~입니다')를 건너뛰고 실제 핵심 기준 문장 1개를 추출한다."""
     clean = re.sub(r"\s+", " ", str(dialogue or "")).strip()
     if not clean:
         return ""
     sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", clean) if len(s.strip()) >= 16]
-    picked = sents[0] if sents else clean[:76]
-    picked = re.sub(r"^(?:첫째|둘째|셋째|넷째|다섯째|먼저|다음으로|마지막으로)[,·\s]*", "", picked).strip()
-    if len(picked) > 82:
-        wrapped = _wrap_ko_sentence(picked, target_len=38, max_len=42)
+    actionable = [s for s in sents if not _SPOKEN_INTRO_SENT_RE.search(s)]
+    picked = actionable[0] if actionable else (sents[1] if len(sents) >= 2 else (sents[0] if sents else clean[:76]))
+    picked = re.sub(r"^(?:대표님,\s*)?(?:첫\s*번째는|두\s*번째는|세\s*번째는|네\s*번째는|첫째로|둘째로|셋째로|첫째|둘째|셋째|넷째|먼저|다음으로|마지막으로)[,·\s]*", "", picked).strip()
+    if len(picked) > 86:
+        wrapped = _wrap_ko_sentence(picked, target_len=38, max_len=44)
         picked = " ".join(wrapped[:2]).rstrip(" ,")
         if not picked.endswith(("다.", "요.", "세요.", "니다.")):
             picked = picked.rstrip(".") + "."
@@ -1356,9 +1390,11 @@ def build_youtube_metadata_from_skills(
     clean_t = strip_title_clutter(title) or kw
     lead_sent = clean_t if clean_t.endswith((".", "?", "!")) else f"{clean_t}."
     chapters, timing_source = build_chapter_timeline(sections, section_timings=section_timings)
+    summary_items = _extract_summary_section_items(sections)
 
     body_bullets: list[str] = []
     full_dialogue_parts: list[str] = []
+    body_idx = 0
     for sec in sections or []:
         raw_t = str(sec.get("title") or sec.get("heading") or "").strip()
         sec_title = re.sub(r"^#+\s*", "", raw_t)
@@ -1368,7 +1404,8 @@ def build_youtube_metadata_from_skills(
             full_dialogue_parts.append(dlg)
         if sec_title and not any(x in sec_title for x in ("문제 공감", "얻는 것", "구독", "내용 정리", "마무리", "근거", "확인이 필요한 사실")):
             clean_b = re.sub(r"^[①-⑩]\s*", "", sec_title).strip()
-            one_sum = _summarize_section_for_takeaway(dlg)
+            one_sum = summary_items[body_idx] if body_idx < len(summary_items) else _summarize_section_for_takeaway(dlg)
+            body_idx += 1
             if one_sum:
                 body_bullets.append(f"✔ {clean_b}\n{one_sum}")
             else:
