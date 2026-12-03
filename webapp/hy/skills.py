@@ -963,6 +963,18 @@ def _format_yt_ts(sec: float) -> str:
     return f"{hh}:{mm:02d}:{ss:02d}" if hh > 0 else f"{mm:02d}:{ss:02d}"
 
 
+def _trim_chapter_label(txt: str, max_len: int = 46) -> str:
+    """챕터 제목이 글자 중간에서 어색하게 잘리지 않도록 어절 경계에서 깔끔하게 정리한다."""
+    s = re.sub(r"\s+", " ", str(txt or "")).strip()
+    if len(s) <= max_len:
+        return s
+    cut = s[:max_len].rstrip()
+    sp = cut.rfind(" ")
+    if sp >= 14:
+        cut = cut[:sp].rstrip(" ,·/|-")
+    return cut
+
+
 def build_chapter_timeline(
     sections: list[dict[str, Any]],
     section_timings: list[dict[str, Any]] | None = None,
@@ -988,9 +1000,9 @@ def build_chapter_timeline(
             continue
 
         if custom_labels and clean_idx < len(custom_labels) and str(custom_labels[clean_idx]).strip():
-            label = str(custom_labels[clean_idx]).strip()[:42]
+            label = _trim_chapter_label(str(custom_labels[clean_idx]).strip(), 46)
         else:
-            label = sec_title[:42]
+            label = _trim_chapter_label(sec_title, 46)
 
         sec_idx = int(sec.get("idx", i))
         ts = timing_map.get(sec_idx, cur_sec) if has_measured else cur_sec
@@ -1089,14 +1101,26 @@ DEFAULT_PINNED_COMMENT = (
 )
 
 
-def _wrap_ko_sentence(sent: str, target_len: int = 38, max_len: int = 46) -> list[str]:
-    """단일 한글 문장을 의미 단위(절·쉼표) 기준으로 1~3줄로 자연스럽게 줄바꿈한다."""
-    sent = sent.strip()
+def _wrap_ko_sentence(sent: str, target_len: int = 34, max_len: int = 42) -> list[str]:
+    """단일 한글 문장을 의미 단위(절·쉼표·어절) 기준으로 한 줄 28~42자 내외 균형 잡힌 줄로 자연스럽게 줄바꿈한다."""
+    sent = re.sub(r"\s+", " ", str(sent or "")).strip()
     if not sent:
         return []
     if len(sent) <= max_len:
         return [sent]
-    parts = [p.strip() for p in re.split(r"(?<=,)\s+|(?<=고)\s+|(?<=며)\s+|(?<=면)\s+|(?<=지만)\s+", sent) if p.strip()]
+
+    # 숫자+단위('550만 원', '100만 원')가 줄 끝에서 쪼개지지 않도록 임시 결합 토큰 처리
+    protected = re.sub(r"(\d+(?:만|천|백|십)?)\s+(원|자|평|년|개월|단계|가지)", "\\1\u00A0\\2", sent)
+    raw_parts = [p.strip() for p in re.split(r"(?<=,)\s+|(?<=고)\s+|(?<=며)\s+|(?<=면)\s+|(?<=지만)\s+|(?<=는데)\s+", protected) if p.strip()]
+
+    # 너무 짧은 앞 절('사진으로 보면' 등 12자 이하)은 다음 절과 먼저 합쳐 첫 줄 고아 현상 방지
+    parts: list[str] = []
+    for rp in raw_parts:
+        if parts and len(parts[-1]) <= 12:
+            parts[-1] = f"{parts[-1]} {rp}".strip()
+        else:
+            parts.append(rp)
+
     lines: list[str] = []
     buf = ""
     for p in parts:
@@ -1104,12 +1128,15 @@ def _wrap_ko_sentence(sent: str, target_len: int = 38, max_len: int = 46) -> lis
         if len(cand) <= max_len:
             buf = cand
         else:
-            if buf:
+            if buf and len(buf) >= 14:
                 lines.append(buf)
-            if len(p) <= max_len:
-                buf = p
+                remainder = p
             else:
-                words = p.split()
+                remainder = cand
+            if len(remainder) <= max_len:
+                buf = remainder
+            else:
+                words = remainder.split(" ")
                 wbuf = ""
                 for wd in words:
                     wc = (wbuf + " " + wd).strip() if wbuf else wd
@@ -1121,7 +1148,32 @@ def _wrap_ko_sentence(sent: str, target_len: int = 38, max_len: int = 46) -> lis
                 buf = wbuf
     if buf:
         lines.append(buf)
-    return [ln for ln in lines if ln]
+    if len(lines) >= 2 and len(lines[-1]) <= 10 and len(lines[-2]) + 1 + len(lines[-1]) <= max_len + 6:
+        lines[-2] = f"{lines[-2]} {lines[-1]}".strip()
+        lines.pop()
+    return [ln.replace("\u00A0", " ") for ln in lines if ln]
+
+
+def _chunk_lines_into_stanzas(lines: list[str], max_lines: int = 3) -> list[str]:
+    """줄 리스트를 최대 2~3줄짜리 읽기 편한 소단락들로 나눈다 (4줄이면 2줄+2줄로 균등 분할)."""
+    clean = [ln.strip() for ln in lines if ln and ln.strip()]
+    if not clean:
+        return []
+    out: list[str] = []
+    idx = 0
+    total = len(clean)
+    while idx < total:
+        rem = total - idx
+        if rem <= max_lines:
+            out.append("\n".join(clean[idx:]))
+            break
+        if rem == 4:
+            out.append("\n".join(clean[idx:idx + 2]))
+            out.append("\n".join(clean[idx + 2:idx + 4]))
+            break
+        out.append("\n".join(clean[idx:idx + max_lines]))
+        idx += max_lines
+    return out
 
 
 def format_youtube_description_readable(desc: str) -> str:
@@ -1186,13 +1238,12 @@ def format_youtube_description_readable(desc: str) -> str:
             i += 1
             continue
 
-        # 5) 체크 포인트(✔ / •) 블록: 긴 항목은 2~3줄 소단락으로, 짧은 항목은 2~3줄씩 묶어 배치
+        # 5) 체크 포인트(✔ / •) 블록: 각 항목을 2~3줄 소단락(제목 1줄 + 설명 1~2줄)으로 깔끔하게 끊어 배치
         if ln.startswith(("✔", "✓", "•")):
             short_group: list[str] = []
             while i < n and raw_lines[i].strip().startswith(("✔", "✓", "•")):
                 bl = raw_lines[i].strip()
                 i += 1
-                # 이미 바로 아래에 이어지는 설명 줄(비어 있지 않고 새 기호/헤더가 아닌 줄)이 있으면 함께 수집
                 cont_lines: list[str] = []
                 while i < n:
                     nxt = raw_lines[i].strip()
@@ -1202,45 +1253,47 @@ def format_youtube_description_readable(desc: str) -> str:
                     i += 1
                 if cont_lines:
                     if short_group:
-                        out_blocks.append("\n".join(short_group))
+                        out_blocks.extend(_chunk_lines_into_stanzas(short_group, max_lines=2))
                         short_group = []
-                    wrapped_cont: list[str] = []
-                    for cl_item in cont_lines:
-                        wrapped_cont.extend(_wrap_ko_sentence(cl_item, target_len=38, max_len=46))
-                    out_blocks.append("\n".join([bl] + wrapped_cont[:2] if len(wrapped_cont) <= 2 else [bl, wrapped_cont[0], " ".join(wrapped_cont[1:])]))
-                elif ":" in bl and len(bl) > 44:
+                    full_cont = " ".join(cont_lines).strip()
+                    wrapped_cont = _wrap_ko_sentence(full_cont, target_len=36, max_len=44)
+                    if len(wrapped_cont) <= 2:
+                        out_blocks.append("\n".join([bl] + wrapped_cont))
+                    else:
+                        mid = len(full_cont) // 2
+                        sp_pos = full_cont.find(" ", mid)
+                        if sp_pos == -1:
+                            sp_pos = mid
+                        out_blocks.append("\n".join([bl, full_cont[:sp_pos].strip(), full_cont[sp_pos:].strip()]))
+                elif ":" in bl and len(bl) > 36:
                     head_p, body_p = bl.split(":", 1)
                     if short_group:
-                        out_blocks.append("\n".join(short_group))
+                        out_blocks.extend(_chunk_lines_into_stanzas(short_group, max_lines=2))
                         short_group = []
-                    wrapped_body = _wrap_ko_sentence(body_p.strip(), target_len=36, max_len=45)
+                    full_b = body_p.strip()
+                    wrapped_body = _wrap_ko_sentence(full_b, target_len=36, max_len=44)
                     if len(wrapped_body) <= 2:
                         stanza = [head_p.strip()] + wrapped_body
                     else:
-                        # 본문이 3줄 이상이면 2줄로 균등 분할해 총 3줄(제목 1줄 + 설명 2줄) 유지
-                        full_b = body_p.strip()
                         mid = len(full_b) // 2
                         sp_pos = full_b.find(" ", mid)
                         if sp_pos == -1:
                             sp_pos = mid
                         stanza = [head_p.strip(), full_b[:sp_pos].strip(), full_b[sp_pos:].strip()]
                     out_blocks.append("\n".join(stanza))
-                elif len(bl) > 48:
+                elif len(bl) > 42:
                     if short_group:
-                        out_blocks.append("\n".join(short_group))
+                        out_blocks.extend(_chunk_lines_into_stanzas(short_group, max_lines=2))
                         short_group = []
-                    wrapped = _wrap_ko_sentence(bl, target_len=38, max_len=46)
-                    out_blocks.append("\n".join(wrapped[:3]))
+                    wrapped = _wrap_ko_sentence(bl, target_len=36, max_len=43)
+                    out_blocks.extend(_chunk_lines_into_stanzas(wrapped, max_lines=3))
                 else:
                     short_group.append(bl)
-                    if len(short_group) == 3:
-                        out_blocks.append("\n".join(short_group))
-                        short_group = []
             if short_group:
-                out_blocks.append("\n".join(short_group))
+                out_blocks.extend(_chunk_lines_into_stanzas(short_group, max_lines=2))
             continue
 
-        # 6) 일반 설명 문단: 문장 중간이 끊기지 않게 문장 단위로 묶어 2~3줄 단락 구성
+        # 6) 일반 설명 문단: 문장 중간이 끊기지 않게 문장 단위로 묶어 2~3줄씩 끊어 배치
         joined_para = []
         while i < n:
             cur = raw_lines[i].strip()
@@ -1252,12 +1305,18 @@ def format_youtube_description_readable(desc: str) -> str:
         sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", full_para) if s.strip()]
         stanza_acc: list[str] = []
         for s in sents:
-            s_lines = _wrap_ko_sentence(s, target_len=38, max_len=46)
+            s_lines = _wrap_ko_sentence(s, target_len=35, max_len=42)
+            if len(s_lines) > 3:
+                if stanza_acc:
+                    out_blocks.append("\n".join(stanza_acc))
+                    stanza_acc = []
+                out_blocks.extend(_chunk_lines_into_stanzas(s_lines, max_lines=3))
+                continue
             if stanza_acc and len(stanza_acc) + len(s_lines) > 3:
                 out_blocks.append("\n".join(stanza_acc))
-                stanza_acc = list(s_lines[:3])
+                stanza_acc = list(s_lines)
             else:
-                stanza_acc.extend(s_lines[:3])
+                stanza_acc.extend(s_lines)
             if len(stanza_acc) >= 2:
                 out_blocks.append("\n".join(stanza_acc))
                 stanza_acc = []
@@ -1265,6 +1324,22 @@ def format_youtube_description_readable(desc: str) -> str:
             out_blocks.append("\n".join(stanza_acc))
 
     return "\n\n".join(b for b in out_blocks if b.strip()).strip()
+
+
+def _summarize_section_for_takeaway(dialogue: str) -> str:
+    """본론 대사에서 첫 핵심 기준 문장 1개(60~80자 내외)를 깔끔하게 추출한다."""
+    clean = re.sub(r"\s+", " ", str(dialogue or "")).strip()
+    if not clean:
+        return ""
+    sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", clean) if len(s.strip()) >= 16]
+    picked = sents[0] if sents else clean[:76]
+    picked = re.sub(r"^(?:첫째|둘째|셋째|넷째|다섯째|먼저|다음으로|마지막으로)[,·\s]*", "", picked).strip()
+    if len(picked) > 82:
+        wrapped = _wrap_ko_sentence(picked, target_len=38, max_len=42)
+        picked = " ".join(wrapped[:2]).rstrip(" ,")
+        if not picked.endswith(("다.", "요.", "세요.", "니다.")):
+            picked = picked.rstrip(".") + "."
+    return picked
 
 
 def build_youtube_metadata_from_skills(
@@ -1278,6 +1353,7 @@ def build_youtube_metadata_from_skills(
     대본 내용을 분석한 유튜브 설명란(SEO 요약 + 핵심 정리 + 챕터 타임라인 + 해시태그), 검색 메타태그(최대 22개), 고정 첫 댓글을 생성한다."""
     kw = (keyword or "쇼케이스 선택 기준").strip()
     clean_t = strip_title_clutter(title) or kw
+    lead_sent = clean_t if clean_t.endswith((".", "?", "!")) else f"{clean_t}."
     chapters, timing_source = build_chapter_timeline(sections, section_timings=section_timings)
 
     body_bullets: list[str] = []
@@ -1291,17 +1367,21 @@ def build_youtube_metadata_from_skills(
             full_dialogue_parts.append(dlg)
         if sec_title and not any(x in sec_title for x in ("문제 공감", "얻는 것", "구독", "내용 정리", "마무리", "근거", "확인이 필요한 사실")):
             clean_b = re.sub(r"^[①-⑩]\s*", "", sec_title).strip()
-            body_bullets.append(f"✔ {clean_b}")
+            one_sum = _summarize_section_for_takeaway(dlg)
+            if one_sum:
+                body_bullets.append(f"✔ {clean_b}\n{one_sum}")
+            else:
+                body_bullets.append(f"✔ {clean_b}")
 
     full_script_txt = "\n".join(full_dialogue_parts)
     tags = _extract_script_seo_tags(clean_t, kw, full_script_txt)
 
     above_fold = (
-        f"{clean_t}\n"
-        f"'{kw}'를 준비하시는 대표님들이 겉모습과 가격표만 보고 손해 보지 않도록,\n"
-        f"현장에서 꼭 따져야 할 핵심 기준만 깔끔하게 정리했습니다."
+        f"{lead_sent}\n\n"
+        f"{kw}를 알아보실 때 겉모습과 기계 값만 보고 계약하면 불필요한 손해를 보기 쉽습니다.\n\n"
+        f"도장 찍기 전에 현장에서 꼭 확인해야 할 핵심 기준만 영상 하나로 깔끔하게 정리해 드립니다."
     )
-    takeaway_block = "\n".join(body_bullets[:5]) if body_bullets else f"✔ {kw} 핵심 사양과 매장별 선택 기준 총정리"
+    takeaway_block = "\n\n".join(body_bullets[:5]) if body_bullets else f"✔ {kw} 핵심 사양과 매장별 선택 기준 총정리"
     chapter_block = "\n".join(chapters)
     hashtags = [f"#{re.sub(r'[^가-힣A-Za-z0-9]', '', t)}" for t in tags[:6] if re.sub(r'[^가-힣A-Za-z0-9]', '', t)]
     hash_line = " ".join(dict.fromkeys(hashtags))

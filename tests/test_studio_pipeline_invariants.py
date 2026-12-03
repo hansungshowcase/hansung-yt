@@ -38,13 +38,22 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
 
     def test_description_readable_preserves_contiguous_chapters(self):
         raw = (
-            "첫 번째 긴 도입 문장입니다. 두 번째 도입 문장이 이어집니다. 세 번째 문장도 이어집니다.\n\n"
+            "첫 번째 긴 도입 문장으로 반찬쇼케이스 구매 전에 반드시 알아야 할 가격과 사양의 핵심 차이를 짚어 드립니다. "
+            "두 번째 도입 문장으로 계약서 도장 찍기 전에 놓치기 쉬운 추가 비용을 정리합니다. "
+            "세 번째 문장으로 여름철 고장을 막는 방법까지 한 번에 알려 드립니다. "
+            "네 번째 문장도 읽기 편하게 두세 줄 단위로 끊어져야 합니다.\n\n"
+            "[영상 핵심 정리]\n"
+            "✔ 앞문 미닫이 vs 오픈형: 반찬이 마르지 않고 전기세를 아끼려면 앞문 미닫이형을 기본으로 잡고 인테리어 목공 전에 반입 동선부터 확인하세요.\n\n"
             "[타임라인 챕터]\n00:00 시작\n01:15 본론\n03:40 마무리\n\n"
             "#태그1 #태그2 #태그3 #태그4"
         )
         fmt = SK.format_youtube_description_readable(raw)
         self.assertIn("[타임라인 챕터]\n00:00 시작\n01:15 본론\n03:40 마무리", fmt)
         self.assertEqual(SK.format_youtube_description_readable(fmt), fmt)
+        for blk in fmt.split("\n\n"):
+            if blk.startswith("[타임라인") or re.match(r"^\d{1,2}:\d{2}", blk):
+                continue
+            self.assertLessEqual(len(blk.splitlines()), 3, f"Non-timeline block exceeded 3 lines:\n{blk}")
 
     def test_future_episode_defaults(self):
         self.assertEqual(S._visual_engine("ep_future_default"), "hf")
@@ -131,38 +140,38 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         # 미확정 대본 상태에서 페이지 로드시 sec-video 로 자동 스크롤하지 않아야 함
         meta = G.get_meta("ep02")
         if not (meta.get("confirm") or {}).get("script"):
-            self.assertNotIn("DOMContentLoaded", html.split("window._prodWasRunning")[1].split("function jumpVideoAndSelectSec")[0])
+            self.assertNotIn("DOMContentLoaded", html.split("window._prodWasRunning")[1].split("function startFullOrderedProduce")[0])
 
     def test_ep01_full_feature_parity_preserved(self):
+        bloated_tokens = (
+            "자연어 자동 구간 판별 재작업",
+            "파트별 그래픽 장면 & 실사 매칭 한눈에 보기",
+            "편집 피드백 & 핀셋 부분 재편집",
+            'id="re_sec_idx"',
+            'id="re_ov_vid"',
+            'id="re_broll_ratio"',
+            'id="re_sub_sz"',
+            'id="re_bgm_vol"',
+            "1단계 → 8단계 순차 제작 실시간 현황",
+        )
         for ep_name in ("ep01", "ep02"):
             html = SRV.render_produce(ep_name)
             must_have_tokens = (
-                "/api/ep/regenerate_with_skills",
-                "/api/ep/export_desktop",
                 "이 제목 선택",
                 "이 문구 선택",
                 'id="btn_sec_cfm_0"',
                 "💬 부분 피드백 재작업",
                 "✏ 직접 수정",
-                "runStageOnly(",
-                "runFromStage(",
-                'id="st_log_1"',
-                'id="st_log_8"',
-                "jumpVideoAndSelectSec(",
-                'id="re_sec_idx"',
-                'id="re_ov_vid"',
-                'id="re_broll_ratio"',
-                "submitPartialReedit(",
-                "'section'",
-                "'subtitle_audio'",
-                'id="re_sub_sz"',
-                'id="re_bgm_vol"',
-                'id="prod_auto_up"',
-                "파트별 그래픽 장면 & 실사 매칭 한눈에 보기",
-                "클로드코드 플러그인(",
+                "submitReworkFeedback(",
             )
             for tok in must_have_tokens:
                 self.assertIn(tok, html, f"EP01 feature token missing in {ep_name}: {tok}")
+            for bad_tok in bloated_tokens:
+                self.assertNotIn(bad_tok, html, f"Removed bloated UI token still present in {ep_name}: {bad_tok}")
+            if (C.ep_dir(ep_name) / "final.mp4").exists():
+                self.assertIn('id="prod_vplayer"', html)
+                self.assertIn('id="re_fb_txt"', html)
+                self.assertIn("피드백으로 재작업하기", html)
             scripts = re.findall(r"<script[^>]*>([\s\S]*?)</script>", html)
             with tempfile.TemporaryDirectory() as td:
                 for i, code in enumerate(scripts):
@@ -275,22 +284,30 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
                 for sec_i in range(len(sec_defs)):
                     self.assertIn(f'id="btn_sec_cfm_{sec_i}"', done_html)
                 for tok in (
-                    "/api/ep/regenerate_with_skills",
-                    "/api/ep/export_desktop",
                     "이 제목 선택",
                     "이 문구 선택",
                     "💬 부분 피드백 재작업",
                     "✏ 직접 수정",
-                    "runStageOnly('ep03',1)",
-                    "runStageOnly('ep03',8)",
-                    "runFromStage('ep03',1)",
-                    "jumpVideoAndSelectSec(",
-                    "submitPartialReedit('ep03','section')",
-                    "submitPartialReedit('ep03','subtitle_audio')",
-                    "1796256000_제과쇼케이스.mp4 로 실사 교체",
-                    'id="prod_auto_up"',
+                    "submitReworkFeedback(",
                 ):
                     self.assertIn(tok, done_html, f"Missing EP01 parity control on new ep03: {tok}")
+                for bad_tok in (
+                    "자연어 자동 구간 판별 재작업",
+                    "파트별 그래픽 장면 & 실사 매칭 한눈에 보기",
+                    "편집 피드백 & 핀셋 부분 재편집",
+                    'id="re_sec_idx"',
+                    'id="re_ov_vid"',
+                ):
+                    self.assertNotIn(bad_tok, done_html, f"Bloated control leaked onto new ep03: {bad_tok}")
+
+                # 영상 완성(final.mp4 생성) 직후에도 영상 바로 아래 피드백 입력창 + [피드백으로 재작업하기] 버튼만 깔끔하게 노출되는지 검증
+                (ep03_dir / "final.mp4").write_bytes(b"0" * 200_000)
+                final_html = SRV.render_produce("ep03")
+                self.assertIn('id="prod_vplayer"', final_html)
+                self.assertIn('id="re_fb_txt"', final_html)
+                self.assertIn("피드백으로 재작업하기", final_html)
+                self.assertNotIn("파트별 그래픽 장면 & 실사 매칭 한눈에 보기", final_html)
+                self.assertNotIn("자연어 자동 구간 판별 재작업", final_html)
 
                 # JS syntax check on brand-new ep03 HTML
                 scripts = re.findall(r"<script[^>]*>([\s\S]*?)</script>", done_html)

@@ -2109,10 +2109,10 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
             f"- 금지어({BANNED_WORDS_INLINE}), 대조 상투구('~가 아니라 ~', '~이 아닌 ~'), 줄표(—)·말줄임(…)·물결(~), 동일 어미 연속 반복 금지.\n\n"
             f"[부분 수정 지시]\n{instruction}\n\n"
             f"[전체 대본 섹션 아웃라인 (중복 방지용)]\n{outline_context}\n\n"
-            f"[검증된 도메인 팩트 발췌]\n{scoped_facts[:2200]}\n\n"
+            f"[검증된 도메인 팩트 발췌]\n{scoped_facts[:5200]}\n\n"
             f"[현재 섹션 원문]\n{target_blk}\n"
         )
-        res = _call_claude_structured(prompt, schema, model=PRIMARY_WRITER_MODEL, timeout=240)
+        res = _call_claude_structured(prompt, schema, model=PRIMARY_WRITER_MODEL, timeout=480)
         new_blk = str(res.get("section_markdown") or "").strip()
         if not new_blk.startswith("## "):
             new_blk = first_line + "\n" + new_blk
@@ -2278,9 +2278,9 @@ def generate_youtube_seo_package(ep, use_llm=True):
 {skill_block}
 
 [작성 기준]
-1. `above_fold_hook`: 유튜브 설명란 맨 위 도입부. 한 덩어리로 길게 이어 쓰지 말고 1줄 35~42자 내외로 2~3줄씩 끊어서 읽기 편하게 요약하라.
-2. `key_takeaways`: 대본 본론에서 다룬 실제 수치·규격·비교 기준 4~5개 핵심 정리 (`제목: 핵심 설명` 형태로 작성하되 장황하지 않게 작성).
-3. `chapter_labels`: 아래 [0]~[{len(secs_full)-1}] 섹션 각각에 1:1 대응하는 간결하고 클릭하고 싶은 챕터 제목 {len(secs_full)}개 (시간 숫자는 쓰지 말고 제목만).
+1. `above_fold_hook`: 유튜브 설명란 맨 위 도입부(3개 소단락). 한 덩어리로 길게 이어 쓰지 말고, 각 문단을 1줄 34~40자 내외 **2~3줄씩 끊고 문단 사이 빈 줄(`\n\n`)**을 넣어 한눈에 술술 읽히게 작성하라.
+2. `key_takeaways`: 대본 본론에서 다룬 실제 수치·규격·비교 기준 4개 핵심 정리. 반드시 `핵심 소제목: 현장에서 챙길 기준 요약 1~2문장(60~80자)` 형태로 작성해 출력 시 각 항목이 제목 1줄 + 설명 2줄(총 3줄)로 깔끔히 떨어지게 하라.
+3. `chapter_labels`: 아래 [0]~[{len(secs_full)-1}] 섹션 각각에 1:1 대응하는 간결하고 클릭하고 싶은 완결형 챕터 제목 {len(secs_full)}개 (시간 숫자 없이 28자 이내로 끊김 없이 작성).
 4. `seo_tags`: 유튜브 스튜디오 메타태그 15~22개 (대표 핵심 키워드 + 2~3어절 롱테일 검색어 + 대본에 실제 나온 부품/규격/비교 키워드 조합, 쉼표 없이 배열로).
 5. `hashtags`: 설명란 하단 해시태그 5~6개 (예: `#정육쇼케이스`, 공백 없이).
 6. `pinned_comment`: 쇼케이스를 알아보면서 가장 헷갈렸던 기준이나 다음 영상에서 다뤄줬으면 하는 주제를 편하게 댓글로 남겨 달라는 담백한 고정 댓글 2문장 ('가게 평수를 남겨라' 같은 뜬금없는 매장 정보 유도 금지).
