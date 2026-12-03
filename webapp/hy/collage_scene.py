@@ -75,6 +75,59 @@ TYPO_BIG_BOX = (48, 108, 1872, 620)
 TYPO_SUB_SLOT = (960, 815, 1180, 128)
 
 
+def _detect_explain_mode(text):
+    """대사 문맥에 맞는 손그림 설명 모션 종류를 고른다 (없으면 None)."""
+    t = text or ""
+    if re.search(r"오픈형|에어커튼|앞유리.*없|위에서 아래로 찬 바람|냉기.*바닥|바닥으로 새", t):
+        return "air_open"
+    if re.search(r"주광색|6000|6500|밀키트|샐러드", t):
+        return "light_6500"
+    if re.search(r"주백색|4000|무생채|간장\s*조림|종합\s*반찬", t):
+        return "light_4000"
+    if re.search(r"전구색|2700|3000|튀김|족발|구이", t):
+        return "light_3000"
+    if re.search(r"외치형|실외기|배관|바깥으로|벽.*뚫", t):
+        return "heat_out"
+    if re.search(r"내치형|더운 바람|뜨거운 열기|에어컨|실내로", t):
+        return "heat_in"
+    if re.search(r"미닫이|앞문|보온병|유리문|자동\s*닫힘", t):
+        return "air_closed"
+    if re.search(r"여섯\s*자|6자|1800|1500|1200|기성\s*규격|문\s*폭|줄자|사이즈", t):
+        return "ruler_dim"
+    if re.search(r"부가세|운송비|안착|견적서|총액", t):
+        return "quote_stamps"
+    return None
+
+
+def _preferred_key_for_explain(mode, show_ids, lex_ok):
+    """설명 모션에 가장 어울리는 주연 오브젝트(오픈형/미닫이/견적서 등)를 고른다."""
+    def find_show(substr):
+        for s in show_ids:
+            if substr in s:
+                return s
+        return show_ids[0] if show_ids else None
+
+    if mode in ("air_open", "light_6500"):
+        return find_show("open")
+    if mode in ("air_closed", "light_4000", "light_3000", "heat_in", "heat_out", "ruler_dim"):
+        return find_show("sliding")
+    if mode == "quote_stamps":
+        if "contract" in lex_ok:
+            return "lex:contract"
+    return None
+
+
+def _secondary_key_for_explain(mode, used, show_ids, lex_ok):
+    """설명 모션의 보조 오브젝트(예: 외치형->실외기, 규격->줄자)를 고른다."""
+    if mode == "heat_out" and "plug" in lex_ok and "lex:plug" not in used:
+        return "lex:plug"
+    if mode == "ruler_dim" and "ruler" in lex_ok and "lex:ruler" not in used:
+        return "lex:ruler"
+    if mode in ("air_open", "air_closed") and "thermo" in lex_ok and "lex:thermo" not in used:
+        return "lex:thermo"
+    return None
+
+
 def lex_match(text):
     for k, rx, _q, _ko in LEXICON:
         if re.search(rx, text or ""):
@@ -298,28 +351,48 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
         n = max(1, len(lines))
         if not lines:
             lines = [{"start": t0, "text": ""}]
+        scene_txt = " ".join(x.get("text", "") for x in lines)
+        exp_mode = _detect_explain_mode(scene_txt) if kind in ("hero", "row3") else None
+        pref_k = _preferred_key_for_explain(exp_mode, show_ids, lex_ok) if exp_mode else None
+
         if kind == "hero":
-            main = add(0, "cutout", HERO_SLOTS[0], first_key(0))
+            k0 = pref_k or first_key(0)
+            main = add(0, "cutout", HERO_SLOTS[0], k0)
             small = None
             if n > 1:
-                k = pick(lines[1]["text"], used)
+                k = _secondary_key_for_explain(exp_mode, used, show_ids, lex_ok) or pick(lines[1]["text"], used)
                 if k:
                     small = add(1, "cutout", HERO_SLOTS[1], k)
-            if n > 2:
+            if exp_mode and main is not None:
+                ei_exp = add(1 if n > 1 else 0, "explain", target=main)
+                events[ei_exp]["mode"] = exp_mode
+                if small is not None:
+                    events[ei_exp]["extra_target"] = small
+            elif n > 2:
                 k = pick(lines[2]["text"], used)
                 if k and main is not None:
                     add(2, "swap", HERO_SLOTS[0], k, target=main)
-            if n > 3:
+            if n > 3 and not exp_mode:
                 add(3, "circle", target=small if small is not None else main)
         elif kind == "row3":
             ids = []
             for j in range(min(3, n)):
-                k = first_key(0) if j == 0 else pick(lines[j]["text"], used)
+                if j == 0:
+                    k = pref_k or first_key(0)
+                elif j == 1:
+                    k = _secondary_key_for_explain(exp_mode, used, show_ids, lex_ok) or pick(lines[j]["text"], used)
+                else:
+                    k = pick(lines[j]["text"], used)
                 if k:
                     ids.append(add(j, "cutout", ROW_SLOTS[j], k))
+            if exp_mode and ids:
+                ei_exp = add(1 if n > 1 else 0, "explain", target=ids[0])
+                events[ei_exp]["mode"] = exp_mode
+                if len(ids) > 1:
+                    events[ei_exp]["extra_target"] = ids[1]
             if n > 3:
                 add(3, "linedots")
-            if n > 4 and ids:
+            if n > 4 and ids and not exp_mode:
                 want = lex_match(lines[4]["text"])
                 tgt = next((i for i in ids if events[i].get("key") == "lex:" + str(want)), ids[0])
                 add(4, "circle", target=tgt)
@@ -464,6 +537,166 @@ def draw_hand_circle(canvas, box, bg, frac=1.0, seed=3):
     pts = circle_points(box, 1.25 if bg == "cream" else 2.1, seed)
     cut = max(2, int(len(pts) * frac))
     ImageDraw.Draw(canvas).line(pts[:cut], fill=CORAL if bg == "cream" else YELLOW, width=9, joint="curve")
+
+
+def _arrow_head(draw, p1, p2, color, size=22, width=8):
+    ang = math.atan2(p2[1] - p1[1], p2[0] - p1[0])
+    a1 = ang + math.pi * 0.78
+    a2 = ang - math.pi * 0.78
+    draw.line([(p2[0] + size * math.cos(a1), p2[1] + size * math.sin(a1)), p2,
+               (p2[0] + size * math.cos(a2), p2[1] + size * math.sin(a2))],
+              fill=color, width=width, joint="curve")
+
+
+def _dashed_curve(draw, pts, color, width=9, dash=2, gap=1, phase=0):
+    n = len(pts)
+    if n < 2:
+        return
+    period = dash + gap
+    for i in range(n - 1):
+        if ((i - phase) % period) < dash:
+            draw.line([pts[i], pts[i + 1]], fill=color, width=width)
+
+
+def _hand_tag(canvas, cx, cy, label, fill_col, text_col=INK, angle=0):
+    """손그림 콜라주 스타일 뱃지 (투박한 웹 UI 카드 없이 거친 종이 스티커 감성)."""
+    f = _font(32)
+    bb = f.getbbox(label)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    pw, ph = tw + 40, th + 24
+    tag = Image.new("RGBA", (pw + 12, ph + 12), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tag)
+    d.rounded_rectangle((6, 6, pw + 6, ph + 6), radius=14, fill=INK + (255,))
+    d.rounded_rectangle((2, 2, pw + 2, ph + 2), radius=14, fill=fill_col + (248,), outline=INK + (255,), width=4)
+    d.text((22 - bb[0], 14 - bb[1]), label, font=f, fill=text_col + (255,))
+    if angle:
+        tag = tag.rotate(angle, resample=Image.BICUBIC, expand=True)
+    canvas.paste(tag, (int(cx - tag.width / 2), int(cy - tag.height / 2)), tag)
+
+
+def draw_explain_overlay(canvas, mode, box, bg, phase, elapsed, extra_box=None, seed=3):
+    """종이 콜라주 오브젝트 바로 위에 얹는 움직이는 손그림 설명 애니메이션 6종."""
+    x0, y0, x1, y1 = box
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    bw, bh = max(80.0, x1 - x0), max(80.0, y1 - y0)
+    ov = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    ice = (95, 205, 255, 245) if bg == "olive" else (32, 132, 205, 245)
+    warm = (242, 86, 56, 245)
+    ink_a = (250, 247, 240, 240) if bg == "olive" else (21, 21, 21, 235)
+    ph = int(phase)
+
+    if mode == "air_open":
+        # 오픈형 에어커튼: 상단에서 파란 냉기가 커튼처럼 수직 낙하하다 바닥 앞쪽으로 새어 나감
+        for idx_a, fx in enumerate((-0.26, -0.06, 0.14, 0.32)):
+            sx = cx + bw * fx
+            pts = []
+            for k in range(16):
+                u = k / 15.0
+                px = sx + (bw * 0.24 * (u ** 2.1)) + 5 * math.sin(u * 8 + idx_a + ph * 0.6)
+                py = y0 + bh * 0.08 + bh * 0.94 * u
+                pts.append((px, py))
+            _dashed_curve(d, pts, ice, width=9, dash=2, gap=1, phase=(ph + idx_a) % 3)
+            _arrow_head(d, pts[-3], pts[-1], ice, size=24, width=8)
+        # 앞쪽에서 뜨거운 외기가 유입되는 코랄 파동 화살표 2개
+        for idx_w, fy in enumerate((0.32, 0.62)):
+            sy = y0 + bh * fy
+            pts = [(x1 + 115 - k * 14, sy + 9 * math.sin(k * 0.9 + ph * 0.7 + idx_w)) for k in range(10)]
+            _dashed_curve(d, pts, warm, width=8, dash=2, gap=1, phase=ph % 3)
+            _arrow_head(d, pts[-2], pts[-1], warm, size=20, width=7)
+        _hand_tag(ov, cx, max(125, y0 - 26), "냉기 커튼 유출 ↓", CORAL, PAPER_WHITE, angle=-2)
+
+    elif mode == "air_closed":
+        # 앞문 미닫이: 유리문 방패선 + 내부 냉기 순환 루프
+        d.line([(x1 - bw * 0.08, y0 + bh * 0.08), (x1 - bw * 0.08, y1 - bh * 0.12)], fill=ice, width=10)
+        rx, ry = bw * 0.26, bh * 0.24
+        pts = []
+        for k in range(22):
+            ang = (k / 22.0) * math.pi * 2 + ph * 0.35
+            pts.append((cx - bw * 0.05 + rx * math.cos(ang), cy - bh * 0.04 + ry * math.sin(ang)))
+        _dashed_curve(d, pts, ice, width=9, dash=3, gap=1, phase=ph % 4)
+        _arrow_head(d, pts[4], pts[5], ice, size=22, width=8)
+        _arrow_head(d, pts[15], pts[16], ice, size=22, width=8)
+        _hand_tag(ov, cx, max(125, y0 - 26), "앞유리 냉기 차단 ✓", TEAL, PAPER_WHITE, angle=2)
+
+    elif mode in ("light_6500", "light_4000", "light_3000"):
+        cfg = {
+            "light_6500": ((170, 225, 255, 105), (90, 195, 255, 240), "6500K 주광색 (시원)", BLUE, PAPER_WHITE),
+            "light_4000": ((255, 246, 212, 110), (242, 210, 31, 240), "4000K 주백색 (표준)", YELLOW, INK),
+            "light_3000": ((255, 190, 88, 120), (242, 145, 45, 245), "3000K 전구색 (노릇)", CORAL, PAPER_WHITE),
+        }[mode]
+        cone_c, ray_c, lbl, bfill, btxt = cfg
+        # 상단에서 쇼케이스 내부로 퍼지는 반투명 빛 원뿔
+        poly = [(cx - bw * 0.34, y0 + bh * 0.06), (cx + bw * 0.34, y0 + bh * 0.06),
+                (x1 + 30, y1 - bh * 0.08), (x0 - 30, y1 - bh * 0.08)]
+        d.polygon(poly, fill=cone_c)
+        for rx_i in (-0.28, 0.0, 0.28):
+            p0 = (cx + bw * rx_i * 0.6, y0 + bh * 0.04)
+            p1 = (cx + bw * rx_i * 1.25, y1 - bh * 0.16)
+            pts = [(p0[0] + (p1[0] - p0[0]) * k / 10, p0[1] + (p1[1] - p0[1]) * k / 10) for k in range(11)]
+            _dashed_curve(d, pts, ray_c, width=7, dash=2, gap=1, phase=ph % 3)
+        _hand_tag(ov, cx, max(125, y0 - 26), lbl, bfill, btxt, angle=-1)
+
+    elif mode == "heat_in":
+        # 내치형: 쇼케이스 하단에서 뜨거운 빨간 열기 파동이 매장 실내로 뿜어져 나옴
+        base_y = y1 - bh * 0.14
+        for idx_h, ang_deg in enumerate((-15, 5, 25, 165, 195)):
+            ang = math.radians(ang_deg)
+            sx = x1 - 15 if abs(ang_deg) < 90 else x0 + 15
+            pts = []
+            for k in range(12):
+                dist = k * 15
+                wob = 10 * math.sin(k * 1.1 - ph * 0.8 + idx_h)
+                px = sx + dist * math.cos(ang) - wob * math.sin(ang)
+                py = base_y + dist * math.sin(ang) + wob * math.cos(ang)
+                pts.append((px, py))
+            _dashed_curve(d, pts, warm, width=9, dash=2, gap=1, phase=ph % 3)
+            _arrow_head(d, pts[-2], pts[-1], warm, size=22, width=8)
+        _hand_tag(ov, cx, max(125, y0 - 26), "하단 열기 실내 방출!", CORAL, PAPER_WHITE, angle=-2)
+
+    elif mode == "heat_out":
+        # 외치형: 구리 배관 선으로 실외기와 연결 + 바깥으로 열기 배출
+        if extra_box:
+            ex0, ey0, ex1, ey1 = extra_box
+            ecx, ecy = (ex0 + ex1) / 2, (ey0 + ey1) / 2
+            wall_x = (x1 + ex0) / 2
+            # 점선 벽 경계
+            for wy in range(int(min(y0, ey0)), int(max(y1, ey1)), 32):
+                d.line([(wall_x, wy), (wall_x, wy + 18)], fill=ink_a, width=7)
+            # 구리 배관 연결선
+            pipe = [(x1 - 20, y1 - bh * 0.18), (wall_x, y1 - bh * 0.18), (wall_x, ecy), (ex0 + 20, ecy)]
+            d.line(pipe, fill=(198, 118, 62, 250), width=12, joint="curve")
+            # 실외기 바깥쪽 열기 배출 화살표
+            for idx_e, dy_e in enumerate((-65, 0, 65)):
+                pts = [(ex1 + 10 + k * 14, ecy + dy_e + 8 * math.sin(k * 0.9 - ph * 0.8 + idx_e)) for k in range(9)]
+                _dashed_curve(d, pts, warm, width=8, dash=2, gap=1, phase=ph % 3)
+                _arrow_head(d, pts[-2], pts[-1], warm, size=20, width=7)
+        _hand_tag(ov, cx, max(125, y0 - 26), "열기·소음 외부 배출 →", TEAL, PAPER_WHITE, angle=1)
+
+    elif mode == "ruler_dim":
+        # 기성 규격 치수 화살표 (좌->우로 그려짐)
+        frac = min(1.0, max(0.2, elapsed / 0.55))
+        ly = max(140, y0 - 22)
+        rx1 = x0 + (x1 - x0) * frac
+        d.line([(x0, ly - 18), (x0, ly + 18)], fill=ink_a, width=7)
+        d.line([(x0, ly), (rx1, ly)], fill=ink_a, width=8)
+        if frac > 0.85:
+            d.line([(x1, ly - 18), (x1, ly + 18)], fill=ink_a, width=7)
+            _arrow_head(d, (x0 + 30, ly), (x0, ly), ink_a, size=20, width=7)
+            _arrow_head(d, (x1 - 30, ly), (x1, ly), ink_a, size=20, width=7)
+        _hand_tag(ov, cx, max(122, ly - 38), "← 6자 · 1800mm →", YELLOW, INK, angle=0)
+
+    elif mode == "quote_stamps":
+        stamps = [("+ 부가세 10%", CORAL, PAPER_WHITE, -4),
+                  ("+ 화물 운송비", YELLOW, INK, 3),
+                  ("+ 안착·배관비", NAVY, PAPER_WHITE, -2)]
+        cnt = min(len(stamps), 1 + int(elapsed / 0.55))
+        sx = min(W - 220, x1 + 150) if x1 < W - 320 else max(220, x0 - 150)
+        for i_s in range(cnt):
+            lbl, bf, bt, ang = stamps[i_s]
+            _hand_tag(ov, sx, y0 + 75 + i_s * 105, lbl, bf, bt, angle=ang)
+
+    canvas.paste(ov, (0, 0), ov)
 
 
 def make_line_dots(xs=(310, 960, 1600), bg="olive", with_line=True):
@@ -924,7 +1157,7 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
         built.append((items, win, ld))
 
     total = max(1, int(math.ceil(plan["seg_dur"] * STATE_FPS - 1e-6)))
-    order = {"linedots": 0, "typo_big": 1, "cutout": 3, "swap": 3, "typo_sub": 4, "circle": 5}
+    order = {"linedots": 0, "typo_big": 1, "cutout": 3, "swap": 3, "typo_sub": 4, "explain": 5, "circle": 6}
 
     def state(n):
         """(서명, 그리기 함수)"""
@@ -952,7 +1185,10 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
             step = int(round((t - i["t"]) * STATE_FPS))
             if i["t"] <= sc["t0"] + 1e-6 or i["kind"] == "swap":
                 step = 99  # 장면 첫 요소와 하드 스왑은 바로 놓인다
-            step = min(step, 4 if i["kind"] == "circle" else 3)
+            if i["kind"] == "explain":
+                step = int(t * BOIL_FPS + 1e-6)  # 6fps 애니메이션 위상
+            else:
+                step = min(step, 4 if i["kind"] == "circle" else 3)
             dy = int(round(1.5 * math.sin(2 * math.pi * (t + i["ei"] * 0.37)))) if "imgs" in i else 0
             draw.append((i, step, dy))
         draw.sort(key=lambda d: order[d[0]["kind"]])
@@ -979,6 +1215,20 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
                     if key not in i["frames"]:
                         i["frames"][key] = _faded(i["imgs"][boil], ENTER_ALPHA[step], ENTER_SCALE[step])
                     _blit(cv, i["frames"][key], i["xy"][0], i["xy"][1] + dy)
+                elif i["kind"] == "explain":
+                    tgt = next((d for d in draw if d[0]["ei"] == i.get("target")), None)
+                    if tgt and "imgs" in tgt[0]:
+                        im, (cx, cy) = tgt[0]["imgs"][0], tgt[0]["xy"]
+                        box = (cx - im.width / 2, cy - im.height / 2, cx + im.width / 2, cy + im.height / 2)
+                        ebox = None
+                        if i.get("extra_target") is not None:
+                            et = next((d for d in draw if d[0]["ei"] == i["extra_target"]), None)
+                            if et and "imgs" in et[0]:
+                                eim, (ecx, ecy) = et[0]["imgs"][0], et[0]["xy"]
+                                ebox = (ecx - eim.width / 2, ecy - eim.height / 2,
+                                        ecx + eim.width / 2, ecy + eim.height / 2)
+                        draw_explain_overlay(cv, i.get("mode"), box, sc["bg"], step, max(0.0, t - i["t"]),
+                                             extra_box=ebox, seed=plan["section_idx"] * 13 + sn)
                 elif i["kind"] == "circle":
                     tgt = next((d for d in draw if d[0]["ei"] == i["target"]), None) or \
                         next((d for d in draw if d[0]["kind"] == "swap" and d[0]["target"] == i["target"]), None)
