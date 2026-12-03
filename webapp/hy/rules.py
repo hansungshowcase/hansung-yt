@@ -40,6 +40,12 @@ BANNED_WORDS = (
 AI_CLICHE_WORDS = (
     "막막하시죠", "천만에요", "아찔하겠죠", "유의하셔야", "알아보겠습니다",
     "통장 잔고", "토해내", "가슴 치는", "날벼락", "속삭이", "먹줄", "시멘트 먼지", "피 같은", "백 점짜리",
+    "손끝에서", "발끝에서", "눈끝에서", "갈림길", "운명이 갈리는", "승부가 갈리는", "성패가 갈리는",
+)
+
+AI_HEADING_SMELL_RE = re.compile(
+    r"손끝에서|발끝에서|눈끝에서|갈림길|에서\s*갈리는|운명이\s*갈리|승부가\s*갈리|성패가\s*갈리|명암이\s*갈리|"
+    r"치수\s*공식|선택\s*공식|황금\s*공식|불변의\s*공식|완벽\s*해부|전격\s*비교"
 )
 
 SELF_PROMO_WORDS = (
@@ -225,6 +231,10 @@ def inspect_text_violations(dialogue_txt, full_section_txt="", is_buying_guide=N
         issues.append("도메인 사실 오류: 직냉식 쇼케이스에는 자동 제상 기능이 없음(수동 해동 필요, 자동 제상은 간냉식 특징)")
 
     check_target = full_section_txt or dialogue_txt
+    first_heading_ln = check_target.splitlines()[0] if check_target.strip().startswith("#") else ""
+    if first_heading_ln and AI_HEADING_SMELL_RE.search(first_heading_ln):
+        bad_h = AI_HEADING_SMELL_RE.search(first_heading_ln).group(0)
+        issues.append(f"소제목에 부자연스러운 AI 카피 투('{bad_h}') 포함 — 한국인이 실제로 쓰는 담백한 일상어('~차이와 선택법', '~확인 기준')로 고칠 것")
     if "사장님" in check_target:
         issues.append("호칭 위반: '사장님' 사용 ('대표님'으로만 표기)")
 

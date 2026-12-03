@@ -596,6 +596,7 @@ def _call_agy_cli(prompt, sys_msg, model=PRIMARY_WRITER_MODEL, thinking_level="H
     agy_model = _resolve_agy_model_id(model, thinking_level)
     no_tool_guard = "[필수: 파일 읽기·명령 실행·웹 검색 등 어떠한 도구(tool)도 절대 호출하지 마라. 오직 아래 주어진 텍스트 정보만 바탕으로 즉시 최종 결과만 출력하라.]\n"
     full_prompt = f"{no_tool_guard}[시스템 지침]\n{sys_msg}\n\n---\n\n{prompt}" if sys_msg else f"{no_tool_guard}{prompt}"
+    full_prompt = full_prompt.replace("@dalbeehq", "dalbeehq")
     schema_json = json.dumps(schema, ensure_ascii=False, separators=(",", ":")) if schema else None
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -930,7 +931,8 @@ def _stage1_doctor_research(ep, keyword, notes, research_brief, model=None):
     sys_msg = (
         "너는 상업용 냉장·정육 설비를 처음 알아보는 초보 대표님도 1초 만에 이해하게 설계하는 수석 콘텐츠 디렉터다. "
         "절대로 소설 같은 상황극(통장 잔고, 빈 상가 시멘트 먼지, 목수 반장님 대사)이나 소비자가 확인 불가능한 공장 내부 자재 타령(동파이프, 스텐 304)을 쓰지 마라. "
-        "오직 소비자가 실제로 고민하는 선택지, 일상 비유로 풀어낸 작동 원리, 정확한 규격·비용 수치, 양쪽 장단점, 매장 조건별 선택 공식만 꽉 차게 설계한다."
+        "소제목에도 '손님 손끝에서 갈리는', '~갈림길', '~공식' 같은 오글거리는 AI 카피라이터 말투를 절대 쓰지 말고, "
+        "오직 실제 한국인이 쓰는 담백한 일상어('직냉식 vs 간냉식 차이', '~고르는 법', '~확인 기준')와 검증된 규격·비용 수치만 설계한다."
     )
     skill_block = SK.build_skill_prompt_block(["research"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=220)
     prompt = f"""주제 키워드: {keyword}
@@ -947,10 +949,10 @@ def _stage1_doctor_research(ep, keyword, notes, research_brief, model=None):
 - 본론 정답 사양을 미리 다 스포일러하지 말고, 구매자/운영자가 현실에서 겪는 답답함에 적당히 공감한 뒤 이 영상을 끝까지 보면 얻는 확실한 금전적·실질적 이득과 궁금증("대체 그 핵심 기준 4가지가 뭔지")만 열도록 설계하라.
 ### 2. 본론 4개 챕터 구성 (`### 챕터 1` ~ `### 챕터 4`)
 각 챕터마다 아래 내용을 담백하고 빽빽하게 정리하라:
-- 소제목 초안 (`## 3. ① ...` ~ `## 6. ④ ...`)
+- 소제목 초안 (`## 3. ① ...` ~ `## 6. ④ ...` — **'손님 손끝에서 갈리는', '갈림길', '~공식' 같은 부자연스러운 AI 수식어 절대 금지! EP01처럼 '직냉식 vs 간냉식', '~선택법', '~확인 기준' 등 한국인이 실제로 말하는 담백한 표현만 사용**)
 - 초보자도 1초 만에 그림이 그려지는 원리·일상 비유 + 핵심 구조·수치 (`facts_bank` 검증 팩트 100% 반영, 물리적 사실 오류 0%)
 - 방식별 명확한 장점 vs 단점(주의할 점·추가 비용 포함) 비교
-- 매장 평수·판매 방식별 한 줄 선택 공식 ("이런 매장이면 A, 저런 매장이면 B")
+- 매장 평수·판매 방식별 명확한 선택 기준 ("이런 매장이면 A, 저런 매장이면 B")
 ### 3. 단독 이해 가능한 '내용 정리' 4줄 요약 설계 & 감동 '마무리' 메시지 방향
 ### 4. 근거 목록 (3~5개) 및 확인이 필요한 사실 (1~2개)
 
@@ -1016,7 +1018,7 @@ def _stage2_write_draft(ep, keyword, notes, doctor_notes, ep01_hook="", model=No
 [전체 6단 흐름 및 분량 (순수 대사 합계 3,600~4,250자 엄수)]
 - `## 1. 문제 공감` (1문단, 약 230~290자: 정답 스포일러 없이 현실 고민 공감)
 - `## 2. 이 영상을 보면 얻는 것` (1문단, 약 130~190자: 얻을 확실한 이득 + 궁금증 유발, 끝문장 `"바로 시작하겠습니다."`)
-- `## 3. ① ...` ~ `## 6. ④ ...` (본론 4개 파트, 각 2~3문단 줄바꿈, 파트당 약 600~750자)
+- `## 3. ① ...` ~ `## 6. ④ ...` (본론 4개 파트, 각 2~3문단 줄바꿈, 파트당 약 600~750자. **소제목에 '손끝에서 갈리는', '갈림길', '~공식' 같은 오글거리는 AI 카피 표현 절대 금지 — 실제 사람이 쓰는 담백한 한국어 소제목 필수!**)
 - `## 구독 유도` (1문단, 약 150~210자: 채널을 구독하면 앞으로 얻을 돈 아끼는 실전 정보 가치를 담백하게 전하고 헷갈렸던 점만 편하게 댓글로 남겨 달라고 안내. **절대 '준비 중인 가게 평수를 남겨라' 같은 뜬금없는 댓글 숙제 요구 금지!** 끝문장 `"그럼 오늘 내용, 한 번에 정리해 볼게요."`)
 - `## 내용 정리` (`첫째, ...` ~ `넷째, ...` 항목별 줄바꿈 4문단, **약 500~650자 필수!** 너무 삭제·축약하지 말고 **처음 보는 사람이 이 '내용 정리'만 들어도 각 용어의 뜻과 왜 그렇게 골라야 하는지 영상 전체가 깔끔하게 정리되도록** 풀어서 작성)
 - `## 마무리` (1문단, 약 140~220자: 형식적인 인사 금지! 작은 결정 하나에도 밤잠 설치며 가게를 준비하는 대표님 마음에 진심으로 공감하고 오픈 날 환하게 불 켜진 쇼케이스 앞 모습을 따뜻하게 응원해 구독을 부르는 감동 마무리)
@@ -2079,11 +2081,6 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
         clean_say = _sanitize_dialogue_text(direct_text.strip())
         new_blk = f"{first_line}\n**대사**\n{clean_say}{scr_part}"
     else:
-        schema = {
-            "type": "object",
-            "properties": {"section_markdown": {"type": "string"}},
-            "required": ["section_markdown"],
-        }
         cur_sec_chars = len(R._extract_dialogue_only(target_blk))
         total_now_chars = E.dialogue_chars(raw)
         max_sec_budget = max(cur_sec_chars + 180, min(cur_sec_chars + 360, cur_sec_chars + max(0, 4380 - total_now_chars)))
@@ -2093,10 +2090,14 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
         )
         skill_block = SK.build_skill_prompt_block(["partial_rewrite"], include_raw_excerpts=True, max_skills_per_feature=3, excerpt_chars=160)
         confirmed_sec_ref = GD.build_confirmed_script_prompt_block(exclude_ep="", target_ep=ep, target_sec_idx=idx)
+        sys_msg = (
+            "너는 상업용 쇼케이스 유튜브 채널 '쇼케이스 박사'의 수석 집필자다. "
+            "인사말·해설·코드블록 없이 오직 `## 소제목` -> `**대사**` -> `**화면**` 마크다운 본문만 즉시 출력하라."
+        )
         prompt = (
             f"아래는 '쇼케이스 클래스'({ep.upper()}) 대본 중 {idx+1}번째 섹션 하나다.\n"
             f"수정 지시에 맞게 **이 섹션만** 카본 골든 샘플의 편안한 구어체와 높은 실전 정보 밀도로 다시 써서 "
-            f"`## 소제목` -> `**대사**` -> `**화면**` 마크다운 형식으로 반환하라.\n\n"
+            f"설명이나 인사말 없이 `## 소제목` -> `**대사**` -> `**화면**` 마크다운 형식으로만 반환하라.\n\n"
             f"{CARBON_GOLDEN_ANCHOR}\n\n"
             f"{confirmed_sec_ref[:3600]}\n\n"
             f"{skill_block}\n\n"
@@ -2105,6 +2106,7 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
             f"- 옆 섹션([전체 대본 아웃라인])과 내용이 중복되지 않게 이 섹션 고유 주제에만 집중하라.\n"
             f"- 당연한 상식 나열·억지 비유·창작 소품 실험(종이컵, 자석, 휴지 등) 절대 금지! 오직 아래 [검증된 도메인 팩트] 안의 수치·규격·현장 확인 행동만 사용하라.\n"
             f"{para_rule}{used_rule}"
+            f"- 소제목(`## ...`)에도 '손끝에서 갈리는', '갈림길', '~공식', '완벽 해부' 같은 부자연스러운 AI 카피라이터 말투를 절대 쓰지 말고 실제 한국인이 평소에 말하는 담백한 표현만 써라.\n"
             f"- 호칭은 오직 '대표님' ('사장님'·'여러분' 금지). 자사 노출어('한성쇼케이스', '김포 공장') 및 판매 문구 금지.\n"
             f"- 금지어({BANNED_WORDS_INLINE}), 대조 상투구('~가 아니라 ~', '~이 아닌 ~'), 줄표(—)·말줄임(…)·물결(~), 동일 어미 연속 반복 금지.\n\n"
             f"[부분 수정 지시]\n{instruction}\n\n"
@@ -2112,8 +2114,11 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
             f"[검증된 도메인 팩트 발췌]\n{scoped_facts[:5200]}\n\n"
             f"[현재 섹션 원문]\n{target_blk}\n"
         )
-        res = _call_claude_structured(prompt, schema, model=PRIMARY_WRITER_MODEL, timeout=480)
-        new_blk = str(res.get("section_markdown") or "").strip()
+        raw_res = _call_claude_text(prompt, sys_msg, model=PRIMARY_WRITER_MODEL, timeout=480)
+        new_blk = re.sub(r"^```(?:markdown|md)?\s*|\s*```$", "", str(raw_res or "").strip(), flags=re.I).strip()
+        m_h = re.search(r"(?m)^##\s+", new_blk)
+        if m_h:
+            new_blk = new_blk[m_h.start():].strip()
         if not new_blk.startswith("## "):
             new_blk = first_line + "\n" + new_blk
         if "**대사**" in new_blk:

@@ -125,6 +125,15 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         for at in ai_smelly_titles:
             self.assertTrue(bool(SK.detect_ai_title_smells(at, keyword="반찬쇼케이스")), f"Expected AI smell caught for: {at}")
 
+        # 소제목·대사에서 한국인이 실제로 안 쓰는 AI 수식어('손님 손끝에서 갈리는', '갈림길', '치수 공식') 즉시 차단 검증
+        for bad_heading in (
+            "## 4. ② 장마철 김서림 막는 열선 유리와 손님 손끝에서 갈리는 문짝·선반 사양",
+            "## 3. ① 앞문 미닫이 vs 오픈형 갈림길과 치수 공식",
+            "## 5. ③ 매장 운명이 갈리는 실외기 선택 공식",
+        ):
+            v_iss = R.inspect_text_violations("정상 대사입니다.", full_section_txt=bad_heading + "\n정상 대사입니다.")
+            self.assertTrue(any("AI 카피 투" in x or "상투어" in x for x in v_iss), f"Expected heading smell blocked: {bad_heading}")
+
         mixed = bland_ep02_titles + ai_smelly_titles + ["반찬쇼케이스 모르고 사면 후회합니다"] + sharp_loss_titles
         scored = SK.score_and_filter_titles_with_skills(mixed, keyword="반찬쇼케이스", target_count=5)
         picked = [x["title"] for x in scored]
