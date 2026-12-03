@@ -23,10 +23,10 @@ from . import rules as R
 GOLDEN_BANK_PATH = C.ROOT / "research" / "confirmed_golden_bank.json"
 
 DEFAULT_PRODUCE_STYLE = {
-    "visual_engine": "hf",
-    "narration_tempo": 1.2,
-    "narration_max_gap": 0.14,
-    "narration_section_pause": 0.25,
+    "visual_engine": "collage",
+    "narration_tempo": 1.10,
+    "narration_max_gap": 0.20,
+    "narration_section_pause": 0.38,
 }
 
 

@@ -973,24 +973,53 @@ def _request_heygen_tts_chunk(text, hkey, model_name=None):
         return ar.read(), rj
 
 
-def _extract_unsplash_queries_from_script(sections):
-    """5단계: 대본 **화면** 메모에서 공장 쇼케이스 실사 외에 보충이 필요한 참고 이미지 검색어를 추출한다."""
-    mapping = [
-        (("고기", "색이", "거무스름", "진열", "선홍빛"), "fresh raw beef butcher shop display"),
-        (("한우", "마블링", "생고기"), "marbled raw beef steak butcher"),
-        (("양념육", "포장육", "밀키트"), "packaged meat supermarket display"),
-        (("온도계", "온도"), "digital thermometer refrigeration"),
-        (("매장", "정육점", "오픈형", "다단"), "modern butcher shop interior counter"),
-        (("콤프레셔", "기계실", "배관"), "commercial refrigerator compressor cooling"),
-        (("유리", "물방울", "결로"), "water condensation on glass window"),
-    ]
+def _extract_unsplash_queries_from_script(sections, ep=None):
+    """5단계: 대본 **화면** 메모와 에피소드 카테고리에서 참고 이미지 검색어를 도메인에 맞게 추출한다."""
+    is_meat = True
+    if ep:
+        try:
+            from . import router as RT
+            meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
+            cat = str((meta.get("quality_audit") or {}).get("category") or "")
+            if not cat:
+                cat = RT.classify_episode(str(meta.get("keyword") or ""), "").category
+            is_meat = cat in ("meat_counter", "meat_aging")
+        except Exception:
+            is_meat = False
+    else:
+        blob_all = " ".join(f"{s.get('heading','')} {s.get('dialogue','')}" for s in (sections or []))
+        if any(k in blob_all for k in ("반찬", "밀키트", "케이크", "베이커리", "음료", "꽃", "수산", "회", "초밥")) and "정육" not in blob_all:
+            is_meat = False
+
+    if is_meat:
+        mapping = [
+            (("고기", "색이", "거무스름", "진열", "선홍빛"), "fresh raw beef butcher shop display"),
+            (("한우", "마블링", "생고기"), "marbled raw beef steak butcher"),
+            (("양념육", "포장육", "밀키트"), "packaged meat supermarket display"),
+            (("온도계", "온도"), "digital thermometer refrigeration"),
+            (("매장", "정육점", "오픈형", "다단"), "modern butcher shop interior counter"),
+            (("콤프레셔", "기계실", "배관"), "commercial refrigerator compressor cooling"),
+            (("유리", "물방울", "결로"), "water condensation on glass window"),
+        ]
+        default_qs = ["fresh raw beef butcher shop display", "modern butcher shop interior counter"]
+    else:
+        mapping = [
+            (("반찬", "용기", "진열", "밀폐"), "korean side dish deli display case"),
+            (("밀키트", "샐러드", "포장"), "fresh salad meal kit retail display refrigerator"),
+            (("조명", "주광색", "주백색", "전구색", "LED"), "warm cool led retail food showcase lighting"),
+            (("실외기", "콤프레셔", "기계", "배수"), "commercial stainless refrigerator kitchen interior"),
+            (("온도", "온도계"), "digital thermometer commercial fridge"),
+            (("유리", "결로", "미닫이"), "commercial glass door display refrigerator"),
+        ]
+        default_qs = ["korean side dish deli display case", "commercial glass door display refrigerator"]
+
     queries = []
-    full_vis = " ".join(" ".join(s.get("visuals") or []) for s in sections)
+    full_vis = " ".join(f"{' '.join(s.get('visuals') or [])} {s.get('heading','')}" for s in sections)
     for kws, q in mapping:
         if any(k in full_vis for k in kws) and q not in queries:
             queries.append(q)
     if not queries:
-        queries = ["fresh raw beef butcher shop display", "modern butcher shop interior counter"]
+        queries = default_qs
     return queries[:5]
 
 
@@ -1978,20 +2007,31 @@ def _run_stage_impl(ep, num, log):
 
         # [descript (WORDS) / ai-voiceover] 선택한 원본 영상들에 대해 ElevenLabs scribe_v2 전사 캐시 확인·생성
         stt_cnt = 0
+        stt_known_txt = src_stt.read_text(encoding="utf-8", errors="ignore") if src_stt.exists() else ""
         for mv in (pool_movs[:4] if pool_movs else []):
             mv_stt_f = stt_dir / f"{mv.stem}.stt.json"
-            if mv_stt_f.exists():
+            if mv_stt_f.exists() or (mv.stem in stt_known_txt):
                 stt_cnt += 1
                 continue
-            if src_stt.exists():
-                stt_cnt += 1
-                continue
+            # 무음 공장 촬영본인지 먼저 음량 점검 후 사람 말소리가 있을 때만 ElevenLabs 전사 호출
             try:
+                r_vol = subprocess.run(
+                    [C.ffmpeg(), "-hide_banner", "-i", str(mv), "-af", "volumedetect", "-vn", "-f", "null", "-"],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    env=C.env(), creationflags=flags, timeout=12
+                )
+                m_mv = re.search(r"mean_volume:\s*(-?[0-9.]+)\s*dB", r_vol.stderr or "")
+                mean_db = float(m_mv.group(1)) if m_mv else -90.0
+                if mean_db < -38.0:
+                    C.write_json(mv_stt_f, {"words": [], "note": "silent_broll", "mean_db": mean_db})
+                    log(f"원본 실물 영상({mv.name}): 음성 없는 현장 B-roll({mean_db:.1f}dB) → 흔들림·밝기 최적 구간 자동 선정")
+                    stt_cnt += 1
+                    continue
                 res_stt = _scribe_v2(mv, log, script_hint=md[:600])
                 C.write_json(mv_stt_f, res_stt)
                 stt_cnt += 1
             except Exception as e:
-                log(f"원본 현장음({mv.name}) 전사 참고: {e} (말 없는 현장음 → 화면 안정 구간 기준 선택)")
+                log(f"원본 현장음({mv.name}) 전사 참고: {e} (화면 안정 구간 기준 선택)")
 
         cuts = _match_videos_for_sections(ep, sections, combined_movs, log)
         cuts_f = w / "cuts.json"
@@ -2223,7 +2263,7 @@ def _run_stage_impl(ep, num, log):
         out_dir = w / "unsplash"
         out_dir.mkdir(parents=True, exist_ok=True)
         if not uf.exists() or not uf.read_text(encoding="utf-8", errors="replace").strip():
-            auto_qs = _extract_unsplash_queries_from_script(sections)
+            auto_qs = _extract_unsplash_queries_from_script(sections, ep=ep)
             C.atomic_write_text(uf, "# 대본 화면 메모에서 자동 추출한 Pexels/Unsplash 검색어\n" + "\n".join(auto_qs) + "\n")
             log(f"대본 **화면** 메모에서 참고 사진 검색어 {len(auto_qs)}개를 work/unsplash.txt 에 생성했습니다.")
 
@@ -2362,10 +2402,10 @@ def _run_stage_impl(ep, num, log):
 
 
 def _visual_engine(ep):
-    """화면 엔진: 기본 hf(HyperFrames @thedalbee 색감 + 실사 그래픽 + 1프레임 자막 동기화)."""
+    """화면 엔진: 기본 collage(@thedalbee 종이 콜라주 스톱모션 — 크림/올리브·누끼 스티커·손그림 동그라미·마른붓 와이프·대형 타이포)."""
     meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
-    v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "hf").strip().lower()
-    return v if v in ("dalbee", "collage", "hf") else "hf"
+    v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "collage").strip().lower()
+    return v if v in ("dalbee", "collage", "hf") else "collage"
 
 
 def default_sub_style(ep):
