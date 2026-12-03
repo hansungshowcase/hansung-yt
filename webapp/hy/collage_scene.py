@@ -76,26 +76,32 @@ TYPO_SUB_SLOT = (960, 815, 1180, 128)
 
 
 def _detect_explain_mode(text):
-    """대사 문맥에 맞는 손그림 설명 모션 종류를 고른다 (없으면 None)."""
+    """자막 1줄의 문맥에 정확히 일치하는 손그림 설명 모션만 반환한다 (오발동 차단)."""
     t = text or ""
-    if re.search(r"오픈형|에어커튼|앞유리.*없|위에서 아래로 찬 바람|냉기.*바닥|바닥으로 새", t):
-        return "air_open"
-    if re.search(r"주광색|6000|6500|밀키트|샐러드", t):
-        return "light_6500"
-    if re.search(r"주백색|4000|무생채|간장\s*조림|종합\s*반찬", t):
-        return "light_4000"
-    if re.search(r"전구색|2700|3000|튀김|족발|구이", t):
-        return "light_3000"
-    if re.search(r"외치형|실외기|배관|바깥으로|벽.*뚫", t):
-        return "heat_out"
-    if re.search(r"내치형|더운 바람|뜨거운 열기|에어컨|실내로", t):
-        return "heat_in"
-    if re.search(r"미닫이|앞문|보온병|유리문|자동\s*닫힘", t):
-        return "air_closed"
-    if re.search(r"여섯\s*자|6자|1800|1500|1200|기성\s*규격|문\s*폭|줄자|사이즈", t):
-        return "ruler_dim"
-    if re.search(r"부가세|운송비|안착|견적서|총액", t):
+    # 소개·예고 문장처럼 둘 다 나열하는 줄은 제외
+    if re.search(r"오픈형.*미닫이|미닫이.*오픈형|내치형.*외치형|외치형.*내치형", t):
+        return None
+    # 견적·총액 문맥 최우선 (예: "외치형 배관비까지 다 합친 최종 총액")
+    if re.search(r"부가세|운송비|안착비|안착\s*인건비|최종\s*총액|총액으로", t):
         return "quote_stamps"
+    if re.search(r"에어커튼|앞유리.*없|찬 바람 막|바람 막이 깨|오픈형은|오픈형으로", t):
+        return "air_open"
+    # 주백색("차가운 하얀빛과 노란빛의 중간")을 주광색보다 먼저 판별
+    if re.search(r"주백색|4000", t):
+        return "light_4000"
+    if re.search(r"전구색|2700|3000", t):
+        return "light_3000"
+    if re.search(r"주광색|6000|6500", t):
+        return "light_6500"
+    # 내치형("배관 공사 없이 코드만")을 외치형보다 먼저 판별
+    if re.search(r"내치형|더운 바람|뜨거운 열기|열기가\s*실내|실내가\s*덥", t) and not re.search(r"350만|550만|가격|견적", t):
+        return "heat_in"
+    if re.search(r"외치형|실외기|바깥으로\s*빼", t) and not re.search(r"350만|550만|가격|견적", t):
+        return "heat_out"
+    if re.search(r"미닫이는|앞문형\s*미닫이|보온병|유리문이|자동\s*닫힘|앞유리.*막", t):
+        return "air_closed"
+    if re.search(r"기성\s*규격|문\s*폭|줄자|1200|1500|1800|2400|한\s*자가\s*약", t) and not re.search(r"350만|550만|견적|가격", t):
+        return "ruler_dim"
     return None
 
 
@@ -204,6 +210,13 @@ def group_scenes(caps, seg_dur):
             j += 1
         while j - i > 1 and at(j) - at(i) > 9.0:
             j -= 1
+        # 화제가 명확히 바뀌는 줄(예: 오픈형->미닫이, 주광색->주백색)이 4초 이후에 있으면 그 자막 시작 시각에 정확히 컷 분할
+        first_topic = next((_detect_explain_mode(caps[k]["text"]) for k in range(i, j) if _detect_explain_mode(caps[k]["text"])), None)
+        for k in range(i + 1, j):
+            tk = _detect_explain_mode(caps[k]["text"])
+            if tk and first_topic and tk != first_topic and at(k) - at(i) >= 4.0:
+                j = k
+                break
         groups.append([i, j])
         i = j
     # 짧은 장면은 이웃과 합치거나 줄을 나눠 갖는다
@@ -351,8 +364,14 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
         n = max(1, len(lines))
         if not lines:
             lines = [{"start": t0, "text": ""}]
-        scene_txt = " ".join(x.get("text", "") for x in lines)
-        exp_mode = _detect_explain_mode(scene_txt) if kind in ("hero", "row3") else None
+        # 줄 단위로 정확한 설명 모션과 발화 시작 줄(exp_j)을 찾는다 (해당 대사가 나오기 전에는 절대 띄우지 않음)
+        exp_mode, exp_j = None, 0
+        if kind in ("hero", "row3"):
+            for lj, ln in enumerate(lines):
+                m_ln = _detect_explain_mode(ln.get("text", ""))
+                if m_ln:
+                    exp_mode, exp_j = m_ln, lj
+                    break
         pref_k = _preferred_key_for_explain(exp_mode, show_ids, lex_ok) if exp_mode else None
 
         if kind == "hero":
@@ -364,7 +383,7 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
                 if k:
                     small = add(1, "cutout", HERO_SLOTS[1], k)
             if exp_mode and main is not None:
-                ei_exp = add(1 if n > 1 else 0, "explain", target=main)
+                ei_exp = add(exp_j, "explain", target=main)
                 events[ei_exp]["mode"] = exp_mode
                 if small is not None:
                     events[ei_exp]["extra_target"] = small
@@ -386,7 +405,7 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
                 if k:
                     ids.append(add(j, "cutout", ROW_SLOTS[j], k))
             if exp_mode and ids:
-                ei_exp = add(1 if n > 1 else 0, "explain", target=ids[0])
+                ei_exp = add(exp_j, "explain", target=ids[0])
                 events[ei_exp]["mode"] = exp_mode
                 if len(ids) > 1:
                     events[ei_exp]["extra_target"] = ids[1]
