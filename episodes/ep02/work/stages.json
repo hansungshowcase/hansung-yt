@@ -1,0 +1,58 @@
+{
+  "s1": {
+    "state": "done",
+    "pid": null,
+    "started_at": "2026-12-03T15:07:23",
+    "ended_at": "2026-12-03T15:07:35",
+    "msg": "ElevenLabs 원본 전사 및 대본 9개 섹션 자를 구간(18개) 확정 완료"
+  },
+  "s2": {
+    "state": "done",
+    "pid": null,
+    "started_at": "2026-12-03T15:07:35",
+    "ended_at": "2026-12-03T15:07:36",
+    "msg": "ffmpeg 컷편집 18개 완료 (work/cuts/)"
+  },
+  "s3": {
+    "state": "done",
+    "pid": null,
+    "started_at": "2026-12-03T15:07:36",
+    "ended_at": "2026-12-03T15:08:38",
+    "msg": "ElevenLabs 편집본 재전사(단어 1070개) 및 대본 정합 SRT 자막(284줄) 완료"
+  },
+  "s4": {
+    "state": "done",
+    "pid": null,
+    "started_at": "2026-12-03T15:08:38",
+    "ended_at": "2026-12-03T15:11:22",
+    "msg": "색보정 완료 (HDR→SDR 18개 · SDR 보정 0개)"
+  },
+  "s5": {
+    "state": "done",
+    "pid": null,
+    "started_at": "2026-12-03T15:11:22",
+    "ended_at": "2026-12-03T15:11:25",
+    "msg": "화면 메모 기반 Pexels/Unsplash 이미지 5장 보충 및 credits.txt 기록 완료"
+  },
+  "s6": {
+    "state": "done",
+    "pid": null,
+    "started_at": "2026-12-03T15:11:25",
+    "ended_at": "2026-12-03T15:21:11",
+    "msg": "HyperFrames 설명 그래픽 장면 46개 렌더 완료 (캐시 0개 · 586.5초)"
+  },
+  "s7": {
+    "state": "done",
+    "pid": null,
+    "started_at": "2026-12-03T15:21:11",
+    "ended_at": "2026-12-03T15:21:12",
+    "msg": "Mixkit 배경음악 · 효과음 준비 및 credits.txt 출처 기록 완료"
+  },
+  "s8": {
+    "state": "done",
+    "pid": null,
+    "started_at": "2026-12-03T15:21:12",
+    "ended_at": "2026-12-03T15:23:02",
+    "msg": "final.mp4 완성 (길이 6.5분 · 77.8 MB)"
+  }
+}

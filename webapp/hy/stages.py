@@ -3448,13 +3448,13 @@ def _apply_hf_feedback_to_spec(ep, sec_indices, fb_txt, section_timings, section
 
     clip_code = ""
     if override_video:
-        m_ov = re.search(r"(IMG_\d{4})", override_video, re.I)
+        m_ov = re.search(r"(IMG_\d{4})", override_video, re.I) or re.search(r"([가-힣A-Za-z0-9_-]{3,})\.(?:mov|mp4)$", Path(override_video).name, re.I)
         if m_ov:
-            clip_code = m_ov.group(1).upper()
+            clip_code = m_ov.group(1).upper() if m_ov.group(1).upper().startswith("IMG_") else m_ov.group(1)
     if not clip_code:
-        m_fb_c = re.search(r"(IMG_\d{4})", fb, re.I)
+        m_fb_c = re.search(r"(IMG_\d{4})", fb, re.I) or re.search(r"([가-힣A-Za-z0-9_-]{3,})\.(?:mov|mp4)", fb, re.I)
         if m_fb_c:
-            clip_code = m_fb_c.group(1).upper()
+            clip_code = m_fb_c.group(1).upper() if m_fb_c.group(1).upper().startswith("IMG_") else m_fb_c.group(1)
 
     if clip_code:
         sdr_hits = list((w / "sdr").glob(f"*{clip_code}_sdr.mp4"))

@@ -1520,6 +1520,8 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
                 [{"idx": sc["idx"], "title": sc["heading"], "speech": sc["dialogue"]} for sc in final_secs_full],
             )
             save_meta(ep, meta_sync)
+            if not os.environ.get("VERCEL") and _has_any_llm_backend():
+                generate_youtube_seo_package(ep, use_llm=True)
         except Exception:
             pass
 

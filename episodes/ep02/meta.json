@@ -23,9 +23,9 @@
     "title": true,
     "thumb": true,
     "script": true,
-    "seo_desc": false,
-    "seo_tags": false,
-    "seo_comm": false
+    "seo_desc": true,
+    "seo_tags": true,
+    "seo_comm": true
   },
   "title_candidates": [
     "견적 싸다고 반찬쇼케이스 덜컥 계약하면 설치 날 돈 더 나갑니다",
@@ -295,8 +295,8 @@
     ],
     "category_id": "27",
     "made_for_kids": false,
-    "updated_at": "2026-12-03 15:12",
-    "seo_mode": "ai_script_analysis"
+    "updated_at": "2026-12-03 15:23",
+    "seo_mode": "custom_edited"
   },
   "section_feedbacks": {
     "3": {
