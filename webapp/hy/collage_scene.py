@@ -1478,8 +1478,51 @@ def draw_explain_card_callout(canvas, mode, card_xy, bw, bh, bg, elapsed, phase=
     canvas.paste(ov, (0, 0), ov)
 
 
+def _render_section_motion_30fps(plan, out_mp4):
+    """30fps HTML5 Canvas + GSAP 물리 애니메이션(@thedalbee 종이 콜라주)로 섹션 영상을 렌더링한다."""
+    import shutil
+    hf_cmd = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
+    tpl_html = C.WEBAPP / "hf_templates" / "motion_collage.html"
+    if not hf_cmd.exists() or not tpl_html.exists():
+        return None
+    out_mp4 = Path(out_mp4)
+    comp_id = f"mc_sec_{int(plan.get('section_idx', 0))+1:02d}"
+    proj = out_mp4.parent / f"_mc_proj_{comp_id}"
+    assets_dir = proj / "assets"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    for src, dst_name in (
+        (C.WEBAPP / "hf_templates" / "gsap.min.js", "gsap.min.js"),
+        (C.WEBAPP / "fonts" / "Pretendard-ExtraBold.otf", "Pretendard-ExtraBold.otf"),
+        (C.WEBAPP / "fonts" / "Pretendard-Black.otf", "Pretendard-Black.otf"),
+    ):
+        if src.exists():
+            dst_f = assets_dir / dst_name
+            if not dst_f.exists() or dst_f.stat().st_size != src.stat().st_size:
+                shutil.copy2(src, dst_f)
+    html = tpl_html.read_text(encoding="utf-8")
+    html = html.replace("__COMP_ID__", comp_id)
+    html = html.replace("__DUR__", f"{float(plan.get('seg_dur') or 10.0):.3f}")
+    html = html.replace("__PLAN_JSON__", json.dumps(plan, ensure_ascii=False))
+    (proj / "index.html").write_text(html, encoding="utf-8")
+    tmp = out_mp4.with_name(out_mp4.stem + "_mc_part.mp4")
+    r = subprocess.run(
+        [str(hf_cmd), "render", str(proj), "-o", str(tmp), "--fps", "30", "--workers", "3", "--quality", "high"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        env=C.env(), creationflags=NOWIN, timeout=600,
+    )
+    if r.returncode != 0 or not tmp.exists() or tmp.stat().st_size < 10_000:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"30fps 물리 애니메이션 렌더 실패({comp_id}): {(r.stderr or r.stdout)[-400:]}")
+    tmp.replace(out_mp4)
+    return out_mp4
+
+
 def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None, photos=None, bgs=None):
-    """상태 프레임을 그린다. only_states 가 있으면 그 상태 번호의 PIL 이미지 목록을, 아니면 out_mp4 를 만든다."""
+    """상태 프레임을 그린다. only_states 가 없으면 30fps 물리 애니메이션 엔진으로 out_mp4 를 만든다."""
+    if only_states is None and out_mp4 is not None:
+        mc_res = _render_section_motion_30fps(plan, out_mp4)
+        if mc_res is not None:
+            return mc_res
     bgs = bgs if bgs is not None else {}
 
     def bg(kind, shapes):

@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<style>
+@font-face{font-family:'PT';font-weight:800;src:url('assets/Pretendard-ExtraBold.otf')}
+@font-face{font-family:'PT';font-weight:900;src:url('assets/Pretendard-Black.otf')}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#f0ead6}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:'PT',sans-serif}
+canvas{display:block;width:1920px;height:1080px}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="__COMP_ID__" data-start="0" data-duration="__DUR__" data-width="1920" data-height="1080">
+  <canvas id="cv" width="1920" height="1080"></canvas>
+</div>
+<script src="assets/gsap.min.js"></script>
+<script>
+(function(){
+  const PLAN = __PLAN_JSON__;
+  const COMP_ID = "__COMP_ID__";
+  const DUR = Number(PLAN.seg_dur || 10.0);
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const W = 1920, H = 1080;
+
+  const COL = {
+    cream:'#f0ead6', olive:'#3f5025', oliveDot:'#2c3a1a',
+    coral:'#e8503a', teal:'#6c877c', blue:'#5b86a0',
+    yellow:'#f2d21f', ink:'#151515', paper:'#faf7f0', navy:'#1f3a4a',
+    ice:'#29a8f5', iceLight:'#9be0ff', warm:'#ef4c34',
+    steel:'#b8c2c8', steelDark:'#7a8790'
+  };
+
+  function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+  function lerp(a,b,t){ return a+(b-a)*t; }
+  function easeOut(t){ t=clamp(t,0,1); return 1-Math.pow(1-t,3); }
+  function easeInOut(t){ t=clamp(t,0,1); return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; }
+  function rng(seed){
+    let a = (seed>>>0) || 1;
+    return ()=>{ a|=0; a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; };
+  }
+  function rgbStr(arr){ return Array.isArray(arr) ? ('rgb('+arr[0]+','+arr[1]+','+arr[2]+')') : String(arr||COL.yellow); }
+
+  function drawTornShape(g, x, y, w, h, color, seed, oval){
+    const r = rng(seed);
+    g.save();
+    g.fillStyle = color;
+    g.beginPath();
+    if(oval){
+      for(let i=0;i<=80;i++){
+        const a = i/80*Math.PI*2;
+        const k = 1 + (r()-0.5)*0.02;
+        const px = x+w/2 + (w/2)*k*Math.sign(Math.cos(a))*Math.pow(Math.abs(Math.cos(a)),0.78);
+        const py = y+h/2 + (h/2)*k*Math.sign(Math.sin(a))*Math.pow(Math.abs(Math.sin(a)),0.78);
+        if(i===0) g.moveTo(px,py); else g.lineTo(px,py);
+      }
+    } else {
+      const steps=20;
+      for(let i=0;i<=steps;i++) (i===0?g.moveTo:g.lineTo).call(g, x+w*i/steps, y+(r()-0.5)*8);
+      for(let i=1;i<=steps;i++) g.lineTo(x+w+(r()-0.5)*8, y+h*i/steps);
+      for(let i=steps-1;i>=0;i--) g.lineTo(x+w*i/steps, y+h+(r()-0.5)*8);
+      for(let i=steps-1;i>=1;i--) g.lineTo(x+(r()-0.5)*8, y+h*i/steps);
+    }
+    g.closePath(); g.fill();
+    g.restore();
+  }
+
+  function makePaper(bgColor, isOlive, withShapes){
+    const c = document.createElement('canvas'); c.width=W; c.height=H;
+    const g = c.getContext('2d');
+    g.fillStyle = bgColor; g.fillRect(0,0,W,H);
+    const r = rng(isOlive?22:(withShapes?11:15));
+    g.fillStyle = isOlive ? 'rgba(255,255,255,0.025)' : 'rgba(60,50,30,0.032)';
+    for(let i=0;i<8500;i++) g.fillRect(r()*W, r()*H, 2+r()*3, 2+r()*3);
+    if(isOlive){
+      g.fillStyle = COL.oliveDot;
+      for(let y=24;y<H;y+=48) for(let x=24;x<W;x+=48){ g.beginPath(); g.arc(x,y,2.2,0,Math.PI*2); g.fill(); }
+    } else if(withShapes){
+      drawTornShape(g, 380, 215, 560, 480, COL.teal, 31, true);
+      drawTornShape(g, 1240, 80, 560, 350, COL.blue, 41, false);
+      drawTornShape(g, 90, 770, 760, 125, COL.coral, 51, false);
+    }
+    return c;
+  }
+
+  function makeBrush(){
+    const c = document.createElement('canvas'); c.width=1650; c.height=340;
+    const g = c.getContext('2d');
+    const r = rng(77);
+    for(let i=0;i<500;i++){
+      const y = 170 + (r()+r()+r()-1.5)*95;
+      if(y<6 || y>334) continue;
+      const edge = Math.min(1, Math.abs(y-170)/165);
+      let x = r()*650*edge;
+      const end = 1650 - r()*680*edge;
+      g.strokeStyle = 'rgba(21,21,21,'+(0.55+r()*0.45)+')';
+      g.lineWidth = edge<0.3 ? (2+r()*4) : (1+r()*2.2);
+      while(x<end){
+        const seg = 50 + r()*(360-240*edge);
+        const x2 = Math.min(end, x+seg);
+        g.beginPath(); g.moveTo(x, y+(r()-0.5)*4); g.lineTo(x2, y+(r()-0.5)*4); g.stroke();
+        x = x2 + 6 + r()*(18+70*edge);
+      }
+    }
+    return c;
+  }
+
+  const BG_CREAM_S = makePaper(COL.cream, false, true);
+  const BG_CREAM_P = makePaper(COL.cream, false, false);
+  const BG_OLIVE = makePaper(COL.olive, true, false);
+  const BRUSH = makeBrush();
+
+  function bgOf(sc){
+    if(sc.bg === 'olive') return BG_OLIVE;
+    return (sc.type === 'summary' || sc.type === 'row3') ? BG_CREAM_P : BG_CREAM_S;
+  }
+
+  function drawTornTag(g, cx, cy, text, bg, fg, angle=0, fs=38){
+    g.save();
+    g.font = '800 '+fs+'px PT, sans-serif';
+    const tw = g.measureText(text).width;
+    const pw = tw + 56, ph = fs + 34;
+    const clx = clamp(cx, pw/2 + 24, W - pw/2 - 24);
+    const cly = clamp(cy, ph/2 + 20, H - 155 - ph/2);
+    g.translate(clx, cly);
+    if(angle) g.rotate(angle*Math.PI/180);
+    drawTornShape(g, -pw/2+6, -ph/2+6, pw, ph, 'rgba(0,0,0,0.22)', text.length*13+3, false);
+    drawTornShape(g, -pw/2, -ph/2, pw, ph, bg, text.length*19+7, false);
+    g.fillStyle = fg;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 0, 2);
+    g.restore();
+  }
+
+  function drawArrowHead(g, x1, y1, x2, y2, size, color, lw){
+    const ang = Math.atan2(y2-y1, x2-x1);
+    g.save();
+    g.strokeStyle = color; g.lineWidth = lw; g.lineCap='round'; g.lineJoin='round';
+    g.beginPath();
+    g.moveTo(x2 - size*Math.cos(ang-0.55), y2 - size*Math.sin(ang-0.55));
+    g.lineTo(x2, y2);
+    g.lineTo(x2 - size*Math.cos(ang+0.55), y2 - size*Math.sin(ang+0.55));
+    g.stroke();
+    g.restore();
+  }
+
+  function drawShowcaseCutaway(g, sx, sy, sw, sh, doorClosedFrac, tintColor, shadowAlpha){
+    g.save();
+    g.fillStyle = 'rgba(0,0,0,0.16)';
+    g.beginPath(); g.ellipse(sx+sw/2, sy+sh+14, sw*0.54, 18, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = COL.steel; g.strokeStyle = COL.ink; g.lineWidth = 6;
+    g.beginPath(); g.roundRect(sx, sy, sw, sh, 16); g.fill(); g.stroke();
+    const ix = sx+28, iy = sy+62, iw = sw-40, ih = sh-186;
+    g.fillStyle = '#eef5f8';
+    g.fillRect(ix, iy, iw, ih); g.strokeRect(ix, iy, iw, ih);
+    // Top canopy
+    g.fillStyle = COL.steelDark;
+    g.fillRect(sx+16, sy+12, sw-32, 46); g.strokeRect(sx+16, sy+12, sw-32, 46);
+    g.fillStyle = COL.ice;
+    g.fillRect(sx+sw-86, sy+52, 58, 12);
+    // Bottom compressor deck
+    const by = sy+sh-120;
+    g.fillStyle = COL.steelDark;
+    g.fillRect(sx+14, by, sw-28, 106); g.strokeRect(sx+14, by, sw-28, 106);
+    for(let k=0;k<4;k++){ g.fillStyle = COL.ink; g.fillRect(sx+38, by+20+k*19, sw-76, 6); }
+    // 3 shelves + banchan trays
+    const dishCols = [['#d94b34','#588a48','#e8a735'],['#c93f2b','#8a5c38','#4b8252'],['#e0922b','#c44332','#688a45']];
+    const stepY = ih / 3.15;
+    for(let s=0;s<3;s++){
+      const shelfY = iy + stepY*(s+0.88);
+      g.fillStyle = '#cbd4da'; g.lineWidth = 4;
+      g.fillRect(ix+8, shelfY, iw-28, 10); g.strokeRect(ix+8, shelfY, iw-28, 10);
+      const tw = (iw-54)/3;
+      for(let d=0;d<3;d++){
+        const dx = ix+18 + d*(tw+8);
+        g.fillStyle = '#ffffff'; g.lineWidth = 3;
+        g.fillRect(dx, shelfY-26, tw, 24); g.strokeRect(dx, shelfY-26, tw, 24);
+        g.fillStyle = dishCols[s][d];
+        g.beginPath(); g.ellipse(dx+tw/2, shelfY-26, tw*0.38, 13, 0, Math.PI, Math.PI*2); g.fill(); g.stroke();
+      }
+    }
+    if(tintColor){
+      g.fillStyle = tintColor;
+      g.fillRect(ix, iy, iw, ih);
+    }
+    if(shadowAlpha > 0){
+      const gr = g.createLinearGradient(0, iy, 0, iy+ih);
+      gr.addColorStop(0, 'rgba(15,18,22,0)');
+      gr.addColorStop(0.35, 'rgba(15,18,22,'+(shadowAlpha*0.45)+')');
+      gr.addColorStop(1, 'rgba(15,18,22,'+shadowAlpha+')');
+      g.fillStyle = gr;
+      g.fillRect(ix, iy, iw, ih);
+    }
+    if(doorClosedFrac > 0.01){
+      const dh = ih * clamp(doorClosedFrac, 0, 1);
+      const gx = ix + iw - 14;
+      g.fillStyle = 'rgba(130,218,255,0.40)';
+      g.fillRect(gx, iy, 16, dh);
+      g.strokeStyle = '#1888c8'; g.lineWidth = 5;
+      g.strokeRect(gx, iy, 16, dh);
+    }
+    g.restore();
+  }
+
+  // ─────── 1) AIR_OPEN: 오픈형 에어커튼 붕괴 ───────
+  function animAirOpen(g, lt, bg){
+    drawTornTag(g, 960, 88, '오픈형 에어커튼 · 맞바람 닿으면 냉기 유출 ↓', COL.coral, COL.paper, -1, 44);
+    const sx = 520, sy = 205, sw = 380, sh = 610;
+    drawShowcaseCutaway(g, sx, sy, sw, sh, 0);
+    const gust = easeInOut((lt - 1.1) / 0.9);
+    const nozzleX = sx + sw - 56, topY = sy + 68, botY = sy + sh - 120;
+    for(let col=0;col<3;col++){
+      const bx = nozzleX - 16 + col*16;
+      g.save();
+      g.strokeStyle = col===1 ? COL.ice : 'rgba(41,168,245,0.65)';
+      g.lineWidth = col===1 ? 10 : 6; g.lineCap='round';
+      g.setLineDash([20,14]); g.lineDashOffset = -lt*260 - col*35;
+      g.beginPath();
+      for(let k=0;k<=18;k++){
+        const u = k/18, py = lerp(topY, botY+gust*140, u);
+        const px = bx + gust*(Math.pow(u,1.7)*250 + Math.sin(u*9-lt*12+col)*15);
+        if(k===0) g.moveTo(px,py); else g.lineTo(px,py);
+      }
+      g.stroke(); g.restore();
+    }
+    for(let p=0;p<20;p++){
+      const u = ((lt*0.85+p/20)%1);
+      const py = lerp(topY, botY+gust*145, u);
+      const px = nozzleX + gust*(Math.pow(u,1.65)*280 + Math.sin(p*2.1+lt*8)*16) + (p%3-1)*12;
+      g.fillStyle = COL.iceLight;
+      g.beginPath(); g.arc(px, py, 5+(p%3)*2, 0, Math.PI*2); g.fill();
+    }
+    if(lt > 0.9){
+      const wg = easeOut((lt-0.9)/0.55);
+      for(let w=0;w<4;w++){
+        const wy = sy+140+w*95, startX = 1440-wg*200, endX = sx+sw-16+(1-wg)*240;
+        g.save(); g.strokeStyle = COL.warm; g.lineWidth = 10; g.lineCap='round';
+        g.setLineDash([26,15]); g.lineDashOffset = lt*340+w*40;
+        g.beginPath();
+        for(let k=0;k<=14;k++){
+          const u=k/14;
+          const px=lerp(startX,endX,u), py=wy+Math.sin(u*10+lt*12+w)*13;
+          if(k===0) g.moveTo(px,py); else g.lineTo(px,py);
+        }
+        g.stroke(); drawArrowHead(g, endX+24, wy, endX, wy, 22, COL.warm, 9); g.restore();
+      }
+      const pulse = 1 + 0.16*Math.sin(lt*18);
+      g.save(); g.translate(sx+sw+26, sy+305); g.scale(pulse,pulse);
+      g.strokeStyle=COL.warm; g.lineWidth=12; g.lineCap='round';
+      g.beginPath(); g.moveTo(-26,-26); g.lineTo(26,26); g.moveTo(26,-26); g.lineTo(-26,26); g.stroke(); g.restore();
+    }
+    const tempVal = Math.round(lerp(2, 11, gust));
+    const gx=1450, gy=445;
+    g.save(); g.fillStyle=COL.paper; g.strokeStyle=COL.ink; g.lineWidth=7;
+    g.beginPath(); g.arc(gx,gy,122,0,Math.PI*2); g.fill(); g.stroke();
+    g.strokeStyle = tempVal>5 ? COL.coral : COL.ice; g.lineWidth=16;
+    g.beginPath(); g.arc(gx,gy,95,Math.PI*0.75,Math.PI*0.75+Math.PI*1.5*(tempVal/15)); g.stroke();
+    const nAng = Math.PI*0.75+Math.PI*1.5*(tempVal/15);
+    g.strokeStyle=COL.ink; g.lineWidth=8; g.lineCap='round';
+    g.beginPath(); g.moveTo(gx,gy); g.lineTo(gx+Math.cos(nAng)*80, gy+Math.sin(nAng)*80); g.stroke();
+    g.fillStyle = tempVal>5 ? COL.coral : COL.ice;
+    g.font='800 52px PT, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText(tempVal+'°C', gx, gy+60); g.restore();
+    if(lt > 1.7) drawTornTag(g, 1450, 665, '맞바람 → 냉기 붕괴 · 전기세 ↑', COL.yellow, COL.ink, 2, 36);
+  }
+
+  // ─────── 2) AIR_CLOSED: 앞문 미닫이 닫힘 & 열기 반사 ───────
+  function animAirClosed(g, lt, bg){
+    drawTornTag(g, 960, 88, '앞문 미닫이 · 유리문이 2°C~5°C 냉기 완벽 밀폐 ✓', COL.teal, COL.paper, 1, 44);
+    const doorFrac = easeOut((lt - 0.15)/0.75);
+    const sx = 520, sy = 205, sw = 380, sh = 610;
+    drawShowcaseCutaway(g, sx, sy, sw, sh, doorFrac);
+    const icx = sx+sw*0.48, icy = sy+270;
+    g.save(); g.strokeStyle=COL.ice; g.lineWidth=9; g.lineCap='round';
+    g.setLineDash([24,14]); g.lineDashOffset = -lt*220;
+    g.beginPath(); g.ellipse(icx,icy,100,160,0,0,Math.PI*2); g.stroke();
+    for(let a=0;a<2;a++){
+      const ang=lt*2.4+a*Math.PI;
+      drawArrowHead(g, icx+Math.cos(ang)*100, icy+Math.sin(ang)*160, icx+Math.cos(ang+0.12)*100, icy+Math.sin(ang+0.12)*160, 20, COL.ice, 8);
+    }
+    g.restore();
+    const gx = sx+sw-14;
+    for(let w=0;w<3;w++){
+      const wy = sy+170+w*115, cyc = (lt*0.95+w*0.33)%1;
+      g.save();
+      g.strokeStyle='rgba(239,76,52,0.35)'; g.lineWidth=8;
+      g.beginPath(); g.moveTo(gx+255,wy-38); g.lineTo(gx+20,wy); g.lineTo(gx+235,wy+54); g.stroke();
+      let px,py,prevX,prevY;
+      if(cyc<0.48){
+        const u=cyc/0.48; px=lerp(gx+255,gx+20,u); py=lerp(wy-38,wy,u);
+        prevX=lerp(gx+255,gx+20,Math.max(0,u-0.25)); prevY=lerp(wy-38,wy,Math.max(0,u-0.25));
+      } else {
+        const u=(cyc-0.48)/0.52; px=lerp(gx+20,gx+235,u); py=lerp(wy,wy+54,u);
+        prevX=lerp(gx+20,gx+235,Math.max(0,u-0.25)); prevY=lerp(wy,wy+54,Math.max(0,u-0.25));
+      }
+      g.strokeStyle=COL.warm; g.lineWidth=11; g.lineCap='round';
+      g.beginPath(); g.moveTo(prevX,prevY); g.lineTo(px,py); g.stroke();
+      drawArrowHead(g, prevX,prevY,px,py,22,COL.warm,9);
+      if(cyc>0.45 && cyc<0.65){
+        const r=(cyc-0.45)/0.2*30;
+        g.strokeStyle='rgba(155,224,255,'+(1-(cyc-0.45)/0.2)+')'; g.lineWidth=6;
+        g.beginPath(); g.arc(gx+16,wy,r,0,Math.PI*2); g.stroke();
+      }
+      g.restore();
+    }
+    const tgx=1470, tgy=430;
+    g.save(); g.fillStyle=COL.paper; g.strokeStyle=COL.ink; g.lineWidth=7;
+    g.beginPath(); g.arc(tgx,tgy,122,0,Math.PI*2); g.fill(); g.stroke();
+    g.strokeStyle=COL.ice; g.lineWidth=16;
+    g.beginPath(); g.arc(tgx,tgy,95,Math.PI*0.75,Math.PI*1.05); g.stroke();
+    g.fillStyle=COL.ice; g.font='800 56px PT, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText('3°C', tgx, tgy-8);
+    g.fillStyle=COL.teal; g.font='800 28px PT, sans-serif'; g.fillText('2~5°C 유지 ✓', tgx, tgy+52); g.restore();
+    if(lt > 1.0) drawTornTag(g, 1470, 665, '보온병 효과 · 전기요금 절약 ✓', COL.yellow, COL.ink, -2, 36);
+  }
+
+  // ─────── 3) RULER_DIM: 4~8자 비례 규격 바 ───────
+  function animRulerDim(g, lt, bg){
+    drawTornTag(g, 960, 88, '기성 규격 치수 비교 · 목공 전 확정 시 100만 원 절약 ✓', COL.yellow, COL.ink, 0, 42);
+    const sx=210, sy=265, sw=430, sh=530;
+    drawShowcaseCutaway(g, sx, sy, sw, sh, 1.0);
+    const frac = easeOut(lt/0.6);
+    const inkC = bg==='olive' ? COL.paper : COL.ink;
+    g.save(); g.strokeStyle=inkC; g.lineWidth=8;
+    g.beginPath(); g.moveTo(sx, sy-36); g.lineTo(lerp(sx, sx+sw, frac), sy-36); g.stroke();
+    if(frac>0.8){
+      drawArrowHead(g, sx+30, sy-36, sx, sy-36, 20, inkC, 7);
+      drawArrowHead(g, sx+sw-30, sy-36, sx+sw, sy-36, 20, inkC, 7);
+    }
+    g.restore();
+    drawTornTag(g, sx+sw/2, sy-84, '← 주력 6자 · 1800mm →', COL.coral, COL.paper, 0, 34);
+    const bars = [
+      ['4자 · 1200mm (소형)', 0.50, COL.paper, COL.ink],
+      ['5자 · 1500mm (중소형)', 0.63, COL.paper, COL.ink],
+      ['★ 6자 · 1800mm (주력)', 0.78, COL.yellow, COL.ink],
+      ['8자 · 2400mm (대형)', 1.00, COL.blue, COL.paper]
+    ];
+    const bx0 = 840, maxW = 920;
+    bars.forEach((b, i)=>{
+      const bf = easeOut((lt - i*0.28)/0.45);
+      if(bf <= 0.01) return;
+      const bw = Math.max(80, maxW * b[1] * bf), by = 240 + i*145;
+      drawTornShape(g, bx0+6, by+6, bw, 94, 'rgba(0,0,0,0.22)', 101+i, false);
+      drawTornShape(g, bx0, by, bw, 94, b[2], 121+i, false);
+      if(bf > 0.55){
+        g.save(); g.fillStyle=b[3]; g.font='800 '+(i===2?40:34)+'px PT, sans-serif';
+        g.textAlign='left'; g.textBaseline='middle';
+        g.fillText(b[0], bx0+28, by+48); g.restore();
+      }
+    });
+  }
+
+  // ─────── 4) DOOR_FIT: 850mm 출입문 충돌 ───────
+  function animDoorFit(g, lt, bg){
+    drawTornTag(g, 960, 88, '출입문 폭(850~900mm) 미확인 시 · 반입 충돌 사고!', COL.coral, COL.paper, -1, 44);
+    const wallY=490, doorX0=760, doorX1=1120;
+    g.save();
+    g.fillStyle='#e7dec5'; g.fillRect(340,195,1240,295);
+    g.strokeStyle=COL.ink; g.lineWidth=5; g.strokeRect(340,195,1240,295);
+    g.fillStyle='#5c5a54';
+    g.fillRect(340,wallY-28,doorX0-340,56); g.strokeRect(340,wallY-28,doorX0-340,56);
+    g.fillRect(doorX1,wallY-28,1580-doorX1,56); g.strokeRect(doorX1,wallY-28,1580-doorX1,56);
+    g.fillStyle='rgba(130,218,255,0.45)'; g.strokeStyle='#1888c8'; g.lineWidth=5;
+    g.fillRect(doorX0,wallY-210,18,210); g.strokeRect(doorX0,wallY-210,18,210);
+    g.setLineDash([10,8]); g.beginPath(); g.arc(doorX0,wallY,210,-Math.PI/2,0); g.stroke();
+    g.setLineDash([]); g.restore();
+
+    const mFrac = easeOut((lt-0.1)/0.55);
+    g.save(); g.strokeStyle=COL.ink; g.lineWidth=7;
+    g.beginPath(); g.moveTo(doorX0,wallY-68); g.lineTo(lerp(doorX0,doorX1,mFrac),wallY-68); g.stroke();
+    if(mFrac>0.82){
+      drawArrowHead(g,doorX0+28,wallY-68,doorX0,wallY-68,20,COL.ink,7);
+      drawArrowHead(g,doorX1-28,wallY-68,doorX1,wallY-68,20,COL.ink,7);
+      drawTornTag(g,(doorX0+doorX1)/2,wallY-118,'상가 출입문 폭 850mm',COL.yellow,COL.ink,0,34);
+    }
+    g.restore();
+
+    const caseW=430, caseH=215, hitT=1.45;
+    let cy, shakeX=0, rot=0;
+    if(lt<hitT){ cy = lerp(860, wallY+28+caseH/2, easeInOut((lt-0.3)/(hitT-0.3))); }
+    else {
+      const dt=lt-hitT, rec=Math.exp(-dt*5)*Math.sin(dt*34);
+      cy = wallY+28+caseH/2 + Math.max(0, Math.exp(-dt*4)*22);
+      shakeX = rec*22; rot = rec*0.045;
+    }
+    g.save(); g.translate(940+shakeX, cy); g.rotate(rot);
+    g.fillStyle=COL.steel; g.strokeStyle=COL.ink; g.lineWidth=6;
+    g.beginPath(); g.roundRect(-caseW/2,-caseH/2,caseW,caseH,12); g.fill(); g.stroke();
+    g.fillStyle='#dde7ec'; g.fillRect(-caseW/2+24,-caseH/2+24,caseW-48,caseH-48); g.strokeRect(-caseW/2+24,-caseH/2+24,caseW-48,caseH-48);
+    g.fillStyle=COL.ink; g.font='800 36px PT, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText('쇼케이스 깊이 950mm', 0, 0); g.restore();
+
+    if(lt>=hitT){
+      const dt=lt-hitT, pulse=1+0.18*Math.sin(dt*18);
+      for(const sxp of [doorX0,doorX1]){
+        g.save(); g.translate(sxp,wallY+28); g.scale(pulse,pulse);
+        g.fillStyle='rgba(232,80,58,0.32)'; g.beginPath(); g.arc(0,0,46,0,Math.PI*2); g.fill();
+        g.strokeStyle=COL.warm; g.lineWidth=9; g.lineCap='round';
+        for(let r=0;r<6;r++){ const a=r*Math.PI/3+0.3; g.beginPath(); g.moveTo(Math.cos(a)*16,Math.sin(a)*16); g.lineTo(Math.cos(a)*44,Math.sin(a)*44); g.stroke(); }
+        g.restore();
+      }
+      if(dt>0.2) drawTornTag(g, 1480, 620, '진입 불가! 통유리 분해·사다리차', COL.coral, COL.paper, 2, 34);
+    }
+  }
+
+  // ─────── 5) LIGHT 6500K / 4000K / 3000K ───────
+  function animLight(g, lt, bg, mode){
+    const idx = mode==='light_6500' ? 0 : (mode==='light_4000' ? 1 : 2);
+    const cfg = [
+      ['① 6500K 주광색 · 밀키트·샐러드 (시원한 백색)', 'rgba(135,215,255,0.42)', '#4fc3ff', COL.blue, COL.paper],
+      ['② 4000K 주백색 · 종합 반찬가게 표준 ★', 'rgba(255,248,215,0.36)', '#f2d21f', COL.yellow, COL.ink],
+      ['③ 3000K 전구색 · 전·튀김·구이 노릇함 ↑', 'rgba(255,175,65,0.44)', '#f59832', COL.coral, COL.paper]
+    ];
+    drawTornTag(g, 960, 88, cfg[idx][0], cfg[idx][3], cfg[idx][4], 0, 42);
+    const labels = [['6500K 주광색','밀키트·샐러드'],['4000K 주백색 ★','나물·김치·조림'],['3000K 전구색','전·튀김·구이']];
+    for(let i=0;i<3;i++){
+      const sx = 195 + i*540, sy = 240, sw = 390, sh = 550;
+      const isAct = (i===idx);
+      const beam = isAct ? easeOut(lt/0.45) : 0.4;
+      // Overhead light beam cone
+      g.save();
+      g.fillStyle = cfg[i][1];
+      g.globalAlpha = isAct ? (0.75 + 0.2*Math.sin(lt*6)) : 0.25;
+      g.beginPath();
+      g.moveTo(sx+60, sy-36); g.lineTo(sx+sw-60, sy-36);
+      g.lineTo(sx+sw+24, sy+sh*beam); g.lineTo(sx-24, sy+sh*beam);
+      g.closePath(); g.fill(); g.restore();
+      drawShowcaseCutaway(g, sx, sy, sw, sh, 1.0, isAct ? cfg[i][1] : null, 0);
+      if(isAct){
+        const pw = 10 + Math.sin(lt*10)*3;
+        g.save(); g.strokeStyle = cfg[i][2]; g.lineWidth = pw;
+        g.beginPath(); g.roundRect(sx-14, sy-14, sw+28, sh+28, 22); g.stroke();
+        // Bouncing pointer arrow on top
+        const ay = sy - 76 + Math.sin(lt*8)*10;
+        g.beginPath(); g.moveTo(sx+sw/2, ay-40); g.lineTo(sx+sw/2, ay+12); g.stroke();
+        drawArrowHead(g, sx+sw/2, ay-40, sx+sw/2, ay+12, 22, cfg[i][2], 9);
+        g.restore();
+      }
+      drawTornTag(g, sx+sw/2, sy+sh+58, labels[i][0]+' · '+labels[i][1], isAct ? cfg[i][3] : COL.paper, isAct ? cfg[i][4] : COL.ink, 0, isAct?30:24);
+    }
+  }
+
+  // ─────── 6) LED_SHADOW: 상단 1줄 그늘 vs 단별 LED ───────
+  function animLedShadow(g, lt, bg){
+    drawTornTag(g, 960, 88, '천장 LED 1줄(아랫단 그늘)  vs  선반별·세로 LED (전 단 환함 ✓)', COL.yellow, COL.ink, 0, 40);
+    // Left: single top bulb + heavy shadow on shelves 2 & 3
+    drawShowcaseCutaway(g, 330, 215, 420, 580, 1.0, null, 0.72);
+    drawTornTag(g, 540, 845, '상단 1줄 → 2·3단 어둡고 칙칙!', COL.coral, COL.paper, -1, 34);
+    // Right: shelf-by-shelf LED strips turning ON sequentially!
+    const rx=1150, ry=215, rw=420, rh=580;
+    const lit = easeOut((lt-0.3)/0.9);
+    drawShowcaseCutaway(g, rx, ry, rw, rh, 1.0, 'rgba(255,250,225,'+(0.32*lit)+')', 0.45*(1-lit));
+    // Glowing LED bars under each shelf!
+    for(let s=0;s<3;s++){
+      const on = clamp((lt - 0.35 - s*0.35)/0.25, 0, 1);
+      if(on>0){
+        const ly = ry + 66 + s*132;
+        g.save();
+        g.strokeStyle = 'rgba(255,242,140,'+on+')'; g.lineWidth = 10; g.lineCap='round';
+        g.beginPath(); g.moveTo(rx+42, ly); g.lineTo(rx+rw-52, ly); g.stroke();
+        g.restore();
+      }
+    }
+    drawTornTag(g, rx+rw/2, 845, '선반 아래 단별 LED → 매출 ↑ ✓', COL.teal, COL.paper, 1, 34);
+  }
+
+  // ─────── 7 & 8) HEAT_IN / HEAT_OUT: 내치형 과열 vs 외치형 실외기 팬 회전 ───────
+  function animHeat(g, lt, bg, isOut){
+    drawTornTag(g, 960, 88, isOut ? '외치형 · 구리 배관으로 열기 외부 배출 (10~15평 추천 ✓)' : '내치형 · 하단 열기 38°C↑ 실내 방출 (좁은 매장 과열!)', isOut?COL.teal:COL.coral, COL.paper, 0, 42);
+    // Left indoor shop room
+    const roomHeat = isOut ? 0 : easeInOut(lt/1.8);
+    g.save();
+    g.fillStyle = isOut ? 'rgba(130,210,255,0.20)' : ('rgba(239,76,52,'+(0.12+0.26*roomHeat)+')');
+    g.fillRect(220, 185, 860, 640);
+    g.strokeStyle = COL.ink; g.lineWidth = 6; g.strokeRect(220, 185, 860, 640);
+    // Exterior wall divider
+    g.fillStyle = '#5c5a54'; g.fillRect(1080, 185, 42, 640); g.strokeRect(1080, 185, 42, 640);
+    g.restore();
+
+    // Showcase inside room
+    const sx=420, sy=265, sw=360, sh=535;
+    drawShowcaseCutaway(g, sx, sy, sw, sh, 1.0);
+
+    if(!isOut){
+      // Hot wavy red arrows pouring OUT bottom grille into the room!
+      for(let k=0;k<6;k++){
+        const side = k<3 ? 1 : -1;
+        const ang = (k%3 - 1)*0.32;
+        const ox = side>0 ? sx+sw-10 : sx+10, oy = sy+sh-65;
+        g.save(); g.strokeStyle=COL.warm; g.lineWidth=9; g.lineCap='round';
+        g.setLineDash([22,14]); g.lineDashOffset = -lt*260;
+        g.beginPath();
+        for(let p=0;p<=10;p++){
+          const dist=p*24;
+          const px=ox+side*dist*Math.cos(ang), py=oy+dist*Math.sin(ang)+Math.sin(p*1.2-lt*10+k)*10;
+          if(p===0) g.moveTo(px,py); else g.lineTo(px,py);
+        }
+        g.stroke(); g.restore();
+      }
+      // Room temp climbing 22 -> 38°C
+      const tVal = Math.round(lerp(22, 38, roomHeat));
+      drawTornTag(g, 1460, 400, '실내 온도 '+tVal+'°C ↑', COL.coral, COL.paper, -2, 48);
+      drawTornTag(g, 1460, 560, '소음 + 에어컨 무력화!', COL.yellow, COL.ink, 2, 38);
+    } else {
+      // Copper pipe through wall to Outdoor Condenser Unit!
+      const pFrac = easeOut(lt/0.75);
+      const pipe = [[sx+sw-10, sy+sh-60],[1100, sy+sh-60],[1100, 620],[1260, 620]];
+      g.save();
+      g.strokeStyle=COL.ink; g.lineWidth=22; g.lineJoin='round';
+      g.beginPath(); g.moveTo(pipe[0][0],pipe[0][1]);
+      for(let i=1;i<pipe.length;i++) g.lineTo(pipe[i][0],pipe[i][1]);
+      g.stroke();
+      g.strokeStyle='#d47c38'; g.lineWidth=13;
+      g.stroke();
+      // Animated flowing heat dots inside pipe!
+      g.strokeStyle='#ffe28a'; g.lineWidth=6; g.setLineDash([12,24]); g.lineDashOffset = -lt*240;
+      g.stroke(); g.restore();
+
+      // Outdoor condenser box + SPINNING FAN BLADE at 30fps!
+      const ux=1260, uy=450, uw=300, uh=270;
+      g.save(); g.fillStyle='#d2d6d9'; g.strokeStyle=COL.ink; g.lineWidth=6;
+      g.beginPath(); g.roundRect(ux,uy,uw,uh,14); g.fill(); g.stroke();
+      const fcx=ux+135, fcy=uy+135, fr=95;
+      g.fillStyle='#2a3036'; g.beginPath(); g.arc(fcx,fcy,fr,0,Math.PI*2); g.fill(); g.stroke();
+      // Spinning 4-blade fan!
+      g.save(); g.translate(fcx,fcy); g.rotate(lt*11.0);
+      g.fillStyle='#9aa5ad';
+      for(let b=0;b<4;b++){
+        g.rotate(Math.PI/2);
+        g.beginPath(); g.ellipse(42,0,44,18,0.2,0,Math.PI*2); g.fill();
+      }
+      g.fillStyle=COL.ink; g.beginPath(); g.arc(0,0,18,0,Math.PI*2); g.fill();
+      g.restore(); g.restore();
+
+      // Heat blowing OUTSIDE right!
+      for(let e=0;e<4;e++){
+        const ey=uy+50+e*55;
+        g.save(); g.strokeStyle=COL.warm; g.lineWidth=9; g.setLineDash([20,14]); g.lineDashOffset=-lt*280;
+        g.beginPath();
+        for(let p=0;p<=8;p++) (p===0?g.moveTo:g.lineTo).call(g, ux+uw+16+p*22, ey+Math.sin(p+lt*10+e)*9);
+        g.stroke(); drawArrowHead(g, ux+uw+170, ey, ux+uw+196, ey, 18, COL.warm, 8); g.restore();
+      }
+      drawTornTag(g, 560, 225, '실내 22°C 쾌적·조용 ✓', COL.teal, COL.paper, 0, 34);
+      drawTornTag(g, 1410, 785, '배관 공사비 30~70만', COL.yellow, COL.ink, 1, 34);
+    }
+  }
+
+  // ─────── 9) DRAIN: 증발접시 vs 바닥 배수관 ───────
+  function animDrain(g, lt, bg){
+    drawTornTag(g, 960, 88, '설비 전 배수 구조 2가지 확인 · 자동 증발접시 vs 바닥 배수관', COL.blue, COL.paper, 0, 40);
+    // Left: evaporation pan + rising steam curls
+    g.save();
+    g.fillStyle=COL.paper; g.strokeStyle=COL.ink; g.lineWidth=6;
+    g.beginPath(); g.roundRect(180,220,720,540,18); g.fill(); g.stroke();
+    g.fillStyle=COL.steel; g.fillRect(360,540,360,80); g.strokeRect(360,540,360,80);
+    g.fillStyle='rgba(41,168,245,0.45)'; g.fillRect(370,565,340,45);
+    // Dripping water drops + rising steam!
+    for(let d=0;d<3;d++){
+      const dy = 340 + ((lt*220+d*75)%210);
+      g.fillStyle=COL.ice; g.beginPath(); g.arc(470+d*70, dy, 9, 0, Math.PI*2); g.fill();
+    }
+    for(let s=0;s<4;s++){
+      const sy = 530 - ((lt*110+s*50)%180);
+      g.strokeStyle='rgba(91,134,160,0.65)'; g.lineWidth=6;
+      g.beginPath(); g.moveTo(410+s*90, sy); g.quadraticCurveTo(430+s*90, sy-25, 410+s*90, sy-50); g.stroke();
+    }
+    g.restore();
+    drawTornTag(g, 540, 815, '① 자동 증발접시 (배수관 X)', COL.yellow, COL.ink, -1, 34);
+
+    // Right: floor drain hose + flowing blue water
+    g.save();
+    g.fillStyle=COL.paper; g.strokeStyle=COL.ink; g.lineWidth=6;
+    g.beginPath(); g.roundRect(1020,220,720,540,18); g.fill(); g.stroke();
+    // Floor tile & circular drain hole
+    g.fillStyle='#d8d2c2'; g.fillRect(1026,640,708,114);
+    g.fillStyle='#3a4248'; g.beginPath(); g.ellipse(1460,695,68,24,0,0,Math.PI*2); g.fill(); g.stroke();
+    // Drain hose
+    g.strokeStyle=COL.steelDark; g.lineWidth=26; g.lineCap='round';
+    g.beginPath(); g.moveTo(1260,340); g.bezierCurveTo(1260,540,1460,500,1460,685); g.stroke();
+    g.strokeStyle=COL.ice; g.lineWidth=11; g.setLineDash([18,18]); g.lineDashOffset=-lt*240;
+    g.stroke(); g.restore();
+    drawTornTag(g, 1380, 815, '② 바닥 배수관 직결 (위치 사전 확보)', COL.teal, COL.paper, 1, 34);
+  }
+
+  // ─────── 10) QUOTE_STAMPS: 350만 -> 550만 카운트업 막대 ───────
+  function animQuote(g, lt, bg){
+    drawTornTag(g, 960, 88, '본체 최저가 함정! 부가세·운송·안착·배관비 총액 비교', COL.coral, COL.paper, 0, 42);
+    const steps = [
+      ['본체 최저가', 350, COL.paper, COL.ink],
+      ['+ 부가세 10%', 35, COL.coral, COL.paper],
+      ['+ 화물·안착비', 30, COL.yellow, COL.ink],
+      ['+ 외치형 배관비', 60, COL.blue, COL.paper]
+    ];
+    let curTotal = 0;
+    const barX = 320, baseY = 790, scaleH = 1.05;
+    let accH = 0;
+    steps.forEach((st, i)=>{
+      const f = easeOut((lt - i*0.65)/0.5);
+      curTotal += st[1] * f;
+      const h = st[1] * scaleH * f;
+      if(h > 2){
+        const y = baseY - accH - h;
+        g.save();
+        g.fillStyle=st[2]; g.strokeStyle=COL.ink; g.lineWidth=5;
+        g.fillRect(barX, y, 360, h); g.strokeRect(barX, y, 360, h);
+        if(h > 26){
+          g.fillStyle=st[3]; g.font='800 28px PT, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+          g.fillText(st[0]+' ('+st[1]+'만)', barX+180, y+h/2);
+        }
+        g.restore();
+        accH += h;
+      }
+    });
+    // Live big count-up total on right!
+    const totalDisp = Math.round(curTotal);
+    drawTornTag(g, 1280, 340, '최종 안착 총액', COL.navy, COL.paper, -1, 38);
+    drawTornTag(g, 1280, 495, totalDisp+'만 원!', totalDisp>400?COL.coral:COL.yellow, totalDisp>400?COL.paper:COL.ink, 1, 76);
+    if(lt > 2.0) drawTornTag(g, 1280, 675, '본체값만 보면 설치 날 100만 원+ 역전!', COL.yellow, COL.ink, -1, 34);
+  }
+
+  // ─────── 11) SUMMER_AS: 폭염 고장 vs 당일 A/S ───────
+  function animSummerAS(g, lt, bg){
+    drawTornTag(g, 960, 88, '7~8월 폭염 주말 고장(반찬 전량 폐기)  vs  당일 A/S · 1년 무상', COL.coral, COL.paper, 0, 40);
+    // Left: pulsing scorching sun + shaking broken showcase
+    const sx = 460 + Math.sin(lt*26)*4, sy = 310;
+    g.save();
+    const sunR = 72 + Math.sin(lt*8)*8;
+    g.fillStyle=COL.warm; g.beginPath(); g.arc(280,260,sunR,0,Math.PI*2); g.fill();
+    g.restore();
+    drawShowcaseCutaway(g, sx, sy, 310, 450, 1.0, 'rgba(239,76,52,0.32)', 0);
+    drawTornTag(g, 580, 815, '폭염 고장 → 반찬 전량 폐기!', COL.coral, COL.paper, -2, 34);
+    // Right: service van driving in smoothly + cool fresh showcase
+    const vanX = lerp(1880, 1260, easeOut((lt-0.3)/0.9));
+    g.save();
+    g.fillStyle=COL.paper; g.strokeStyle=COL.ink; g.lineWidth=6;
+    g.beginPath(); g.roundRect(vanX, 340, 320, 170, 18); g.fill(); g.stroke();
+    g.fillStyle=COL.blue; g.fillRect(vanX+200, 365, 95, 65); g.strokeRect(vanX+200, 365, 95, 65);
+    g.fillStyle=COL.teal; g.font='800 38px PT, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText('당일 A/S', vanX+105, 425);
+    for(const wx of [vanX+70, vanX+245]){
+      g.fillStyle=COL.ink; g.beginPath(); g.arc(wx, 515, 34, 0, Math.PI*2); g.fill();
+      g.fillStyle=COL.steel; g.beginPath(); g.arc(wx, 515, 16, 0, Math.PI*2); g.fill();
+    }
+    g.restore();
+    drawTornTag(g, 1410, 650, '1년 무상 · 콤프레셔 포함 ✓', COL.teal, COL.paper, 1, 36);
+    drawTornTag(g, 1410, 775, '국산 호환 부품 · 당일 수리 ✓', COL.yellow, COL.ink, -1, 34);
+  }
+
+  // ─────── 12) SUMMARY / GENERAL CALLOUT ───────
+  function animSummary(g, lt, sc){
+    const bigEv = (sc.events||[]).find(e=>e.kind==='typo_big');
+    const subEv = (sc.events||[]).find(e=>e.kind==='typo_sub');
+    const bigTxt = (bigEv && bigEv.text) || '정리';
+    const subTxt = (subEv && subEv.text) || '';
+    const scIn = easeOut(lt/0.25);
+    g.save();
+    g.translate(960, 390); g.scale(scIn, scIn);
+    g.font = '900 440px PT, sans-serif';
+    g.textAlign='center'; g.textBaseline='middle';
+    const gr = g.createLinearGradient(-650, 0, 650, 0);
+    gr.addColorStop(0, COL.coral); gr.addColorStop(0.5, COL.navy); gr.addColorStop(1, COL.teal);
+    if(sc.bg==='olive'){ g.strokeStyle=COL.paper; g.lineWidth=18; g.strokeText(bigTxt, 0, 0); }
+    g.fillStyle = gr; g.fillText(bigTxt, 0, 0);
+    g.restore();
+    // Sliding showcase in front of giant typo (@thedalbee MEDIA layer!)
+    drawShowcaseCutaway(g, 780, 355, 360, 440, 1.0);
+    if(subTxt && lt > 0.45){
+      drawTornTag(g, 960, 835, subTxt, COL.yellow, COL.ink, 0, 44);
+    }
+    // 2 flanking coral dots (@thedalbee t=14.0s)
+    if(lt > 0.8){
+      for(const dx of [340, 1580]){
+        g.fillStyle=COL.coral; g.beginPath(); g.arc(dx, 835, 52, 0, Math.PI*2); g.fill();
+      }
+    }
+  }
+
+  function animGeneral(g, lt, sc, t){
+    // Clean showcase cutaway on left + animated torn-paper callout steps on right!
+    const isOpen = (sc.events||[]).some(e=>String(e.key||'').includes('open'));
+    drawShowcaseCutaway(g, 280, 215, 390, 590, isOpen ? 0 : 1.0);
+    const cEv = (sc.events||[]).find(e=>e.kind==='callout');
+    const chips = (cEv && cEv.chips) || [];
+    const inkC = sc.bg==='olive' ? COL.paper : COL.ink;
+    if(chips.length){
+      chips.forEach((c, idx)=>{
+        const dt = t - c.t;
+        if(dt < -0.05) return;
+        const pop = easeOut(Math.max(0, dt+0.05)/0.22);
+        const cx = 1320, cy = 265 + idx*175;
+        if(idx > 0){
+          g.save(); g.strokeStyle=inkC; g.lineWidth=8;
+          g.beginPath(); g.moveTo(cx, cy-115); g.lineTo(cx, cy-52); g.stroke();
+          drawArrowHead(g, cx, cy-115, cx, cy-52, 18, inkC, 7); g.restore();
+        }
+        g.save(); g.translate(cx, cy); g.scale(pop, pop);
+        drawTornTag(g, 0, 0, c.label, rgbStr(c.fill), rgbStr(c.fg), idx%2===0?-2:2, 40);
+        g.restore();
+      });
+    } else {
+      // Gentle pulsing showcase + key visual indicator
+      drawTornTag(g, 1300, 460, isOpen ? '오픈형 쇼케이스 체크' : '반찬쇼케이스 핵심 기준 ✓', COL.yellow, COL.ink, -1, 42);
+    }
+  }
+
+  function drawWipe(g, frac, toBg){
+    const bx = Math.round(W * easeInOut(frac));
+    g.save(); g.beginPath(); g.rect(0,0,bx,H); g.clip();
+    g.drawImage(toBg, 0, 0);
+    g.drawImage(BRUSH, bx - BRUSH.width + 90, H/2 - BRUSH.height/2);
+    g.restore();
+  }
+
+  function renderSceneContent(g, sc, lt, t){
+    g.drawImage(bgOf(sc), 0, 0);
+    if(sc.type === 'summary'){ animSummary(g, lt, sc); return; }
+    const expEv = (sc.events||[]).find(e=>e.kind==='explain_card' || e.kind==='explain');
+    const mode = expEv ? expEv.mode : null;
+    if(mode==='air_open') animAirOpen(g, lt, sc.bg);
+    else if(mode==='air_closed') animAirClosed(g, lt, sc.bg);
+    else if(mode==='ruler_dim') animRulerDim(g, lt, sc.bg);
+    else if(mode==='door_fit') animDoorFit(g, lt, sc.bg);
+    else if(mode==='light_6500' || mode==='light_4000' || mode==='light_3000') animLight(g, lt, sc.bg, mode);
+    else if(mode==='led_shadow') animLedShadow(g, lt, sc.bg);
+    else if(mode==='heat_in') animHeat(g, lt, sc.bg, false);
+    else if(mode==='heat_out') animHeat(g, lt, sc.bg, true);
+    else if(mode==='drain') animDrain(g, lt, sc.bg);
+    else if(mode==='quote_stamps') animQuote(g, lt, sc.bg);
+    else if(mode==='summer_as') animSummerAS(g, lt, sc.bg);
+    else animGeneral(g, lt, sc, t);
+  }
+
+  function renderFrame(t){
+    t = clamp(t, 0, DUR);
+    const scenes = PLAN.scenes || [];
+    let sn = 0;
+    for(let i=0;i<scenes.length;i++){ if(t >= scenes[i].t0 - 1e-4) sn = i; }
+    const sc = scenes[sn];
+    if(!sc) return;
+    const lt = Math.max(0, t - sc.t0);
+    renderSceneContent(ctx, sc, lt, t);
+    if(sc.wipe != null && t >= sc.wipe){
+      const wDur = Math.max(0.2, sc.t1 - sc.wipe);
+      const nxt = scenes[sn+1];
+      const toBg = nxt ? bgOf(nxt) : (sc.bg==='cream' ? BG_OLIVE : BG_CREAM_S);
+      drawWipe(ctx, clamp((t - sc.wipe)/wDur, 0, 1), toBg);
+    }
+  }
+
+  const tl = gsap.timeline({paused:true});
+  const clock = {t:0};
+  tl.to(clock, {t:DUR, duration:DUR, ease:'none', onUpdate:()=>renderFrame(clock.t)}, 0);
+  window.__timelines = window.__timelines || {};
+  window.__timelines[COMP_ID] = tl;
+  window.addEventListener('hf-seek', ev => {
+    const st = (ev && ev.detail && typeof ev.detail.time==='number') ? ev.detail.time : tl.time();
+    renderFrame(st);
+  });
+  window.__hf = window.__hf || {buildReady:{}};
+  window.__hf.buildReady[COMP_ID] = document.fonts.ready.then(()=>{ tl.seek(0, false); renderFrame(0); });
+  renderFrame(0);
+})();
+</script>
+</body>
+</html>
