@@ -130,7 +130,45 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         # 미확정 대본 상태에서 페이지 로드시 sec-video 로 자동 스크롤하지 않아야 함
         meta = G.get_meta("ep02")
         if not (meta.get("confirm") or {}).get("script"):
-            self.assertNotIn("DOMContentLoaded", html.split("window._prodWasRunning")[1].split("function startFullOrderedProduce")[0])
+            self.assertNotIn("DOMContentLoaded", html.split("window._prodWasRunning")[1].split("function jumpVideoAndSelectSec")[0])
+
+    def test_ep01_full_feature_parity_preserved(self):
+        for ep_name in ("ep01", "ep02"):
+            html = SRV.render_produce(ep_name)
+            must_have_tokens = (
+                "/api/ep/regenerate_with_skills",
+                "/api/ep/export_desktop",
+                "이 제목 선택",
+                "이 문구 선택",
+                'id="btn_sec_cfm_0"',
+                "💬 부분 피드백 재작업",
+                "✏ 직접 수정",
+                "runStageOnly(",
+                "runFromStage(",
+                'id="st_log_1"',
+                'id="st_log_8"',
+                "jumpVideoAndSelectSec(",
+                'id="re_sec_idx"',
+                'id="re_ov_vid"',
+                'id="re_broll_ratio"',
+                "submitPartialReedit(",
+                "'section'",
+                "'subtitle_audio'",
+                'id="re_sub_sz"',
+                'id="re_bgm_vol"',
+                'id="prod_auto_up"',
+                "파트별 그래픽 장면 & 실사 매칭 한눈에 보기",
+                "클로드코드 플러그인(",
+            )
+            for tok in must_have_tokens:
+                self.assertIn(tok, html, f"EP01 feature token missing in {ep_name}: {tok}")
+            scripts = re.findall(r"<script[^>]*>([\s\S]*?)</script>", html)
+            with tempfile.TemporaryDirectory() as td:
+                for i, code in enumerate(scripts):
+                    p = Path(td) / f"{ep_name}_inline_{i}.js"
+                    p.write_text(code, encoding="utf-8")
+                    r = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 0, f"JS syntax error in {ep_name} <script> #{i}: {r.stderr}")
 
 
 if __name__ == "__main__":
