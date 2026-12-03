@@ -16,10 +16,13 @@ function build(root, p, beats, tl, H){
     /* 우측 상단 NG 비교 인서트: 진열장 안에 원육 박스 적재 시 비효율 실사 합성 */
     var ngCard = H.add(stg, 'div', 'ghost', null, 'case8');
     ngCard.style.cssText = 'position:absolute;right:24px;top:20px;width:445px;height:238px;border-radius:16px;background:#faf7f0;border:1.5px solid #151515;box-shadow:8px 8px 0 rgba(0,0,0,.26);overflow:hidden';
-    var ngCase = H.add(ngCard, 'img', '');
-    ngCase.src = 'assets/p94_0.png'; H.preload('p94_0.png');
-    ngCase.style.cssText = 'position:absolute;left:22px;top:52px;width:398px;height:auto;opacity:0.78';
     var isMeat = (p.isMeat !== false);
+    var ngCaseSrc = isMeat ? 'p94_0.png' : (p.heroImg || 'ep_still.jpg');
+    var ngCase = H.add(ngCard, 'img', '');
+    ngCase.src = 'assets/' + ngCaseSrc; H.preload(ngCaseSrc);
+    ngCase.style.cssText = isMeat
+      ? 'position:absolute;left:22px;top:52px;width:398px;height:auto;opacity:0.78'
+      : 'position:absolute;left:16px;top:46px;width:413px;height:180px;object-fit:cover;border-radius:10px;opacity:0.86';
     var pileSrc = isMeat ? 'vault_meat_cartons.png' : (p.heroImg || 'macro_glass_shelf.jpg');
     var pileImg = H.add(ngCard, 'img', 'ghost', null, 'pile');
     pileImg.src = 'assets/' + pileSrc; H.preload(pileSrc);
@@ -171,10 +174,14 @@ function build(root, p, beats, tl, H){
     var dimA = H.add(stg, 'div', '');
     dimA.style.cssText = 'position:absolute;inset:0;background:rgba(28,25,20,0.16)';
 
-    /* 전면 쇼케이스 배치 */
+    /* 전면 쇼케이스 배치 (일반 매장 회차는 회차 자체 실사 heroImg 사용) */
+    var isMeatAisle = (p.isMeat !== false);
+    var aisleCaseSrc = isMeatAisle ? 'p110_0.png' : (p.heroImg || 'ep_still.jpg');
     var frontCase = H.add(stg, 'img', '');
-    frontCase.src = 'assets/p110_0.png'; H.preload('p110_0.png');
-    frontCase.style.cssText = 'position:absolute;left:86px;top:248px;width:475px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
+    frontCase.src = 'assets/' + aisleCaseSrc; H.preload(aisleCaseSrc);
+    frontCase.style.cssText = isMeatAisle
+      ? 'position:absolute;left:86px;top:248px;width:475px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
+      : 'position:absolute;left:86px;top:215px;width:460px;height:290px;object-fit:cover;border-radius:14px;border:2px solid #151515;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
 
     /* 뒤쪽 작업자 여유 통로 CAD 존 (aisle) */
     var aisleBox = H.add(stg, 'div', 'ghost', null, 'aisle');

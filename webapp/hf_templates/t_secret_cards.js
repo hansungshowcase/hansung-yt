@@ -2,9 +2,10 @@ function build(root, p, beats, tl, H){
   H.useOwnPhotos();
   H.title(root, p);
   var b = H.add(root, 'div', 'body'); b.style.alignItems = 'center'; b.style.justifyContent = 'center';
+  var isMeat = (p.isMeat !== false);
   var marks = ['01', '02', '03', '04'];
-  var hints = ['모양 · 동선 규격', '냉각 · 실외기 위치', '페어유리 · 전용 LED', '견적 총액 · A/S'];
-  var photos = ['p94_0.png', 'macro_radiator_coil.jpg', 'macro_pair_glass.jpg', 'macro_install_site.jpg'];
+  var hints = (p.hints && p.hints.length >= 4) ? p.hints : ['모양 · 동선 규격', '냉각 · 실외기 위치', '페어유리 · 전용 LED', '견적 총액 · A/S'];
+  var photos = (p.photos && p.photos.length >= 4) ? p.photos : [isMeat ? 'p94_0.png' : (p.heroImg || 'ep_still.jpg'), 'macro_radiator_coil.jpg', 'macro_pair_glass.jpg', 'macro_install_site.jpg'];
 
   for(var i=0; i<p.count; i++){
     var c = H.add(b, 'div', 'card navy ghost', null, 'c' + (i + 1));

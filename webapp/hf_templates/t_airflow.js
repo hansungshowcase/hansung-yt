@@ -19,12 +19,16 @@ function build(root, p, beats, tl, H){
     var zOut = H.add(stg, 'div', 'hud-pill', '건물 외벽 바깥 (실외)');
     zOut.style.cssText = 'left:770px;top:16px';
 
-    /* 좌측 실내: 실제 대면형 쇼케이스 실사(p94_0.png) 안착 */
+    /* 좌측 실내: 실제 쇼케이스 실사 안착 (일반 매장 회차는 회차 자체 실사 heroImg 사용) */
+    var isMeatCond = (p.isMeat !== false);
+    var condCaseSrc = isMeatCond ? 'p94_0.png' : (p.heroImg || 'ep_still.jpg');
     var shShadow = H.add(stg, 'div', 'contact-shadow');
     shShadow.style.cssText = 'left:70px;top:528px;width:540px;height:52px';
     var caseImg = H.add(stg, 'img', '', null, 'case');
-    caseImg.src = 'assets/p94_0.png'; H.preload('p94_0.png');
-    caseImg.style.cssText = 'position:absolute;left:76px;top:248px;width:525px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
+    caseImg.src = 'assets/' + condCaseSrc; H.preload(condCaseSrc);
+    caseImg.style.cssText = isMeatCond
+      ? 'position:absolute;left:76px;top:248px;width:525px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
+      : 'position:absolute;left:76px;top:220px;width:510px;height:310px;object-fit:cover;border-radius:14px;border:2px solid #151515;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
 
     /* 우측 실외: 외치형 실외기 하우징 + 실제 회전하는 금속 팬 프로펠러 */
     if(v === 'cond_define' || v === 'cond_out'){
@@ -128,7 +132,8 @@ function build(root, p, beats, tl, H){
         tx:545, ty:498, lx:855, ly:235, size:224, zoom:2.1, ux:0.52, uy:0.48,
         label:'220V 콘센트 직결 즉시 가동', tone:'amber'
       });
-      var bCold = H.add(stg, 'div', 'hud-pill cyan ghost', '진열실 내부 냉각 가동 (-1.5°C)', 'cold');
+      var tempTxt = p.tempLabel || (isMeatCond ? '-1.5°C' : '2~5°C');
+      var bCold = H.add(stg, 'div', 'hud-pill cyan ghost', '진열실 내부 냉각 가동 (' + tempTxt + ')', 'cold');
       bCold.style.cssText = 'left:335px;top:208px;transform:translateX(-50%)';
       var bHeat = H.add(stg, 'div', 'hud-pill red ghost', '하단 루버 → 실내 뜨거운 바람·소음 방출 (38°C▲)', 'heat');
       bHeat.style.cssText = 'left:340px;bottom:18px;transform:translateX(-50%);font-size:26px';
@@ -138,15 +143,23 @@ function build(root, p, beats, tl, H){
     }
   } else if(v === 'open' || v === 'closed'){
     /* 오픈형(s10) vs 대면형 밀폐(s11) 실사 + CFD 냉기 유동 시뮬레이션 */
-    var heroSrc = v === 'open' ? 'vault_open_multideck.png' : 'p94_0.png';
+    var isMeatOpen = (p.isMeat !== false);
+    var heroSrc = v === 'open'
+      ? (isMeatOpen ? 'vault_open_multideck.png' : (p.openImg || p.heroImg || 'macro_glass_shelf.jpg'))
+      : (isMeatOpen ? 'p94_0.png' : (p.heroImg || 'ep_still.jpg'));
     H.preload(heroSrc);
     var sh = H.add(stg, 'div', 'contact-shadow');
     sh.style.cssText = 'left:155px;top:548px;width:820px;height:66px';
     var hImg = H.add(stg, 'img', '');
     hImg.src = 'assets/' + heroSrc;
-    hImg.style.cssText = v === 'open'
+    var isHeroCutout = /\.png$/i.test(heroSrc) && heroSrc.indexOf('ep_case') < 0;
+    hImg.style.cssText = (v === 'open' && isMeatOpen)
       ? 'position:absolute;left:240px;top:74px;width:690px;height:520px;object-fit:contain;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
-      : 'position:absolute;left:130px;top:148px;width:870px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
+      : (isHeroCutout
+          ? 'position:absolute;left:130px;top:148px;width:870px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
+          : (/ep_case\.png$/i.test(heroSrc)
+              ? 'position:absolute;left:285px;top:62px;width:560px;height:520px;object-fit:contain;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
+              : 'position:absolute;left:150px;top:118px;width:830px;height:445px;object-fit:cover;border-radius:16px;border:2px solid #151515;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'));
 
     var cvO = H.add(stg, 'canvas', ''); cvO.width = W; cvO.height = Ht;
     cvO.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
@@ -196,7 +209,7 @@ function build(root, p, beats, tl, H){
       H.loupe(stg, {
         el:'glass', src:'macro_glass_shelf.jpg',
         tx:265, ty:260, lx:210, ly:165, size:205, zoom:2.4, ux:0.72, uy:0.42,
-        label:'전면 곡면유리 밀폐 차단', tone:'cyan'
+        label: isMeatOpen ? '전면 곡면유리 밀폐 차단' : '전면 미닫이 유리문 밀폐 차단', tone:'cyan'
       });
       var bLoop = H.add(stg, 'div', 'hud-pill green ghost', '✓ 냉기 100% 내부 순환 · 일정 온도 · 전기요금 절감', 'loop');
       bLoop.style.cssText = 'left:50%;bottom:18px;transform:translateX(-50%);font-size:26px';
@@ -204,8 +217,9 @@ function build(root, p, beats, tl, H){
   } else if(v === 'direct' || v === 'direct_frost'){
     /* 직냉식 실제 상부 노출 구리 냉각 코일 실사(p100_1.png) 해부 */
     var isMeat = (p.isMeat !== false);
+    var directCaseSrc = isMeat ? 'p100_1.png' : (p.heroImg || 'ep_still.jpg');
     var stripAsset = isMeat ? 'vault_hanwoo_macro.jpg' : (p.heroImg || 'macro_glass_shelf.jpg');
-    H.preload('p100_1.png'); H.preload(stripAsset); H.preload('vault_frost_overlay.png');
+    H.preload(directCaseSrc); H.preload(stripAsset); H.preload('vault_frost_overlay.png');
     var shD = H.add(stg, 'div', 'contact-shadow');
     shD.style.cssText = 'left:140px;top:566px;width:680px;height:56px';
 
@@ -215,13 +229,15 @@ function build(root, p, beats, tl, H){
     meatStrip.style.cssText = 'position:absolute;left:208px;top:318px;width:510px;height:96px;object-fit:cover;border-radius:8px;opacity:0.92';
 
     var dCase = H.add(stg, 'img', '');
-    dCase.src = 'assets/p100_1.png';
-    dCase.style.cssText = 'position:absolute;left:96px;top:62px;width:740px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
+    dCase.src = 'assets/' + directCaseSrc;
+    dCase.style.cssText = isMeat
+      ? 'position:absolute;left:96px;top:62px;width:740px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
+      : 'position:absolute;left:140px;top:88px;width:650px;height:460px;object-fit:contain;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
 
     if(v === 'direct'){
       /* 상부 구리 냉각 배관 3배율 광학 돋보기 + 무풍 냉기 미스트 하강 */
       H.loupe(stg, {
-        el:'wall', src:'p100_1.png',
+        el:'wall', src: isMeat ? 'p100_1.png' : 'macro_radiator_coil.jpg',
         tx:460, ty:108, lx:935, ly:215, size:248, zoom:3.1, ux:0.52, uy:0.11,
         label:'실물 노출 냉각 배관 직접 냉각', tone:'cyan'
       });
@@ -307,7 +323,8 @@ function build(root, p, beats, tl, H){
       }
     });
 
-    var bMelt = H.add(stg, 'div', 'hud-pill green ghost', '✓ 자동 제상(성에 없음) · 랩/팩 포장육 진열 최적', 'melt');
+    var fanGoodTxt = (p.isMeat !== false) ? '✓ 자동 제상(성에 없음) · 랩/팩 포장 진열 최적' : '✓ 자동 제상(성에 없음) · 밀폐 용기·포장 반찬 진열 최적';
+    var bMelt = H.add(stg, 'div', 'hud-pill green ghost', fanGoodTxt, 'melt');
     bMelt.style.cssText = 'left:50%;bottom:18px;transform:translateX(-50%);font-size:26px';
   }
 

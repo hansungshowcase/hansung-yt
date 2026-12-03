@@ -21,7 +21,9 @@ function build(root, p, beats, tl, H){
   rulerSvg += '</svg>';
   H.add(stg, 'div', '', rulerSvg);
 
-  H.preload('p94_0.png');
+  var isMeat = (p.isMeat !== false);
+  var caseSrc = isMeat ? 'p94_0.png' : (p.heroImg || 'ep_still.jpg');
+  H.preload(caseSrc);
   var guides = ['소형·보조 진열', '중소형 실속 규격', '가장 많이 쓰는 표준 주력', '대형 매장 와이드'];
   var tones = ['cyan', 'cyan', 'amber', 'green'];
   p.bars.forEach(function(bar, k){
@@ -37,8 +39,8 @@ function build(root, p, beats, tl, H){
     var caseWrap = H.add(row, 'div', '');
     caseWrap.style.cssText = 'position:relative;width:'+barW+'px;height:86px;border-radius:10px;background:#f4efe2;border:1.5px solid '+(k===2?'#e8503a':'#151515')+';overflow:hidden;flex:none;box-shadow:8px 8px 0 rgba(0,0,0,0.26)';
     var cim = H.add(caseWrap, 'img', '');
-    cim.src = 'assets/p94_0.png';
-    cim.style.cssText = 'width:100%;height:100%;object-fit:fill;opacity:0.94';
+    cim.src = 'assets/' + caseSrc;
+    cim.style.cssText = isMeat ? 'width:100%;height:100%;object-fit:fill;opacity:0.94' : 'width:100%;height:100%;object-fit:cover;opacity:0.94';
 
     var mmTxt = H.add(row, 'div', '', bar.mm + ' mm');
     mmTxt.style.cssText = 'font-size:40px;color:'+(k===2?'#e8503a':'#1f3a4a')+';white-space:nowrap';
