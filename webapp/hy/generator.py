@@ -564,8 +564,10 @@ _LAST_ACTUAL_MODELS = {"writer": "", "structured": ""}
 
 
 def get_active_writer_model_label() -> str:
-    if _get_gemini_api_key() or R.find_agy_exe():
-        return PRIMARY_WRITER_MODEL
+    if _get_gemini_api_key():
+        return f"{PRIMARY_WRITER_MODEL} (HIGH)"
+    if R.find_agy_exe():
+        return "gemini-4-carbon-high"
     if R.find_claude_exe():
         return f"{CLAUDE_FALLBACK_MODEL} (effort=high)"
     return "미연결"
@@ -596,7 +598,7 @@ def _call_agy_cli(prompt, sys_msg, model=PRIMARY_WRITER_MODEL, thinking_level="H
     full_prompt = f"{no_tool_guard}[시스템 지침]\n{sys_msg}\n\n---\n\n{prompt}" if sys_msg else f"{no_tool_guard}{prompt}"
     schema_json = json.dumps(schema, ensure_ascii=False, separators=(",", ":")) if schema else None
 
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         extra_args = ["--sandbox"]
         if len(full_prompt) > 25000:
             p_file = Path(td) / "prompt_input.md"
@@ -610,7 +612,7 @@ def _call_agy_cli(prompt, sys_msg, model=PRIMARY_WRITER_MODEL, thinking_level="H
             exe,
             "--disable-slash-commands",
             "--dangerously-skip-permissions",
-            "--print-timeout", f"{max(90, min(int(timeout), 360))}s",
+            "--print-timeout", "0s",
             *extra_args,
             "--model", agy_model,
             "--output-format", "json" if schema_json else "text",
@@ -619,11 +621,12 @@ def _call_agy_cli(prompt, sys_msg, model=PRIMARY_WRITER_MODEL, thinking_level="H
             cmd.extend(["--json-schema", schema_json])
         cmd.extend(["--print", cli_prompt])
 
+        eff_timeout = max(int(timeout or 900), 900)
         r = subprocess.run(
             cmd,
             stdin=subprocess.DEVNULL,
             capture_output=True, text=True, encoding="utf-8", errors="replace",
-            cwd=td, env=C.env(), timeout=timeout + 15, creationflags=flags,
+            cwd=td, env=C.env(), timeout=eff_timeout, creationflags=flags,
         )
         if r.returncode != 0 or not (r.stdout or "").strip():
             err_txt = (r.stderr or r.stdout or f"종료 코드 {r.returncode}").strip()[:240]
@@ -722,11 +725,12 @@ def _call_claude_text(prompt, sys_msg, model=None, timeout=360):
         if (not is_gem) and not R.find_claude_exe():
             continue
         if has_gem_key:
-            levels = ("MEDIUM",) if "carbon" in str(cur).lower() else (("HIGH", "MEDIUM") if is_gem else ("HIGH",))
-            call_timeout = min(timeout, 210) if "carbon" in str(cur).lower() else timeout
+            levels = ("HIGH", "MEDIUM") if is_gem else ("HIGH",)
+            call_timeout = max(timeout, 420)
         else:
-            levels = ("LOW", "MEDIUM") if "carbon" in str(cur).lower() else (("MEDIUM", "HIGH") if is_gem else ("HIGH",))
-            call_timeout = max(timeout, 360) if is_gem else timeout
+            # 원고 본문 집필은 무조건 최고 추론 모델(gemini-4-carbon-high / gemini-4-neon-high) 고정 (low 강등 금지!)
+            levels = ("HIGH",) if "carbon" in str(cur).lower() else (("HIGH", "MEDIUM") if is_gem else ("HIGH",))
+            call_timeout = max(timeout, 600) if is_gem else timeout
         for idx_try, lv in enumerate(levels):
             try:
                 if is_gem:
@@ -763,21 +767,17 @@ def _call_claude_structured(prompt, schema, model=None, timeout=360, sys_msg=Non
         if (not is_gem) and not R.find_claude_exe():
             continue
         if has_gem_key:
-            if "carbon" in str(cur).lower():
-                levels = ("MEDIUM",)
-            elif fast_thinking and is_gem:
+            if fast_thinking and is_gem:
                 levels = ("MEDIUM", "LOW")
             else:
                 levels = ("HIGH", "MEDIUM") if is_gem else ("HIGH",)
-            call_timeout = min(timeout, 210) if "carbon" in str(cur).lower() else timeout
+            call_timeout = max(timeout, 360)
         else:
-            if "carbon" in str(cur).lower():
-                levels = ("LOW", "MEDIUM")
-            elif fast_thinking and is_gem:
-                levels = ("LOW", "MEDIUM")
+            if fast_thinking and is_gem:
+                levels = ("MEDIUM", "LOW")
             else:
-                levels = ("LOW", "MEDIUM") if is_gem else ("HIGH",)
-            call_timeout = max(timeout, 240) if is_gem else timeout
+                levels = ("HIGH", "MEDIUM") if is_gem else ("HIGH",)
+            call_timeout = max(timeout, 600) if is_gem else timeout
         for idx_try, lv in enumerate(levels):
             try:
                 if is_gem:

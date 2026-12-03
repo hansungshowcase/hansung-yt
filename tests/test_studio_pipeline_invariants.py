@@ -345,8 +345,8 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         self.assertEqual(G.STRUCTURED_CRITIC_MODEL, "gemini-4-neon")
         self.assertEqual(G._resolve_agy_model_id("gemini-4-carbon", "HIGH"), "gemini-4-carbon-high")
         self.assertEqual(G._resolve_agy_model_id("gemini-4-neon", "HIGH"), "gemini-4-neon-high")
-        if R.find_agy_exe():
-            self.assertEqual(G.get_active_writer_model_label(), "gemini-4-carbon")
+        if R.find_agy_exe() and not G._get_gemini_api_key():
+            self.assertEqual(G.get_active_writer_model_label(), "gemini-4-carbon-high")
 
         # 2) EP02 실제 원고가 5대 품질 규칙 및 정량 하드 게이트를 통과해야 함
         gate_ep02 = R.inspect_episode_hard_gate_v2("ep02")
