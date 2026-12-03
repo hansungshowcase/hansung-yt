@@ -26,8 +26,9 @@ function build(root, p, beats, tl, H){
     shShadow.style.cssText = 'left:70px;top:528px;width:540px;height:52px';
     var caseImg = H.add(stg, 'img', '', null, 'case');
     caseImg.src = 'assets/' + condCaseSrc; H.preload(condCaseSrc);
-    caseImg.style.cssText = isMeatCond
-      ? 'position:absolute;left:76px;top:248px;width:525px;height:auto;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
+    var isPngCond = /\.png$/i.test(condCaseSrc);
+    caseImg.style.cssText = (isMeatCond || isPngCond)
+      ? 'position:absolute;left:76px;top:215px;width:520px;height:330px;object-fit:contain;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
       : 'position:absolute;left:76px;top:220px;width:510px;height:310px;object-fit:cover;border-radius:14px;border:2px solid #151515;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
 
     /* 우측 실외: 외치형 실외기 하우징 + 실제 회전하는 금속 팬 프로펠러 */

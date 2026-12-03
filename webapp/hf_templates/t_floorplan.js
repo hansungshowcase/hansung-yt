@@ -100,7 +100,8 @@ function build(root, p, beats, tl, H){
     var wgSrc = isMeatWg ? 'p110_0.png' : (p.heroImg || 'ep_still.jpg');
     var scImg = H.add(barBox, 'img', '');
     scImg.src = 'assets/' + wgSrc; H.preload(wgSrc);
-    scImg.style.cssText = isMeatWg
+    var isPngWg = /\.png$/i.test(wgSrc);
+    scImg.style.cssText = (isMeatWg || isPngWg)
       ? 'position:absolute;left:212px;top:206px;width:670px;height:335px;object-fit:contain;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
       : 'position:absolute;left:222px;top:216px;width:640px;height:320px;object-fit:cover;border-radius:14px;border:2px solid #151515;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
     var hitSvg =

@@ -17,7 +17,7 @@
           {
             "el": "ph0",
             "type": "photo",
-            "src": "ep_still.jpg",
+            "src": "quotation_sheet.png",
             "w": 680,
             "h": 460
           }
@@ -40,7 +40,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still.jpg"
+        "heroImg": "quotation_sheet.png"
       },
       "shapes": true,
       "beats": [
@@ -85,8 +85,8 @@
         },
         "why": "왜?",
         "isMeat": false,
-        "heroImg": "ep_still_4.jpg",
-        "heroImg2": "ep_still_5.jpg"
+        "heroImg": "banchan_open.png",
+        "heroImg2": "banchan_sliding.png"
       },
       "shapes": false,
       "beats": [
@@ -141,7 +141,7 @@
               "text": "현장 환경·추가비는 생략"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "quotation_sheet.png"
         },
         "right": {
           "head": "실제 현장에서 터지는 문제 ⭕",
@@ -163,9 +163,9 @@
               "text": "설치 당일 추가비 30~100만 원"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "thermometer_ice.png"
         },
-        "heroImg": "ep_still.jpg",
+        "heroImg": "quotation_sheet.png",
         "isMeat": false
       },
       "shapes": false,
@@ -351,7 +351,7 @@
         ],
         "start": "지금 바로 시작합니다",
         "isMeat": false,
-        "heroImg": "ep_still_6.jpg",
+        "heroImg": "banchan_sliding.png",
         "heroImg2": "ep_still_7.jpg"
       },
       "shapes": false,
@@ -446,7 +446,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_2.jpg",
+        "heroImg": "banchan_open.png",
         "heroImg2": "ep_still_3.jpg"
       },
       "shapes": false,
@@ -570,7 +570,7 @@
       "props": {
         "title": "오픈형 vs 앞문 미닫이",
         "isMeat": false,
-        "heroImg": "ep_still_6.jpg",
+        "heroImg": "banchan_open.png",
         "heroImg2": "ep_still_7.jpg",
         "left": {
           "head": "오픈형 (에어커튼)",
@@ -583,7 +583,8 @@
               "el": "p1",
               "text": "맞바람에 냉기 이탈·전기세 증가"
             }
-          ]
+          ],
+          "src": "banchan_open.png"
         },
         "right": {
           "head": "앞문 미닫이",
@@ -596,7 +597,8 @@
               "el": "p3",
               "text": "전기요금·모터 무리 감소"
             }
-          ]
+          ],
+          "src": "banchan_sliding.png"
         }
       },
       "shapes": true,
@@ -636,7 +638,7 @@
         "title": "앞문 미닫이 · 보온병 냉기 밀폐",
         "variant": "closed",
         "isMeat": false,
-        "heroImg": "ep_still_2.jpg",
+        "heroImg": "banchan_sliding.png",
         "labels": [
           {
             "el": "l1",
@@ -699,7 +701,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_3.jpg",
+        "heroImg": "banchan_sliding.png",
         "heroImg2": "ep_still_4.jpg"
       },
       "shapes": false,
@@ -774,7 +776,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_5.jpg",
+        "heroImg": "banchan_sliding.png",
         "heroImg2": "ep_still_6.jpg"
       },
       "shapes": true,
@@ -837,7 +839,7 @@
               "text": "동선 좁은 소규모 매장 적합"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "tape_measure.png"
         },
         "right": {
           "head": "주력·대형 매장 (6~8자)",
@@ -859,9 +861,9 @@
               "text": "목공 전 확정 시 주문제작비 100만 절약"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "banchan_sliding.png"
         },
-        "heroImg": "ep_still.jpg",
+        "heroImg": "tape_measure.png",
         "isMeat": false
       },
       "shapes": false,
@@ -923,7 +925,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still.jpg",
+        "heroImg": "tape_measure.png",
         "heroImg2": "ep_still_2.jpg"
       },
       "shapes": false,
@@ -1267,7 +1269,7 @@
               "text": "무인·프랜차이즈형 매장"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "banchan_open.png"
         },
         "right": {
           "head": "6500K 피해야 할 반찬 ❌",
@@ -1289,9 +1291,9 @@
               "text": "동네 종합 반찬가게엔 비추천"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "banchan_sliding.png"
         },
-        "heroImg": "ep_still.jpg",
+        "heroImg": "banchan_open.png",
         "isMeat": false
       },
       "shapes": false,
@@ -1430,7 +1432,7 @@
           {
             "el": "ph0",
             "type": "photo",
-            "src": "ep_still_4.jpg",
+            "src": "banchan_sliding.png",
             "w": 680,
             "h": 460
           }
@@ -1453,7 +1455,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_4.jpg"
+        "heroImg": "banchan_sliding.png"
       },
       "shapes": true,
       "beats": [
@@ -1492,7 +1494,7 @@
       "props": {
         "title": "주광색 vs 주백색 vs 전구색",
         "isMeat": false,
-        "heroImg": "ep_still_2.jpg",
+        "heroImg": "banchan_open.png",
         "heroImg2": "ep_still_3.jpg",
         "left": {
           "head": "주백색 (4000K)",
@@ -1505,7 +1507,8 @@
               "el": "p1",
               "text": "나물·김치·조림 왜곡 없음"
             }
-          ]
+          ],
+          "src": "banchan_open.png"
         },
         "right": {
           "head": "전구색 (3000K)",
@@ -1518,7 +1521,8 @@
               "el": "p3",
               "text": "나물·백김치는 누렇게 보임"
             }
-          ]
+          ],
+          "src": "banchan_sliding.png"
         }
       },
       "shapes": false,
@@ -1576,7 +1580,7 @@
               "text": "따뜻하고 윤기 나는 먹음직함 극대화"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "banchan_sliding.png"
         },
         "right": {
           "head": "3000K 단독 사용 주의 ❌",
@@ -1598,9 +1602,9 @@
               "text": "코너별 색온도 조합이 베스트"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "banchan_open.png"
         },
-        "heroImg": "ep_still.jpg",
+        "heroImg": "banchan_sliding.png",
         "isMeat": false
       },
       "shapes": false,
@@ -1654,7 +1658,7 @@
           {
             "el": "ph0",
             "type": "photo",
-            "src": "ep_still_5.jpg",
+            "src": "banchan_sliding.png",
             "w": 680,
             "h": 460
           }
@@ -1677,7 +1681,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_5.jpg"
+        "heroImg": "banchan_sliding.png"
       },
       "shapes": true,
       "beats": [
@@ -1918,7 +1922,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_8.jpg",
+        "heroImg": "banchan_sliding.png",
         "heroImg2": "ep_still.jpg"
       },
       "shapes": false,
@@ -2053,7 +2057,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_4.jpg",
+        "heroImg": "banchan_sliding.png",
         "heroImg2": "ep_still_5.jpg"
       },
       "shapes": true,
@@ -2093,7 +2097,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_6.jpg",
+        "heroImg": "banchan_sliding.png",
         "heroImg2": "ep_still_7.jpg"
       },
       "shapes": false,
@@ -2133,7 +2137,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_8.jpg",
+        "heroImg": "banchan_sliding.png",
         "heroImg2": "ep_still.jpg"
       },
       "shapes": false,
@@ -2173,7 +2177,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_2.jpg",
+        "heroImg": "banchan_sliding.png",
         "heroImg2": "ep_still_3.jpg"
       },
       "shapes": true,
@@ -2223,7 +2227,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_4.jpg",
+        "heroImg": "banchan_sliding.png",
         "heroImg2": "ep_still_5.jpg"
       },
       "shapes": false,
@@ -2401,8 +2405,8 @@
         },
         "why": "사양차",
         "isMeat": false,
-        "heroImg": "ep_still_2.jpg",
-        "heroImg2": "ep_still_5.jpg"
+        "heroImg": "banchan_open.png",
+        "heroImg2": "banchan_sliding.png"
       },
       "shapes": false,
       "beats": [
@@ -2548,7 +2552,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_6.jpg",
+        "heroImg": "quotation_sheet.png",
         "heroImg2": "ep_still_7.jpg"
       },
       "shapes": true,
@@ -2593,7 +2597,7 @@
         "title": "미끼 본체값 vs 최종 안착 총액",
         "left": {
           "head": "본체값만 안내",
-          "src": "ep_still_3.jpg",
+          "src": "quotation_sheet.png",
           "items": [
             {
               "el": "p0",
@@ -2607,7 +2611,7 @@
         },
         "right": {
           "head": "안착 총액 견적",
-          "src": "ep_case.png",
+          "src": "outdoor_ac.png",
           "items": [
             {
               "el": "p2",
@@ -2620,7 +2624,7 @@
           ]
         },
         "isMeat": false,
-        "heroImg": "ep_still_3.jpg"
+        "heroImg": "quotation_sheet.png"
       },
       "shapes": false,
       "beats": [
@@ -2675,7 +2679,7 @@
               "text": "수리 기사 3~5일 대기 발생"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "quotation_sheet.png"
         },
         "right": {
           "head": "실제 발생하는 피해 💥",
@@ -2697,9 +2701,9 @@
               "text": "단골 신뢰 하락 + 긴급 수리비"
             }
           ],
-          "src": "ep_still.jpg"
+          "src": "thermometer_ice.png"
         },
-        "heroImg": "ep_still.jpg",
+        "heroImg": "quotation_sheet.png",
         "isMeat": false
       },
       "shapes": false,
@@ -2919,7 +2923,7 @@
           {
             "el": "ph0",
             "type": "photo",
-            "src": "ep_still_6.jpg",
+            "src": "banchan_sliding.png",
             "w": 680,
             "h": 460
           }
@@ -2942,7 +2946,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_6.jpg"
+        "heroImg": "banchan_sliding.png"
       },
       "shapes": true,
       "beats": [
@@ -2984,7 +2988,7 @@
           {
             "el": "ph0",
             "type": "photo",
-            "src": "ep_still_7.jpg",
+            "src": "quotation_sheet.png",
             "w": 680,
             "h": 460
           }
@@ -3007,7 +3011,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_7.jpg"
+        "heroImg": "quotation_sheet.png"
       },
       "shapes": false,
       "beats": [
@@ -3429,7 +3433,7 @@
           {
             "el": "ph0",
             "type": "photo",
-            "src": "ep_still_8.jpg",
+            "src": "wrench_tools.png",
             "w": 680,
             "h": 460
           }
@@ -3452,7 +3456,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still_8.jpg"
+        "heroImg": "wrench_tools.png"
       },
       "shapes": false,
       "beats": [
@@ -3494,7 +3498,7 @@
           {
             "el": "ph0",
             "type": "photo",
-            "src": "ep_still.jpg",
+            "src": "banchan_sliding.png",
             "w": 680,
             "h": 460
           }
@@ -3517,7 +3521,7 @@
           }
         ],
         "isMeat": false,
-        "heroImg": "ep_still.jpg"
+        "heroImg": "banchan_sliding.png"
       },
       "shapes": false,
       "beats": [
