@@ -96,9 +96,13 @@ function build(root, p, beats, tl, H){
     /* 실제 스텐 쇼케이스(p110_2.png) 가벽 걸림 충돌 (bar) */
     var barBox = H.add(stg, 'div', 'ghost', null, 'bar');
     barBox.style.cssText = 'position:absolute;inset:0;pointer-events:none';
+    var isMeatWg = (p.isMeat !== false);
+    var wgSrc = isMeatWg ? 'p110_0.png' : (p.heroImg || 'ep_still.jpg');
     var scImg = H.add(barBox, 'img', '');
-    scImg.src = 'assets/p110_0.png'; H.preload('p110_0.png');
-    scImg.style.cssText = 'position:absolute;left:212px;top:206px;width:670px;height:335px;object-fit:contain;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
+    scImg.src = 'assets/' + wgSrc; H.preload(wgSrc);
+    scImg.style.cssText = isMeatWg
+      ? 'position:absolute;left:212px;top:206px;width:670px;height:335px;object-fit:contain;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))'
+      : 'position:absolute;left:222px;top:216px;width:640px;height:320px;object-fit:cover;border-radius:14px;border:2px solid #151515;filter:drop-shadow(10px 12px 0 rgba(0,0,0,0.22))';
     var hitSvg =
       '<svg width="'+W+'" height="'+Ht+'" style="position:absolute;inset:0">' +
       '<circle cx="826" cy="368" r="44" fill="rgba(232,80,58,0.28)" stroke="#e8503a" stroke-width="3.5"/>' +

@@ -12,51 +12,53 @@
       "intro": "slide",
       "grow": true,
       "props": {
-        "title": "반찬 쇼케이스, 왜 가격이 다를까",
+        "title": "같은 6자(1800mm) · 왜 200만 원 차이?",
         "left": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_3.jpg",
-            "height": 520
+            "el": "ph0",
+            "type": "photo",
+            "src": "ep_still.jpg",
+            "w": 680,
+            "h": 460
           }
         ],
         "right": [
           {
-            "el": "p0",
-            "type": "chip",
-            "text": "견적 2~3곳 비교 시 당황",
-            "color": "yellow"
+            "el": "b1",
+            "cls": "chip yellow",
+            "text": "외관 동일 · 같은 6자(1800mm)"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "똑같은 6자(1800mm) 외형",
-            "color": ""
+            "el": "b2",
+            "cls": "chip bad",
+            "text": "견적 격차: 350만 원 vs 550만 원"
+          },
+          {
+            "el": "b3",
+            "cls": "chip good",
+            "text": "스펙·시공 4가지가 가격을 가름"
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "heroImg": "ep_still.jpg"
       },
       "shapes": true,
       "beats": [
         {
-          "at": 0.0,
-          "el": "cut"
+          "el": "ph0",
+          "at": 0.0
         },
         {
-          "at": 0.18,
-          "el": "p0",
-          "sfx": true
+          "el": "b1",
+          "at": 1.77
         },
         {
-          "at": 3.849,
-          "el": "p1",
-          "sfx": false
+          "el": "b2",
+          "at": 3.55
         },
         {
-          "at": 6.349,
-          "el": "p1",
-          "act": "hl"
+          "el": "b3",
+          "at": 5.32
         }
       ],
       "real": null
@@ -113,56 +115,92 @@
       "id": "a003",
       "start": 15.725,
       "end": 23.528,
-      "template": "kinetic",
+      "template": "compare_2col",
       "bg": "cream",
       "intro": "slide",
       "grow": true,
       "props": {
-        "title": "파는 곳마다 안 알려 주는 것",
-        "left": [
-          {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_8.jpg",
-            "height": 520
-          }
-        ],
-        "right": [
-          {
-            "el": "p0",
-            "type": "chip",
-            "text": "자기 기계가 좋다는 말만",
-            "color": "yellow"
-          },
-          {
-            "el": "p1",
-            "type": "stamp",
-            "text": "장마철·폭염 고장 원인은 생략",
-            "color": ""
-          }
-        ],
+        "title": "파는 곳마다 안 알려 주는 진짜 차이",
+        "left": {
+          "head": "업체가 강조하는 말 ❌",
+          "cls": "bad",
+          "items": [
+            {
+              "el": "l1",
+              "cls": "chip",
+              "text": "\"우리 기계가 제일 좋아요\""
+            },
+            {
+              "el": "l2",
+              "cls": "chip",
+              "text": "본체 최저가 숫자만 강조"
+            },
+            {
+              "el": "l3",
+              "cls": "chip",
+              "text": "현장 환경·추가비는 생략"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "right": {
+          "head": "실제 현장에서 터지는 문제 ⭕",
+          "cls": "good",
+          "items": [
+            {
+              "el": "r1",
+              "cls": "chip",
+              "text": "장마철 유리 결로 · 반찬 안 보임"
+            },
+            {
+              "el": "r2",
+              "cls": "chip",
+              "text": "한여름 냉기 누출 · 전기요금 폭탄"
+            },
+            {
+              "el": "r3",
+              "cls": "chip",
+              "text": "설치 당일 추가비 30~100만 원"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "heroImg": "ep_still.jpg",
         "isMeat": false
       },
       "shapes": false,
       "beats": [
         {
-          "at": 15.725,
-          "el": "cut"
+          "el": "left",
+          "at": 15.72
         },
         {
-          "at": 15.905,
-          "el": "p0",
-          "sfx": true
+          "el": "l1",
+          "at": 16.63
         },
         {
-          "at": 19.627,
-          "el": "p1",
-          "sfx": false
+          "el": "l2",
+          "at": 17.53
         },
         {
-          "at": 22.127,
-          "el": "p1",
-          "act": "hl"
+          "el": "l3",
+          "at": 18.43
+        },
+        {
+          "el": "right",
+          "at": 19.33
+        },
+        {
+          "el": "r1",
+          "at": 20.23
+        },
+        {
+          "el": "r2",
+          "at": 21.13
+        },
+        {
+          "el": "r3",
+          "at": 22.03
         }
       ],
       "real": null
@@ -176,7 +214,7 @@
       "intro": "snap",
       "grow": false,
       "props": {
-        "title": "모양·금액만 보고 계약하면",
+        "title": "겉모습·최저가만 보고 계약하면",
         "right": [
           {
             "el": "p0",
@@ -191,19 +229,35 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "한여름 냉기 부족 → 반찬 폐기",
+            "cls": "bad"
+          },
+          {
+            "text": "주문제작·배관·하차 추가비 폭탄",
+            "cls": "yellow"
+          },
+          {
+            "text": "계약 전 4가지 기준으로 100만 원 절약",
+            "cls": "good"
+          }
+        ]
       },
       "shapes": true,
       "beats": [
         {
-          "at": 23.528,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 23.53
         },
         {
-          "at": 25.95,
-          "el": "p1",
-          "sfx": false
+          "el": "c2",
+          "at": 24.94
+        },
+        {
+          "el": "c3",
+          "at": 26.36
         }
       ],
       "real": {
@@ -220,55 +274,59 @@
       "id": "a005",
       "start": 28.372,
       "end": 36.254,
-      "template": "kinetic",
+      "template": "checklist",
       "bg": "cream",
       "intro": "slide",
       "grow": true,
       "props": {
-        "title": "오늘 영상 하나로 끝내기",
-        "left": [
+        "title": "계약 전 반드시 확인할 4가지 기준",
+        "items": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_5.jpg",
-            "height": 520
-          }
-        ],
-        "right": [
-          {
-            "el": "p0",
-            "type": "chip",
-            "text": "불필요한 지출 100만 원+ 절감",
-            "color": "yellow"
+            "title": "① 앞문 미닫이 vs 오픈형 · 기성 규격",
+            "sub": "목공 전 사이즈·문 폭 확정으로 100만 원 절약"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "내 매장에 딱 맞는 기준 확립",
-            "color": ""
+            "title": "② 반찬·매장별 LED 조명 색온도",
+            "sub": "주광색(6500K) · 주백색(4000K) · 전구색(3000K)"
+          },
+          {
+            "title": "③ 실외기 위치(내치 vs 외치) · 배수",
+            "sub": "10~15평 좁은 매장은 외치형 + 배수관 사전 체크"
+          },
+          {
+            "title": "④ 부가세·운송·안착 총액 + 폭염 A/S",
+            "sub": "본체값 함정 피하고 7~8월 당일 수리망 확보"
           }
+        ],
+        "icons": [
+          "check",
+          "sparkle",
+          "plug",
+          "shield"
         ],
         "isMeat": false
       },
       "shapes": false,
       "beats": [
         {
-          "at": 28.372,
-          "el": "cut"
+          "el": "i1",
+          "at": 28.37
         },
         {
-          "at": 28.552,
-          "el": "p0",
-          "sfx": true
+          "el": "i2",
+          "at": 30.19
         },
         {
-          "at": 32.313,
-          "el": "p1",
-          "sfx": false
+          "el": "i3",
+          "at": 32.01
         },
         {
-          "at": 34.813,
-          "el": "p1",
+          "el": "i4",
+          "at": 33.83
+        },
+        {
+          "el": "i1",
+          "at": 35.83,
           "act": "hl"
         }
       ],
@@ -425,7 +483,7 @@
       "intro": "slide",
       "grow": false,
       "props": {
-        "title": "오픈형 전기세·바람 주의",
+        "title": "오픈형 에어커튼 · 맞바람 취약",
         "right": [
           {
             "el": "p0",
@@ -440,19 +498,40 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "출입문·에어컨 바람 → 찬 바람 막 붕괴",
+            "cls": "bad"
+          },
+          {
+            "text": "냉기 유출 → 전기요금 ↑ · 차단기 증설",
+            "cls": "yellow"
+          },
+          {
+            "text": "마감 후 롤스크린 덮개 별도 필수",
+            "cls": "cool"
+          }
+        ]
       },
       "shapes": false,
       "beats": [
         {
-          "at": 57.371,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 57.37
         },
         {
-          "at": 60.889,
-          "el": "p1",
-          "sfx": false
+          "el": "c2",
+          "at": 59.52
+        },
+        {
+          "el": "c3",
+          "at": 61.66
+        },
+        {
+          "el": "c1",
+          "at": 63.66,
+          "act": "hl"
         }
       ],
       "real": [
@@ -549,51 +628,51 @@
       "id": "a011",
       "start": 71.484,
       "end": 78.343,
-      "template": "kinetic",
+      "template": "airflow",
       "bg": "cream",
       "intro": "slide",
       "grow": true,
       "props": {
-        "title": "앞문 미닫이 냉기 보존",
-        "left": [
+        "title": "앞문 미닫이 · 보온병 냉기 밀폐",
+        "variant": "closed",
+        "isMeat": false,
+        "heroImg": "ep_still_2.jpg",
+        "labels": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_2.jpg",
-            "height": 520
-          }
-        ],
-        "right": [
-          {
-            "el": "p0",
-            "type": "chip",
-            "text": "영상 2~5℃ 안정 냉장",
-            "color": "yellow"
+            "el": "l1",
+            "text": "앞유리 문 → 찬 공기 완벽 차단",
+            "cls": "chip good"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "10~15평·바람 닿는 자리 추천",
-            "color": ""
+            "el": "l2",
+            "text": "영상 2°C~5°C 신선 온도 유지",
+            "cls": "chip yellow"
+          },
+          {
+            "el": "l3",
+            "text": "10평 안팎 · 바람 닿는 매장 추천",
+            "cls": "chip cool"
           }
-        ],
-        "isMeat": false
+        ]
       },
       "shapes": false,
       "beats": [
         {
-          "at": 71.484,
-          "el": "cut"
+          "el": "l1",
+          "at": 71.48
         },
         {
-          "at": 71.664,
-          "el": "p0",
-          "sfx": true
+          "el": "l2",
+          "at": 73.57
         },
         {
-          "at": 74.913,
-          "el": "p1",
-          "sfx": false
+          "el": "l3",
+          "at": 75.66
+        },
+        {
+          "el": "l1",
+          "at": 77.66,
+          "act": "hl"
         }
       ],
       "real": null
@@ -732,51 +811,92 @@
       "id": "a014",
       "start": 94.536,
       "end": 102.012,
-      "template": "kinetic",
+      "template": "compare_2col",
       "bg": "olive",
       "intro": "snap",
       "grow": true,
       "props": {
-        "title": "매장 규모별 기성 규격 추천",
-        "left": [
-          {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_case.png",
-            "height": 520
-          }
-        ],
-        "right": [
-          {
-            "el": "p0",
-            "type": "chip",
-            "text": "6자(1800mm) · 가장 많이 쓰는 주력",
-            "color": "yellow"
-          },
-          {
-            "el": "p1",
-            "type": "stamp",
-            "text": "기성 규격 맞춰 100만 원 절감",
-            "color": ""
-          }
-        ],
+        "title": "매장 규모별 기성 규격 선택 기준",
+        "left": {
+          "head": "소형·코너 매장 (4~5자)",
+          "cls": "cool",
+          "items": [
+            {
+              "el": "l1",
+              "cls": "chip",
+              "text": "1자 = 약 30cm (300mm)"
+            },
+            {
+              "el": "l2",
+              "cls": "chip",
+              "text": "4자(1200mm) · 5자(1500mm)"
+            },
+            {
+              "el": "l3",
+              "cls": "chip",
+              "text": "동선 좁은 소규모 매장 적합"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "right": {
+          "head": "주력·대형 매장 (6~8자)",
+          "cls": "good",
+          "items": [
+            {
+              "el": "r1",
+              "cls": "chip",
+              "text": "★ 주력: 6~7자 (1800~2100mm)"
+            },
+            {
+              "el": "r2",
+              "cls": "chip",
+              "text": "대형 매장: 8자 (2400mm)"
+            },
+            {
+              "el": "r3",
+              "cls": "chip",
+              "text": "목공 전 확정 시 주문제작비 100만 절약"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "heroImg": "ep_still.jpg",
         "isMeat": false
       },
       "shapes": false,
       "beats": [
         {
-          "at": 94.536,
-          "el": "cut"
+          "el": "left",
+          "at": 94.54
         },
         {
-          "at": 94.836,
-          "el": "p0",
-          "sfx": true
+          "el": "l1",
+          "at": 95.4
         },
         {
-          "at": 98.424,
-          "el": "p1",
-          "sfx": true
+          "el": "l2",
+          "at": 96.25
+        },
+        {
+          "el": "l3",
+          "at": 97.11
+        },
+        {
+          "el": "right",
+          "at": 97.97
+        },
+        {
+          "el": "r1",
+          "at": 98.83
+        },
+        {
+          "el": "r2",
+          "at": 99.69
+        },
+        {
+          "el": "r3",
+          "at": 100.55
         }
       ],
       "real": null
@@ -830,7 +950,7 @@
       "intro": "snap",
       "grow": false,
       "props": {
-        "title": "문 폭 미확인 시 추가 비용",
+        "title": "출입문 폭 미확인 시 반입 사고",
         "right": [
           {
             "el": "p0",
@@ -845,19 +965,40 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "상가 출입문 폭: 보통 850~900mm",
+            "cls": "yellow"
+          },
+          {
+            "text": "쇼케이스 깊이(750~850mm) + 복도 회전각",
+            "cls": "cool"
+          },
+          {
+            "text": "안 들어가면 통유리 분해·사다리차 추가비!",
+            "cls": "bad"
+          }
+        ]
       },
       "shapes": true,
       "beats": [
         {
-          "at": 109.423,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 109.42
         },
         {
-          "at": 112.84,
-          "el": "p1",
-          "sfx": false
+          "el": "c2",
+          "at": 111.5
+        },
+        {
+          "el": "c3",
+          "at": 113.58
+        },
+        {
+          "el": "c1",
+          "at": 115.58,
+          "act": "hl"
         }
       ],
       "real": [
@@ -1020,7 +1161,7 @@
       "intro": "slide",
       "grow": false,
       "props": {
-        "title": "주광색 (6000~6500K)",
+        "title": "① 주광색 (6000~6500K) · 시원한 백색",
         "right": [
           {
             "el": "p0",
@@ -1035,28 +1176,39 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "청량하고 깨끗한 하얀빛 (6000~6500K)",
+            "cls": "cool"
+          },
+          {
+            "text": "밀키트 · 샐러드 · 포장 진열 최적",
+            "cls": "good"
+          },
+          {
+            "text": "신선·위생 이미지 강조 매장 추천",
+            "cls": "yellow"
+          }
+        ]
       },
       "shapes": true,
       "beats": [
         {
-          "at": 127.014,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 127.01
         },
         {
-          "at": 129.514,
-          "el": "p0",
-          "act": "hl"
+          "el": "c2",
+          "at": 129.21
         },
         {
-          "at": 130.938,
-          "el": "p1",
-          "sfx": false
+          "el": "c3",
+          "at": 131.41
         },
         {
-          "at": 133.438,
-          "el": "p1",
+          "el": "c1",
+          "at": 133.41,
           "act": "hl"
         }
       ],
@@ -1089,51 +1241,92 @@
       "id": "a020",
       "start": 134.862,
       "end": 142.61,
-      "template": "kinetic",
+      "template": "compare_2col",
       "bg": "olive",
       "intro": "snap",
       "grow": true,
       "props": {
-        "title": "주광색(6500K) 주의할 반찬",
-        "left": [
-          {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_shelf_led.jpg",
-            "height": 500
-          }
-        ],
-        "right": [
-          {
-            "el": "p0",
-            "type": "chip",
-            "text": "전 · 나물 · 조림은 창백해 보임",
-            "color": "yellow"
-          },
-          {
-            "el": "p1",
-            "type": "stamp",
-            "text": "윤기 필요한 반찬엔 비추천",
-            "color": ""
-          }
-        ],
+        "title": "주광색(6500K) · 맞는 음식 vs 피할 음식",
+        "left": {
+          "head": "6500K 잘 어울리는 품목 ⭕",
+          "cls": "cool",
+          "items": [
+            {
+              "el": "l1",
+              "cls": "chip",
+              "text": "포장 밀키트 · 샐러드팩"
+            },
+            {
+              "el": "l2",
+              "cls": "chip",
+              "text": "깔끔·시원한 흰색 패키징"
+            },
+            {
+              "el": "l3",
+              "cls": "chip",
+              "text": "무인·프랜차이즈형 매장"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "right": {
+          "head": "6500K 피해야 할 반찬 ❌",
+          "cls": "bad",
+          "items": [
+            {
+              "el": "r1",
+              "cls": "chip",
+              "text": "빨간 김치·양념게장 색감 죽음"
+            },
+            {
+              "el": "r2",
+              "cls": "chip",
+              "text": "나물·조림이 차갑고 창백해 보임"
+            },
+            {
+              "el": "r3",
+              "cls": "chip",
+              "text": "동네 종합 반찬가게엔 비추천"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "heroImg": "ep_still.jpg",
         "isMeat": false
       },
       "shapes": false,
       "beats": [
         {
-          "at": 134.862,
-          "el": "cut"
+          "el": "left",
+          "at": 134.86
         },
         {
-          "at": 135.162,
-          "el": "p0",
-          "sfx": true
+          "el": "l1",
+          "at": 135.76
         },
         {
-          "at": 138.891,
-          "el": "p1",
-          "sfx": true
+          "el": "l2",
+          "at": 136.65
+        },
+        {
+          "el": "l3",
+          "at": 137.54
+        },
+        {
+          "el": "right",
+          "at": 138.44
+        },
+        {
+          "el": "r1",
+          "at": 139.33
+        },
+        {
+          "el": "r2",
+          "at": 140.22
+        },
+        {
+          "el": "r3",
+          "at": 141.12
         }
       ],
       "real": null
@@ -1147,7 +1340,7 @@
       "intro": "slide",
       "grow": false,
       "props": {
-        "title": "주백색 (4000K) · 종합 반찬 기본",
+        "title": "② 주백색 (4000K) · 종합 반찬가게 표준",
         "right": [
           {
             "el": "p0",
@@ -1162,28 +1355,39 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "하얀빛 + 노란빛 중간 (자연 낮 햇살)",
+            "cls": "yellow"
+          },
+          {
+            "text": "나물·무생채·간장조림·김치 본연의 색",
+            "cls": "good"
+          },
+          {
+            "text": "실물과 차이 없어 고객 만족도 최고",
+            "cls": "cool"
+          }
+        ]
       },
       "shapes": false,
       "beats": [
         {
-          "at": 142.61,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 142.61
         },
         {
-          "at": 145.11,
-          "el": "p0",
-          "act": "hl"
+          "el": "c2",
+          "at": 144.81
         },
         {
-          "at": 146.977,
-          "el": "p1",
-          "sfx": true
+          "el": "c3",
+          "at": 147.01
         },
         {
-          "at": 149.477,
-          "el": "p1",
+          "el": "c1",
+          "at": 149.01,
           "act": "hl"
         }
       ],
@@ -1221,55 +1425,57 @@
       "intro": "snap",
       "grow": true,
       "props": {
-        "title": "주백색 (4000K) 표준",
+        "title": "동네 종합 반찬가게 = 4000K 주백색",
         "left": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still.jpg",
-            "height": 520
+            "el": "ph0",
+            "type": "photo",
+            "src": "ep_still_4.jpg",
+            "w": 680,
+            "h": 460
           }
         ],
         "right": [
           {
-            "el": "p0",
-            "type": "chip",
-            "text": "동네 종합 반찬가게 최적",
-            "color": "yellow"
+            "el": "b1",
+            "cls": "chip yellow",
+            "text": "★ 가장 무난한 표준: 4000K 주백색"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "나물·김치·조림 본연의 색감 유지",
-            "color": ""
+            "el": "b2",
+            "cls": "chip good",
+            "text": "나물·김치·조림 어떤 반찬도 맛있게"
+          },
+          {
+            "el": "b3",
+            "cls": "chip cool",
+            "text": "실제 집에서 열었을 때 색감 일치 ✓"
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "heroImg": "ep_still_4.jpg"
       },
       "shapes": true,
       "beats": [
         {
-          "at": 151.344,
-          "el": "cut"
+          "el": "ph0",
+          "at": 151.34
         },
         {
-          "at": 151.524,
-          "el": "p0",
-          "sfx": true
+          "el": "b1",
+          "at": 153.21
         },
         {
-          "at": 154.024,
-          "el": "p0",
-          "act": "hl"
+          "el": "b2",
+          "at": 155.07
         },
         {
-          "at": 155.369,
-          "el": "p1",
-          "sfx": false
+          "el": "b3",
+          "at": 156.93
         },
         {
-          "at": 157.869,
-          "el": "p1",
+          "el": "ph0",
+          "at": 158.93,
           "act": "hl"
         }
       ],
@@ -1344,61 +1550,92 @@
       "id": "a024",
       "start": 167.801,
       "end": 175.904,
-      "template": "kinetic",
+      "template": "compare_2col",
       "bg": "olive",
       "intro": "snap",
       "grow": true,
       "props": {
-        "title": "전구색 (2700~3000K) 특징",
-        "left": [
-          {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_led_inside.jpg",
-            "height": 500
-          }
-        ],
-        "right": [
-          {
-            "el": "p0",
-            "type": "chip",
-            "text": "백열등처럼 따뜻하고 노란 불빛",
-            "color": "yellow"
-          },
-          {
-            "el": "p1",
-            "type": "stamp",
-            "text": "전 · 구이 · 튀김 · 족발 윤기 강조",
-            "color": ""
-          }
-        ],
+        "title": "③ 전구색 (2700~3000K) · 노릇한 황금빛",
+        "left": {
+          "head": "3000K 최고로 맛있어 보이는 메뉴 ⭕",
+          "cls": "yellow",
+          "items": [
+            {
+              "el": "l1",
+              "cls": "chip",
+              "text": "모둠전 · 빈대떡 · 돈가스·튀김"
+            },
+            {
+              "el": "l2",
+              "cls": "chip",
+              "text": "불고기 · 제육 · 족발 · 구이류"
+            },
+            {
+              "el": "l3",
+              "cls": "chip",
+              "text": "따뜻하고 윤기 나는 먹음직함 극대화"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "right": {
+          "head": "3000K 단독 사용 주의 ❌",
+          "cls": "bad",
+          "items": [
+            {
+              "el": "r1",
+              "cls": "chip",
+              "text": "초록 나물·샐러드가 누렇게 변색"
+            },
+            {
+              "el": "r2",
+              "cls": "chip",
+              "text": "신선 채소 코너는 4000K 권장"
+            },
+            {
+              "el": "r3",
+              "cls": "chip",
+              "text": "코너별 색온도 조합이 베스트"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "heroImg": "ep_still.jpg",
         "isMeat": false
       },
       "shapes": false,
       "beats": [
         {
-          "at": 167.801,
-          "el": "cut"
+          "el": "left",
+          "at": 167.8
         },
         {
-          "at": 168.101,
-          "el": "p0",
-          "sfx": true
+          "el": "l1",
+          "at": 168.74
         },
         {
-          "at": 170.601,
-          "el": "p0",
-          "act": "hl"
+          "el": "l2",
+          "at": 169.68
         },
         {
-          "at": 172.015,
-          "el": "p1",
-          "sfx": true
+          "el": "l3",
+          "at": 170.61
         },
         {
-          "at": 174.515,
-          "el": "p1",
-          "act": "hl"
+          "el": "right",
+          "at": 171.55
+        },
+        {
+          "el": "r1",
+          "at": 172.49
+        },
+        {
+          "el": "r2",
+          "at": 173.43
+        },
+        {
+          "el": "r3",
+          "at": 174.37
         }
       ],
       "real": null
@@ -1412,46 +1649,53 @@
       "intro": "slide",
       "grow": true,
       "props": {
-        "title": "전구색 (2700~3000K)",
+        "title": "반찬·매장별 색온도 최종 공식",
         "left": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_8.jpg",
-            "height": 520
+            "el": "ph0",
+            "type": "photo",
+            "src": "ep_still_5.jpg",
+            "w": 680,
+            "h": 460
           }
         ],
         "right": [
           {
-            "el": "p0",
-            "type": "chip",
-            "text": "모둠전·생선구이·튀김·족발 추천",
-            "color": "yellow"
+            "el": "b1",
+            "cls": "chip cool",
+            "text": "밀키트·샐러드 → 6500K 주광색"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "노릇한 구움색·기름 윤기 극대화",
-            "color": ""
+            "el": "b2",
+            "cls": "chip yellow",
+            "text": "종합 반찬 표준 → 4000K 주백색 ★"
+          },
+          {
+            "el": "b3",
+            "cls": "chip bad",
+            "text": "전·튀김·구이·족발 → 3000K 전구색"
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "heroImg": "ep_still_5.jpg"
       },
       "shapes": true,
       "beats": [
         {
-          "at": 175.904,
-          "el": "cut"
+          "el": "ph0",
+          "at": 175.9
         },
         {
-          "at": 176.084,
-          "el": "p0",
-          "sfx": true
+          "el": "b1",
+          "at": 177.53
         },
         {
-          "at": 179.452,
-          "el": "p1",
-          "sfx": false
+          "el": "b2",
+          "at": 179.15
+        },
+        {
+          "el": "b3",
+          "at": 180.78
         }
       ],
       "real": null
@@ -1528,7 +1772,7 @@
       "intro": "slide",
       "grow": false,
       "props": {
-        "title": "아랫단 그늘 막는 단별 LED",
+        "title": "상단 LED 1줄만 있으면 아랫단 그늘!",
         "right": [
           {
             "el": "p0",
@@ -1543,28 +1787,44 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "천장 1줄만 → 2·3단 반찬 어둡고 칙칙",
+            "cls": "bad"
+          },
+          {
+            "text": "선반 아래 단별 LED + 앞 기둥 세로 LED",
+            "cls": "yellow"
+          },
+          {
+            "text": "맨 아랫단까지 균일 발광 → 진열 매출 ↑",
+            "cls": "good"
+          }
+        ]
       },
       "shapes": false,
       "beats": [
         {
-          "at": 190.996,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 191.0
         },
         {
-          "at": 193.496,
-          "el": "p0",
+          "el": "c2",
+          "at": 193.2
+        },
+        {
+          "el": "c3",
+          "at": 195.4
+        },
+        {
+          "el": "c1",
+          "at": 197.4,
           "act": "hl"
         },
         {
-          "at": 195.82,
-          "el": "p1",
-          "sfx": false
-        },
-        {
-          "at": 198.32,
-          "el": "p1",
+          "el": "c2",
+          "at": 199.4,
           "act": "hl"
         }
       ],
@@ -1695,7 +1955,7 @@
       "intro": "slide",
       "grow": false,
       "props": {
-        "title": "내치형 실내 열기·소음 주의",
+        "title": "내치형 · 좁은 매장(10~15평) 과열 위험",
         "right": [
           {
             "el": "p0",
@@ -1710,28 +1970,39 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "하단 루버 → 38°C↑ 뜨거운 바람 실내 방출",
+            "cls": "bad"
+          },
+          {
+            "text": "주방 열기 + 모터 소음 → 에어컨 무력화",
+            "cls": "yellow"
+          },
+          {
+            "text": "10~15평 이하 소형 매장은 외치형 권장",
+            "cls": "good"
+          }
+        ]
       },
       "shapes": false,
       "beats": [
         {
-          "at": 212.901,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 212.9
         },
         {
-          "at": 215.401,
-          "el": "p0",
-          "act": "hl"
+          "el": "c2",
+          "at": 215.1
         },
         {
-          "at": 216.931,
-          "el": "p1",
-          "sfx": false
+          "el": "c3",
+          "at": 217.3
         },
         {
-          "at": 219.431,
-          "el": "p1",
+          "el": "c1",
+          "at": 219.3,
           "act": "hl"
         }
       ],
@@ -1989,7 +2260,7 @@
       "intro": "slide",
       "grow": false,
       "props": {
-        "title": "설비 전 배수 구조 확정",
+        "title": "설치 전 배수 구조 2가지 확인",
         "right": [
           {
             "el": "p0",
@@ -2004,28 +2275,39 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "① 자동 증발접시 내장 여부 (배수관 X)",
+            "cls": "yellow"
+          },
+          {
+            "text": "② 바닥 배수관 직결 시 위치 사전 타공",
+            "cls": "cool"
+          },
+          {
+            "text": "설비 끝나고 고치면 바닥 재공사 비용 발생",
+            "cls": "bad"
+          }
+        ]
       },
       "shapes": false,
       "beats": [
         {
-          "at": 258.474,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 258.47
         },
         {
-          "at": 260.974,
-          "el": "p0",
-          "act": "hl"
+          "el": "c2",
+          "at": 260.67
         },
         {
-          "at": 262.419,
-          "el": "p1",
-          "sfx": false
+          "el": "c3",
+          "at": 262.87
         },
         {
-          "at": 264.919,
-          "el": "p1",
+          "el": "c1",
+          "at": 264.87,
           "act": "hl"
         }
       ],
@@ -2154,7 +2436,7 @@
       "intro": "slide",
       "grow": false,
       "props": {
-        "title": "싸 보이는 본체값의 함정",
+        "title": "최저가 본체값 견적의 숨은 함정",
         "right": [
           {
             "el": "p0",
@@ -2169,24 +2451,40 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "미끼 본체값엔 부가세 10% 빠져 있음",
+            "cls": "bad"
+          },
+          {
+            "text": "화물 운송비 + 매장 안착 인건비 별도",
+            "cls": "yellow"
+          },
+          {
+            "text": "외치형 배관비(30~70만) 합치면 총액 역전!",
+            "cls": "bad"
+          }
+        ]
       },
       "shapes": false,
       "beats": [
         {
-          "at": 277.06,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 277.06
         },
         {
-          "at": 279.56,
-          "el": "p0",
+          "el": "c2",
+          "at": 279.26
+        },
+        {
+          "el": "c3",
+          "at": 281.46
+        },
+        {
+          "el": "c1",
+          "at": 283.46,
           "act": "hl"
-        },
-        {
-          "at": 280.86,
-          "el": "p1",
-          "sfx": false
         }
       ],
       "real": [
@@ -2351,61 +2649,92 @@
       "id": "a042",
       "start": 301.035,
       "end": 309.479,
-      "template": "kinetic",
+      "template": "compare_2col",
       "bg": "olive",
       "intro": "snap",
       "grow": true,
       "props": {
-        "title": "10~20만 원보다 무서운 폭염 고장",
-        "left": [
-          {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_4.jpg",
-            "height": 520
-          }
-        ],
-        "right": [
-          {
-            "el": "p0",
-            "type": "chip",
-            "text": "7~8월 폭염 주말에 집중 고장",
-            "color": "yellow"
-          },
-          {
-            "el": "p1",
-            "type": "stamp",
-            "text": "하루 멈추면 반찬 전량 폐기",
-            "color": ""
-          }
-        ],
+        "title": "기계값 10~20만 원 아끼려다 겪는 폭염 참사",
+        "left": {
+          "head": "당장 아낀 돈 (10~20만 원) ❌",
+          "cls": "yellow",
+          "items": [
+            {
+              "el": "l1",
+              "cls": "chip",
+              "text": "A/S 없는 저가·타지역 업체 선택"
+            },
+            {
+              "el": "l2",
+              "cls": "chip",
+              "text": "7~8월 폭염 주말에 집중 고장"
+            },
+            {
+              "el": "l3",
+              "cls": "chip",
+              "text": "수리 기사 3~5일 대기 발생"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "right": {
+          "head": "실제 발생하는 피해 💥",
+          "cls": "bad",
+          "items": [
+            {
+              "el": "r1",
+              "cls": "chip",
+              "text": "진열 반찬 수십~수백만 원 전량 폐기"
+            },
+            {
+              "el": "r2",
+              "cls": "chip",
+              "text": "성수기 주말 매장 영업 중단"
+            },
+            {
+              "el": "r3",
+              "cls": "chip",
+              "text": "단골 신뢰 하락 + 긴급 수리비"
+            }
+          ],
+          "src": "ep_still.jpg"
+        },
+        "heroImg": "ep_still.jpg",
         "isMeat": false
       },
       "shapes": false,
       "beats": [
         {
-          "at": 301.035,
-          "el": "cut"
+          "el": "left",
+          "at": 301.04
         },
         {
-          "at": 301.215,
-          "el": "p0",
-          "sfx": true
+          "el": "l1",
+          "at": 302.02
         },
         {
-          "at": 303.715,
-          "el": "p0",
-          "act": "hl"
+          "el": "l2",
+          "at": 303.0
         },
         {
-          "at": 305.257,
-          "el": "p1",
-          "sfx": false
+          "el": "l3",
+          "at": 303.98
         },
         {
-          "at": 307.757,
-          "el": "p1",
-          "act": "hl"
+          "el": "right",
+          "at": 304.96
+        },
+        {
+          "el": "r1",
+          "at": 305.94
+        },
+        {
+          "el": "r2",
+          "at": 306.92
+        },
+        {
+          "el": "r3",
+          "at": 307.9
         }
       ],
       "real": null
@@ -2462,51 +2791,51 @@
       "id": "a044",
       "start": 316.942,
       "end": 324.619,
-      "template": "kinetic",
+      "template": "checklist",
       "bg": "olive",
       "intro": "snap",
       "grow": true,
       "props": {
-        "title": "폭염 고장 막는 수리망 체크",
-        "left": [
+        "title": "폭염 고장 막는 A/S 필수 확인 3가지",
+        "items": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_case.png",
-            "height": 520
-          }
-        ],
-        "right": [
-          {
-            "el": "p0",
-            "type": "chip",
-            "text": "당일 · 익일 출동 협력 수리망",
-            "color": "yellow"
+            "title": "① 1년 무상 보증에 콤프레셔 포함 여부",
+            "sub": "핵심 부품 제외·출장비 별도 조건 계약 전 확인"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "반찬 전량 폐기 피해 예방",
-            "color": ""
+            "title": "② 우리 동네 당일·다음 날 출동 가능 여부",
+            "sub": "7~8월 폭염 주말 긴급 대응 가능한 지역 수리망"
+          },
+          {
+            "title": "③ 국산 범용 호환 부품 사용 여부",
+            "sub": "전용 수입 부품은 수급 지연 → 동네 기사 수리 가능 모델"
           }
+        ],
+        "icons": [
+          "shield",
+          "truck",
+          "wrench"
         ],
         "isMeat": false
       },
       "shapes": false,
       "beats": [
         {
-          "at": 316.942,
-          "el": "cut"
+          "el": "i1",
+          "at": 316.94
         },
         {
-          "at": 317.242,
-          "el": "p0",
-          "sfx": true
+          "el": "i2",
+          "at": 319.14
         },
         {
-          "at": 320.934,
-          "el": "p1",
-          "sfx": true
+          "el": "i3",
+          "at": 321.34
+        },
+        {
+          "el": "i1",
+          "at": 323.34,
+          "act": "hl"
         }
       ],
       "real": null
@@ -2520,7 +2849,7 @@
       "intro": "slide",
       "grow": false,
       "props": {
-        "title": "국산 호환 부품 확인",
+        "title": "전용 부품 vs 국산 호환 부품",
         "right": [
           {
             "el": "p0",
@@ -2535,19 +2864,35 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "특수·수입 전용 부품 → 부품 대기 1~2주",
+            "cls": "bad"
+          },
+          {
+            "text": "국산 범용 호환 부품 → 당일 즉시 교체",
+            "cls": "good"
+          },
+          {
+            "text": "어느 지역 기사도 바로 수리 가능한 구조",
+            "cls": "yellow"
+          }
+        ]
       },
       "shapes": false,
       "beats": [
         {
-          "at": 324.619,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 324.62
         },
         {
-          "at": 327.115,
-          "el": "p1",
-          "sfx": false
+          "el": "c2",
+          "at": 326.08
+        },
+        {
+          "el": "c3",
+          "at": 327.55
         }
       ],
       "real": {
@@ -2569,55 +2914,57 @@
       "intro": "slide",
       "grow": true,
       "props": {
-        "title": "돈 아끼는 실전 선택 기준",
+        "title": "돈 아끼는 반찬쇼케이스 선택 4대 원칙",
         "left": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_5.jpg",
-            "height": 520
+            "el": "ph0",
+            "type": "photo",
+            "src": "ep_still_6.jpg",
+            "w": 680,
+            "h": 460
           }
         ],
         "right": [
           {
-            "el": "p0",
-            "type": "chip",
-            "text": "4가지 기준만 챙기면 후회 없음",
-            "color": "yellow"
+            "el": "b1",
+            "cls": "chip yellow",
+            "text": "① 앞문 미닫이 + 목공 전 6자 기성 규격"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "남 말에 휘둘리지 않는 선택",
-            "color": ""
+            "el": "b2",
+            "cls": "chip cool",
+            "text": "② 4000K 주백색 표준 + 선반별 LED"
+          },
+          {
+            "el": "b3",
+            "cls": "chip good",
+            "text": "③ 10~15평 외치형 + ④ 총액·폭염 A/S"
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "heroImg": "ep_still_6.jpg"
       },
       "shapes": true,
       "beats": [
         {
-          "at": 329.612,
-          "el": "cut"
+          "el": "ph0",
+          "at": 329.61
         },
         {
-          "at": 329.792,
-          "el": "p0",
-          "sfx": true
+          "el": "b1",
+          "at": 331.52
         },
         {
-          "at": 332.292,
-          "el": "p0",
-          "act": "hl"
+          "el": "b2",
+          "at": 333.42
         },
         {
-          "at": 333.723,
-          "el": "p1",
-          "sfx": false
+          "el": "b3",
+          "at": 335.33
         },
         {
-          "at": 336.223,
-          "el": "p1",
+          "el": "ph0",
+          "at": 337.33,
           "act": "hl"
         }
       ],
@@ -2632,46 +2979,53 @@
       "intro": "snap",
       "grow": true,
       "props": {
-        "title": "구독 · 좋아요 · 댓글 안내",
+        "title": "구독 · 매장 평수·견적 질문 댓글로!",
         "left": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_8.jpg",
-            "height": 520
+            "el": "ph0",
+            "type": "photo",
+            "src": "ep_still_7.jpg",
+            "w": 680,
+            "h": 460
           }
         ],
         "right": [
           {
-            "el": "p0",
-            "type": "chip",
-            "text": "고르는 법부터 오래 쓰는 관리법까지",
-            "color": "yellow"
+            "el": "b1",
+            "cls": "chip yellow",
+            "text": "구독해 두시면 창업·장비 실전 기준 계속 제공"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "궁금한 점은 댓글로 편하게 질문",
-            "color": ""
+            "el": "b2",
+            "cls": "chip good",
+            "text": "매장 평수·예정 사이즈 댓글로 남겨 주세요"
+          },
+          {
+            "el": "b3",
+            "cls": "chip cool",
+            "text": "현장 경험 기준으로 직접 답변드립니다 ✓"
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "heroImg": "ep_still_7.jpg"
       },
       "shapes": false,
       "beats": [
         {
-          "at": 337.833,
-          "el": "cut"
+          "el": "ph0",
+          "at": 337.83
         },
         {
-          "at": 338.013,
-          "el": "p0",
-          "sfx": true
+          "el": "b1",
+          "at": 339.52
         },
         {
-          "at": 341.503,
-          "el": "p1",
-          "sfx": false
+          "el": "b2",
+          "at": 341.2
+        },
+        {
+          "el": "b3",
+          "at": 342.89
         }
       ],
       "real": null
@@ -2685,7 +3039,7 @@
       "intro": "slide",
       "grow": false,
       "props": {
-        "title": "오늘 핵심 한눈에 정리",
+        "title": "계약서 쓰기 전 4가지 최종 체크",
         "right": [
           {
             "el": "p0",
@@ -2700,19 +3054,35 @@
             "color": ""
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "chips": [
+          {
+            "text": "① 모양·규격 (미닫이 · 6자 · 문 폭)",
+            "cls": "yellow"
+          },
+          {
+            "text": "② 색온도 (6500K / 4000K / 3000K)",
+            "cls": "cool"
+          },
+          {
+            "text": "③ 외치형·배수 + ④ 안착 총액·A/S",
+            "cls": "good"
+          }
+        ]
       },
       "shapes": false,
       "beats": [
         {
-          "at": 345.173,
-          "el": "p0",
-          "sfx": true
+          "el": "c1",
+          "at": 345.17
         },
         {
-          "at": 346.845,
-          "el": "p1",
-          "sfx": false
+          "el": "c2",
+          "at": 346.09
+        },
+        {
+          "el": "c3",
+          "at": 347.0
         }
       ],
       "real": {
@@ -3054,55 +3424,57 @@
       "intro": "slide",
       "grow": true,
       "props": {
-        "title": "소중한 창업 자금 지키기",
+        "title": "소중한 창업 자금 · 기준으로 지키세요",
         "left": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_5.jpg",
-            "height": 520
+            "el": "ph0",
+            "type": "photo",
+            "src": "ep_still_8.jpg",
+            "w": 680,
+            "h": 460
           }
         ],
         "right": [
           {
-            "el": "p0",
-            "type": "chip",
-            "text": "작은 결정 하나도 꼼꼼하게",
-            "color": "yellow"
+            "el": "b1",
+            "cls": "chip yellow",
+            "text": "남의 영업 멘트에 휘둘리지 않는 4가지 기준"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "헛된 지출 없는 현명한 선택",
-            "color": ""
+            "el": "b2",
+            "cls": "chip good",
+            "text": "주문제작·추가비·반찬 폐기 100만 원+ 방어"
+          },
+          {
+            "el": "b3",
+            "cls": "chip cool",
+            "text": "한 번 살 때 제대로 골라 10년 든든하게 ✓"
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "heroImg": "ep_still_8.jpg"
       },
       "shapes": false,
       "beats": [
         {
-          "at": 411.98,
-          "el": "cut"
+          "el": "ph0",
+          "at": 411.98
         },
         {
-          "at": 412.16,
-          "el": "p0",
-          "sfx": true
+          "el": "b1",
+          "at": 413.93
         },
         {
-          "at": 414.66,
-          "el": "p0",
-          "act": "hl"
+          "el": "b2",
+          "at": 415.88
         },
         {
-          "at": 416.182,
-          "el": "p1",
-          "sfx": false
+          "el": "b3",
+          "at": 417.83
         },
         {
-          "at": 418.682,
-          "el": "p1",
+          "el": "ph0",
+          "at": 419.83,
           "act": "hl"
         }
       ],
@@ -3117,46 +3489,53 @@
       "intro": "snap",
       "grow": true,
       "props": {
-        "title": "든든한 매장 오픈 응원",
+        "title": "성공적인 반찬가게 첫 오픈을 응원합니다",
         "left": [
           {
-            "el": "cut",
-            "type": "cut",
-            "src": "ep_still_8.jpg",
-            "height": 520
+            "el": "ph0",
+            "type": "photo",
+            "src": "ep_still.jpg",
+            "w": 680,
+            "h": 460
           }
         ],
         "right": [
           {
-            "el": "p0",
-            "type": "chip",
-            "text": "환한 쇼케이스에 정성껏 만든 반찬",
-            "color": "yellow"
+            "el": "b1",
+            "cls": "chip good",
+            "text": "반찬 색감·신선도 살리는 완벽한 진열장"
           },
           {
-            "el": "p1",
-            "type": "stamp",
-            "text": "오래 사랑받는 동네 일터 응원",
-            "color": ""
+            "el": "b2",
+            "cls": "chip yellow",
+            "text": "더 자세한 기준은 설명란·고정댓글 확인"
+          },
+          {
+            "el": "b3",
+            "cls": "chip cool",
+            "text": "시청해 주셔서 감사합니다!"
           }
         ],
-        "isMeat": false
+        "isMeat": false,
+        "heroImg": "ep_still.jpg"
       },
       "shapes": false,
       "beats": [
         {
-          "at": 420.384,
-          "el": "cut"
+          "el": "ph0",
+          "at": 420.38
         },
         {
-          "at": 420.564,
-          "el": "p0",
-          "sfx": true
+          "el": "b1",
+          "at": 422.05
         },
         {
-          "at": 424.012,
-          "el": "p1",
-          "sfx": false
+          "el": "b2",
+          "at": 423.71
+        },
+        {
+          "el": "b3",
+          "at": 425.38
         }
       ],
       "real": null
