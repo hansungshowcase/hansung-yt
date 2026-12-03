@@ -43,11 +43,11 @@ INK = (21, 21, 21)
 NAVY = (31, 58, 74)
 PAPER_WHITE = (250, 247, 240)
 
-ENTER_ALPHA = (0.30, 0.60, 0.85, 1.0)
-ENTER_SCALE = (0.88, 0.94, 0.98, 1.0)
-CIRCLE_FRAC = (0.20, 0.45, 0.70, 0.90, 1.0)
-WIPE_FRAC = (0.12, 0.30, 0.50, 0.70, 0.88, 1.0)
-WIPE_SEC = 0.5
+ENTER_ALPHA = (0.78, 1.0, 1.0, 1.0)
+ENTER_SCALE = (0.94, 1.0, 1.0, 1.0)
+CIRCLE_FRAC = (0.22, 0.48, 0.74, 0.92, 1.0)
+WIPE_FRAC = (0.25, 0.55, 0.85, 1.0)
+WIPE_SEC = 0.34
 
 # (키, 자막 낱말 정규식, 사진 검색어, 대형 핵심어). 장비군이 달라도 같은 사전을 쓰고 낱말은 뒤에 추가만 한다.
 LEXICON = [
@@ -66,13 +66,13 @@ LEXICON = [
 ]
 LEX_BY_KEY = {k: (rx, q, ko) for k, rx, q, ko in LEXICON}
 
-HERO_SLOTS = [(960, 470, 760, 560), (1500, 720, 420, 300), (420, 740, 420, 300)]
-ROW_SLOTS = [(500, 480, 520, 400), (960, 520, 380, 460), (1440, 500, 300, 420)]
-VIDEO_PORT = {"win": (250, 150, 486, 648), "slots": [(1180, 400, 520, 420), (1500, 720, 320, 260)]}
-VIDEO_LAND = {"win": (150, 170, 1056, 594), "slots": [(1560, 560, 380, 420)]}
-SUM_SLOTS = [(270, 660, 360, 280), (960, 690, 300, 170), (1650, 660, 340, 280)]
-TYPO_BIG_BOX = (96, 118, 1824, 575)
-TYPO_SUB_SLOT = (960, 840, 1100, 120)
+HERO_SLOTS = [(920, 445, 820, 590), (1505, 690, 460, 340), (415, 690, 460, 340)]
+ROW_SLOTS = [(400, 495, 600, 470), (960, 500, 500, 480), (1520, 495, 480, 470)]
+VIDEO_PORT = {"win": (240, 145, 490, 650), "slots": [(1160, 405, 580, 440), (1530, 710, 360, 280)]}
+VIDEO_LAND = {"win": (140, 165, 1040, 585), "slots": [(1530, 520, 480, 480)]}
+SUM_SLOTS = [(400, 520, 580, 430), (960, 535, 480, 440), (1520, 520, 460, 430)]
+TYPO_BIG_BOX = (48, 108, 1872, 620)
+TYPO_SUB_SLOT = (960, 815, 1180, 128)
 
 
 def lex_match(text):
@@ -364,7 +364,8 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
                     add(2, "cutout", SUM_SLOTS[2], k)
             if n > 3:
                 add(3, "linedots")
-        wipe = None if (is_last_section and si == len(groups) - 1) else round(t1 - WIPE_SEC, 4)
+        next_is_summary = (si + 1 == len(groups) - 1 and len(groups) > 1)
+        wipe = None if (is_last_section and si == len(groups) - 1) or next_is_summary else round(t1 - WIPE_SEC, 4)
         scenes.append({"type": kind, "bg": bg, "t0": round(t0, 4), "t1": round(t1, 4), "wipe": wipe,
                        "video": video, "events": events,
                        "lines": [round(_snap(x["start"]), 4) for x in lines]})
@@ -465,23 +466,25 @@ def draw_hand_circle(canvas, box, bg, frac=1.0, seed=3):
     ImageDraw.Draw(canvas).line(pts[:cut], fill=CORAL if bg == "cream" else YELLOW, width=9, joint="curve")
 
 
-def make_line_dots(xs=(310, 960, 1600), bg="olive"):
-    """y=835 가로선 + 원 3개(산호·검정·산호) 레이어."""
+def make_line_dots(xs=(310, 960, 1600), bg="olive", with_line=True):
+    """y=835 가로선 + 원 3개(산호·검정·산호) 레이어. summary 에서는 가로선 없이 산호 원 2개만(@thedalbee t=14.0s)."""
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(lay)
     line = (238, 228, 200) if bg == "olive" else (232, 208, 160)
-    d.rectangle((0, 820, W, 850), fill=line + (255,))
+    if with_line:
+        d.rectangle((0, 822, W, 848), fill=line + (255,))
     cols = {310: CORAL, 960: INK, 1600: CORAL}
     rng = np.random.default_rng(7)
     for x in xs:
-        r = 74
-        d.ellipse((x - r - 5, 835 - r - 5, x + r + 5, 835 + r + 5), fill=line + (255,))
+        r = 68 if not with_line else 74
+        if with_line:
+            d.ellipse((x - r - 5, 835 - r - 5, x + r + 5, 835 + r + 5), fill=line + (255,))
         d.ellipse((x - r, 835 - r, x + r, 835 + r), fill=cols.get(x, CORAL) + (255,))
-        for _ in range(420):
+        for _ in range(360):
             a, q = rng.uniform(0, 6.283), math.sqrt(rng.uniform(0, 1)) * r
             px, py = x + q * math.cos(a), 835 + q * math.sin(a)
             d.point((px, py), fill=line + (255,))
-    if bg == "cream":
+    if bg == "cream" and with_line:
         lay.putalpha(lay.split()[3].point(lambda v: int(v * 0.55)))
     return lay
 
@@ -522,7 +525,7 @@ def _duotone(img, dark, light):
     return Image.fromarray(a.astype(np.uint8))
 
 
-def make_collage_typo(text, box_w, box_h, photos, seed=4):
+def make_collage_typo(text, box_w, box_h, photos, seed=4, outline=True):
     """콜라주 사진 조각으로 속을 채운 대형 핵심어(RGBA)."""
     size = int(box_h * 1.25)
     while size > 40:
@@ -535,7 +538,7 @@ def make_collage_typo(text, box_w, box_h, photos, seed=4):
     pad = 10
     mask = Image.new("L", (tw + pad * 2, th + pad * 2), 0)
     ImageDraw.Draw(mask).text((pad - bb[0], pad - bb[1]), text, font=f, fill=255)
-    stretch = min(1.5, box_w * 0.86 / mask.width)
+    stretch = min(1.85, box_w * 0.94 / mask.width)
     if box_h > 200 and stretch > 1.0:
         mask = mask.resize((int(mask.width * stretch), mask.height), Image.LANCZOS)
     w, h = mask.size
@@ -573,8 +576,10 @@ def make_collage_typo(text, box_w, box_h, photos, seed=4):
             d.point((xx, yy), fill=(30, 26, 22))
     out = fill.convert("RGBA")
     out.putalpha(mask)
-    # 올리브·크림 어느 배경에서도 읽히게 크림 테두리를 두른다
-    edge = mask.filter(ImageFilter.MaxFilter(13))
+    if not outline:
+        return out
+    # 올리브 배경에서도 읽히게 크림 테두리를 두른다 (크림 배경은 @thedalbee MEDIA처럼 테두리 없이 깔끔하게)
+    edge = mask.filter(ImageFilter.MaxFilter(11))
     back = Image.new("RGBA", (w, h), PAPER_WHITE + (0,))
     back.putalpha(edge)
     back.alpha_composite(out)
@@ -620,12 +625,80 @@ def _save_variants(rgba, stem, seed):
     return paths
 
 
+def _cut_white_bg(img, thr=240):
+    """순백(#FFFFFF) 배경 위에 생성된 전용 에셋을 경계 훼손 없이 깔끔하게 누끼 딴다."""
+    from scipy import ndimage
+    rgb = img.convert("RGB")
+    arr = np.asarray(rgb, np.uint8)
+    # 배경(가장자리와 연결된 거의 흰색 픽셀)만 flood-fill 방식으로 제거해 오브젝트 내부 흰색은 보존
+    near_white = (arr[:, :, 0] >= thr) & (arr[:, :, 1] >= thr) & (arr[:, :, 2] >= thr)
+    seed_mask = np.zeros_like(near_white)
+    seed_mask[0, :] = near_white[0, :]
+    seed_mask[-1, :] = near_white[-1, :]
+    seed_mask[:, 0] = near_white[:, 0]
+    seed_mask[:, -1] = near_white[:, -1]
+    bg = ndimage.binary_propagation(seed_mask, mask=near_white)
+    fg = ~bg
+    # 자잘한 먼지 제거 및 구멍 채우기
+    lab, n = ndimage.label(fg)
+    if n > 1:
+        sizes = ndimage.sum(fg, lab, range(1, n + 1))
+        keep = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s >= sizes.max() * 0.04])
+        fg = keep
+    alpha = (fg.astype(np.uint8) * 255)
+    alpha_im = Image.fromarray(alpha).filter(ImageFilter.GaussianBlur(0.8))
+    rgba = rgb.convert("RGBA")
+    rgba.putalpha(alpha_im)
+    return rgba
+
+
+CURATED_LEX_MAP = {
+    "tape_measure": ("ruler",),
+    "led_lights": ("light",),
+    "outdoor_ac": ("plug", "door"),
+    "quotation_sheet": ("contract", "money"),
+    "thermometer_ice": ("thermo", "glass"),
+    "wrench_tools": ("tools", "calendar", "phone"),
+}
+
+
 def ensure_cutouts(ep, sections, log):
-    """실물 쇼케이스 누끼(work/cutouts)와 사물 누끼(source/cutouts, 에피소드 공용)를 만들고 assets 를 돌려준다."""
+    """전용 생성 에셋(work/collage_assets)이 있으면 최우선 사용하고, 없으면 실물/사물 누끼를 사용한다."""
     w = C.work_dir(ep)
     sdir, ldir = w / "cutouts", C.SOURCE / "cutouts"
     sdir.mkdir(parents=True, exist_ok=True)
     ldir.mkdir(parents=True, exist_ok=True)
+
+    curated_dir = w / "collage_assets"
+    curated_imgs = sorted(curated_dir.glob("*.png")) if curated_dir.exists() else []
+    if len(curated_imgs) >= 4:
+        cdir = w / "cutouts_curated"
+        cdir.mkdir(parents=True, exist_ok=True)
+        show, lex = [], {}
+        for idx_c, p in enumerate(curated_imgs):
+            stem = p.stem
+            vpaths = [cdir / f"{stem}_v{v}.png" for v in range(3)]
+            if not all(vp.exists() and vp.stat().st_mtime >= p.stat().st_mtime for vp in vpaths):
+                rgba = _cut_white_bg(Image.open(p))
+                vpaths_str = _save_variants(rgba, cdir / stem, 30 + idx_c)
+            else:
+                vpaths_str = [str(vp) for vp in vpaths]
+            if stem in CURATED_LEX_MAP:
+                for lk in CURATED_LEX_MAP[stem]:
+                    lex[lk] = vpaths_str
+            else:
+                show.append({"id": "show:" + stem, "sec": -1, "paths": vpaths_str})
+        if not show:
+            for p in curated_imgs[:3]:
+                show.append({"id": "show:" + p.stem, "sec": -1,
+                             "paths": [str(cdir / f"{p.stem}_v{v}.png") for v in range(3)]})
+        if "light" not in lex:
+            lv = [ldir / f"light_v{v}.png" for v in range(3)]
+            if all(p.exists() for p in lv):
+                lex["light"] = [str(p) for p in lv]
+        log(f"전용 빈티지 콜라주 에셋 로드 완료 (쇼케이스 {len(show)}종 · 사물 {len(lex)}키)")
+        return {"show": show, "lex": lex}
+
     sess = [None]
 
     def session():
@@ -802,7 +875,7 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
             raw[key] = [Image.open(p).convert("RGBA") for p in paths[key]]
         return raw[key]
 
-    brush = make_brush()
+    brush = make_brush(w=1720, h=340, seed=5)
     built = []
     for sn, sc in enumerate(plan["scenes"]):
         items = []
@@ -815,12 +888,14 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
                 it["xy"] = (e["slot"][0], e["slot"][1])
             elif e["kind"] == "typo_big":
                 x0, y0, x1, y1 = TYPO_BIG_BOX
-                im = make_collage_typo(e["text"], x1 - x0, y1 - y0, photos or [], seed=plan["section_idx"] + 4)
+                im = make_collage_typo(e["text"], x1 - x0, y1 - y0, photos or [],
+                                       seed=plan["section_idx"] + 4, outline=(sc["bg"] != "cream"))
                 it["imgs"], it["xy"] = [im] * 3, ((x0 + x1) // 2, (y0 + y1) // 2)
             elif e["kind"] == "typo_sub":
                 cx, cy, bw, bh = e["slot"]
-                im = make_collage_typo(e["text"], bw, bh - 20, photos or [], seed=plan["section_idx"] + 14)
-                if any(x["kind"] == "linedots" for x in sc["events"]):  # 가로선 위에서도 읽히게 종이 받침
+                im = make_collage_typo(e["text"], bw, bh - 20, photos or [],
+                                       seed=plan["section_idx"] + 14, outline=(sc["bg"] != "cream"))
+                if any(x["kind"] == "linedots" for x in sc["events"]) and sc["type"] != "summary":
                     plate = K.torn_shape(im.width + 70, im.height + 24, CREAM, seed=61, rough=6)
                     plate.alpha_composite(im, (35, 12))
                     im = plate
@@ -842,7 +917,10 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
                    "off": t_off, "on": v["t_on"], "xy": (v["win"][0] + ww // 2, v["win"][1] + wh // 2)}
         ld = None
         if any(i["kind"] == "linedots" for i in items):
-            ld = make_line_dots((310, 1600) if sc["type"] == "summary" else (310, 960, 1600), sc["bg"])
+            if sc["type"] == "summary":
+                ld = make_line_dots((360, 1560), sc["bg"], with_line=False)
+            else:
+                ld = make_line_dots((310, 960, 1600), sc["bg"], with_line=True)
         built.append((items, win, ld))
 
     total = max(1, int(math.ceil(plan["seg_dur"] * STATE_FPS - 1e-6)))
@@ -860,7 +938,7 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
         boil = int(t * BOIL_FPS + 1e-6) % 3
         wipe = None
         if sc["wipe"] is not None and t >= sc["wipe"] - 1e-6:
-            wipe = min(5, int((t - sc["wipe"]) * STATE_FPS + 1e-6))
+            wipe = min(3, int((t - sc["wipe"]) * STATE_FPS + 1e-6))
         live = [i for i in items if t >= i["t"] - 1e-6]
         gone = {i["target"] for i in live if i["kind"] == "swap"}
         live = [i for i in live if i["ei"] not in gone]
@@ -911,10 +989,13 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
                         draw_hand_circle(cv, box, sc["bg"], CIRCLE_FRAC[step], seed=plan["section_idx"] * 7 + sn)
             if wipe is not None:
                 nxt = "olive" if sc["bg"] == "cream" else "cream"
-                bx = int(W * WIPE_FRAC[wipe])
                 after = plan["scenes"][sn + 1] if sn + 1 < len(plan["scenes"]) else None
-                panel = bg(nxt, _has_shapes(after))[boil].crop((0, 0, bx, H))
-                panel.paste(brush, (min(bx - brush.width - 30, (W - brush.width) // 2), 540 - 130), brush)
+                bx = int(W * WIPE_FRAC[min(wipe, len(WIPE_FRAC) - 1)])
+                panel = bg(nxt, _has_shapes(after))[boil].crop((0, 0, max(1, bx), H))
+                by = H // 2 - brush.height // 2
+                # @thedalbee t=3.5s 실측: 좌->우 새 배경 패널이 밀고 들어오며 선두 중앙에 거친 검정 마른붓이 붙어 쓸고 지나감
+                if wipe < 3:
+                    panel.paste(brush, (bx - brush.width + 80, by), brush)
                 cv.paste(panel, (0, 0))
             return cv
 

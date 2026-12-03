@@ -2475,7 +2475,7 @@ def _render_collage_section(ep, idx, section_timings, sections, assets, log):
 
     plan = CS.build_scene_plan(ep, sec, st_item, caps, assets, seg_dur=seg_dur, scene_offset=offset,
                                is_last_section=idx == len(section_timings) - 1, custom=custom,
-                               broll_ratio=str(custom.get("broll_ratio") or "normal"))
+                               broll_ratio=str(custom.get("broll_ratio") or "only_graphic"))
     C.write_json(sc_sub / "scene_plan.json", plan)
     photos = _collage_photos(ep)
     boom = _collage_boom_paths(ep, plan)
