@@ -162,6 +162,10 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
             "STYLE (Sound → Tune → Yank dead weight → Let rhythm breathe → Substance over AI tells)",
         ],
         "skills": [
+            "ad-loss-aversion",
+            "youtube-long-form",
+            "hook-writer",
+            "copy-that-sells",
             "human-tone-writing",
             "educational-content-and-how-to",
             "scripting-and-storyboarding",
@@ -177,9 +181,9 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
             "hansung-yt-daily-script",
         ],
         "action_rules": [
-            "[educational-content-and-how-to (TEACH)] 소비자가 뜯어볼 수 없는 공장 내부 원부자재 나열(동파이프, 철판 번호 등)을 배제하고, 직냉·간냉, 내치·외치, 대면·오픈, 기성 규격·반입 동선, 유리·조명·총액 견적처럼 구매자가 실제로 고민하고 체크할 수 있는 선택지와 현업 업자 실무 조언만 가르친다.",
-            "[scripting-and-storyboarding (SCENE)] 모든 섹션마다 **대사**(Audio/VO)와 **화면**(Visual: 비교 도표·체크카드 + 쇼케이스 부위별 실사 클로즈업) 2단 구성을 1:1 매칭하고 대사 2,800~3,500자(약 7.5~8.5분) 호흡을 지킨다.",
-            "[writing-style-and-tone (STYLE)] AI 특유의 오글거리는 상황극·가짜 경험담·감정 과잉·기계적 대조문('~가 아니라 ~')·군더더기 서두를 완전히 걷어내고, 담백한 단문 구어체로 방식별 장단점과 매장 조건별 선택 기준을 또렷하게 짚어 준다.",
+            "[초등학생 5학년 눈높이 직관성 (Elementary Clarity)] 초등학생이 귀로만 들어도 1초 만에 머릿속에 그림이 그려져야 한다. 한 문장에는 한 가지 생각만 짧게 담고, 어려운 업계 한자어('안착 총액'→'배달하고 자리에 놓아 주는 비용까지 다 합친 최종 금액', '통풍 격자'→'기계 아래 바람 구멍', '사양서'→'견적서', '다보 구멍'→'선반 받침 구멍', '제상수'→'얼음 녹은 물', '익일'→'다음 날')는 쉬운 일상어로 바꿔 말하며, 필수 용어('앞문형·오픈형·내치형·외치형·페어유리·열선·콤프레셔·직냉식·간냉식')는 반드시 그 자리에서 초등학생도 아는 생활 비유(30cm 자, 베란다 이중창, 자동차 뒷유리, 방 안에 켠 에어컨 실외기, 냉장고 심장 모터)로 즉시 풀어 준다.",
+            "[ad-loss-aversion + youtube-long-form (CHAIN 끝까지 보게 만드는 이득·손실회피 리텐션)] ① 1번(문제 공감) 첫 두 문장에서 제목이 약속한 손실 상황(한여름 폐기·생돈 낭비·교체 불가 등)을 즉시 회수해 초반 이탈을 막고, ② 2번(얻는 것)에서 끝까지 다 보면 얻는 확실한 금전·실질 이득과 함께 '마지막 네 번째 기준을 놓치면 가장 크게 손해 본다'는 오픈루프를 걸어 끝까지 시청하게 만든다. ③ 본론 3~6번 모든 파트는 '첫 번째는 ~입니다' 같은 교과서 설명으로 시작하지 말고 무조건 첫 문장부터 '이걸 모르면 겪는 손실' 또는 '이걸 챙기면 아끼는 확실한 이득'으로 재후킹(Re-Hook)하며, 본론 1~3번째 파트 끝문장에는 다음 파트를 안 보면 생기는 손실/궁금증 징검다리(리텐션 브릿지)를 놓는다.",
+            "[educational-content-and-how-to (TEACH) + SCENE + STYLE] 소비자가 뜯어볼 수 없는 공장 내부 원부자재(동파이프, 철판 번호 등)와 오글거리는 가짜 상황극·기계적 대조문('~가 아니라 ~')을 배제하고, 모든 섹션마다 **대사**와 **화면** 2단 구성을 1:1 매칭하며 순수 대사 3,300~4,350자 호흡을 지킨다.",
         ],
     },
     "partial_rewrite": {
@@ -187,6 +191,9 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
         "module": "webapp/hy/generator.py (partial_rewrite_section)",
         "frameworks": ["STYLE 4-Pass Edit", "TEACH Accuracy Gate", "SCENE Paper-Cut"],
         "skills": [
+            "ad-loss-aversion",
+            "human-tone-writing",
+            "youtube-long-form",
             "writing-style-and-tone",
             "educational-content-and-how-to",
             "scripting-and-storyboarding",
@@ -194,7 +201,7 @@ FEATURE_SKILL_MAP: dict[str, dict[str, Any]] = {
             "content-research-and-sourcing",
         ],
         "action_rules": [
-            "[writing-style-and-tone / educational-content-and-how-to] 컨펌된 다른 파트는 1글자도 건드리지 않고, 지정된 파트의 **대사**와 **화면**만 STYLE 4단계 편집(군더더기 제거 → 구술 호흡 정돈 → 검증된 수치·장단점 보강 → AI 상투어 제거)으로 정밀 재작성한다.",
+            "[초등학생 눈높이 + 손실회피·이득 리텐션 핀셋 재작성] 컨펌된 다른 파트는 1글자도 건드리지 않고, 지정된 파트의 **대사**와 **화면**만 초등학생도 1초 만에 그림이 그려지는 쉬운 일상어·짧은 호흡으로 다듬고, 본론 파트라면 첫 문장에 얻을 이득이나 피할 손실을 선명하게 짚어 시청 지속력을 높인다.",
         ],
     },
     "audit": {
