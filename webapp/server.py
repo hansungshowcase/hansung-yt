@@ -1667,12 +1667,14 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         </div>
         """)
 
-    # ───────────────── ④ 완성 영상 + 바로 아래 단순 피드백 재작업 (EP01 동일 심플 UI) ─────────────────
+    # ───────────────── ④ 1~8단계 영상 제작 현황 + 완성 영상 + 단순 피드백 재작업 (EP01 동일 구성) ─────────────────
     st_list = S.get_stages_state(ep)
     any_running = any(x["state"] == "running" for x in st_list)
     err_stage = next((x for x in st_list if x["state"] == "error"), None)
     has_err = err_stage is not None
+    done_cnt = sum(1 for x in st_list if x["state"] == "done")
     running_stage = next((x for x in st_list if x["state"] == "running"), None)
+    pct_overall = int(round((done_cnt + (0.5 if running_stage else 0.0)) / 8.0 * 100))
     bars = "".join(
         "<i id='pbar_%d' class='%s'></i>" % (
             x["num"],
@@ -1680,6 +1682,43 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         )
         for x in st_list
     )
+
+    st_badge_map = {
+        "done": ("✓ 완료", "ok"),
+        "running": ("⏳ 현재 진행 중", "wait"),
+        "waiting": ("⏸ 순서 대기", "unk"),
+        "not_ready": ("🔒 앞 단계 대기", "unk"),
+        "error": ("⚠ 확인 필요", "err"),
+    }
+    stage_rows_html = []
+    for x in st_list:
+        b_txt, b_cls = st_badge_map.get(x["state"], ("대기", "unk"))
+        is_run = (x["state"] == "running")
+        is_err = (x["state"] == "error")
+        row_bg = "#1b2414" if is_run else ("#261518" if is_err else ("#121b16" if x["state"] == "done" else "var(--bg-input)"))
+        row_bd = "var(--accent)" if is_run else ("#e05252" if is_err else ("#1f5c38" if x["state"] == "done" else "var(--bd-subtle)"))
+        log_open = "open" if (is_run or is_err) else ""
+        stage_rows_html.append(f"""
+        <div id="st_card_{x['num']}" style="padding:11px 14px;background:{row_bg};border:1.5px solid {row_bd};border-radius:10px;margin:6px 0">
+          <div class="row" style="justify-content:space-between;gap:10px">
+            <div style="flex:1;min-width:220px">
+              <div class="row" style="gap:8px">
+                <span id="st_bd_{x['num']}" class="status-chip {b_cls}">{esc(b_txt)}</span>
+                <b style="font-size:14.5px;color:var(--tx-primary)">{esc(x['title'])}</b>
+              </div>
+              <div id="st_msg_{x['num']}" style="color:{'var(--accent)' if is_run else 'var(--tx-secondary)'};font-size:13px;margin-top:4px;font-weight:{'700' if is_run else '500'}">{esc(x['msg'])}</div>
+            </div>
+            <div class="row" style="gap:6px">
+              <button type="button" class="sm" style="font-size:12.5px;min-height:32px" onclick="runStageOnly('{esc(ep)}',{x['num']})">이 단계만 실행</button>
+              <button type="button" class="pri sm" style="font-size:12.5px;min-height:32px" onclick="runFromStage('{esc(ep)}',{x['num']})">▶ {x['num']}단계부터 순서대로</button>
+            </div>
+          </div>
+          <details id="st_det_{x['num']}" style="margin-top:5px" {log_open}>
+            <summary style="font-size:12px;min-height:22px;padding:2px 0;color:var(--tx-muted);cursor:pointer">실시간 작업 로그 보기</summary>
+            <pre id="st_log_{x['num']}" style="margin-top:6px;padding:10px;background:#0b0d11;border:1px solid var(--bd-subtle);border-radius:8px;font-size:12px;line-height:1.5;max-height:140px;overflow:auto;white-space:pre-wrap;color:#cfd6e4">{esc(x.get('log_tail') or '아직 실행 로그가 없습니다.')}</pre>
+          </details>
+        </div>
+        """)
 
     acfg = C.get_automation_config()
     auto_edit_js = "true" if acfg.get("auto_edit_on_confirm", True) else "false"
@@ -1693,22 +1732,23 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     poster_attr = f'poster="{poster_url}"' if (s["has_thumb"] or (C.ep_dir(ep) / poster_file).exists()) else ""
 
     if any_running:
-        run_msg = running_stage["msg"] if running_stage else "영상을 작업하고 있습니다..."
+        run_msg = f"{running_stage['num']}단계 진행 중: {running_stage['msg']}" if running_stage else "영상을 작업하고 있습니다..."
         live_progress_html = f"""
         <div id="rework_live_box" style="margin-top:12px;margin-bottom:14px;padding:12px 16px;background:rgba(212,242,90,.07);border:1px solid rgba(212,242,90,.35);border-radius:10px">
-          <div id="prod_live_banner" style="font-size:14.5px;font-weight:700;color:var(--accent)">작업 진행 중: {esc(run_msg)}</div>
-          <div class="muted" style="font-size:12.5px;margin-top:2px">완료되면 아래 완성 영상이 자동으로 반영됩니다.</div>
+          <div id="prod_live_banner" style="font-size:14.5px;font-weight:700;color:var(--accent)">🔄 {esc(run_msg)} ({done_cnt}/8단계 · {pct_overall}%)</div>
+          <div class="muted" style="font-size:12.5px;margin-top:2px">1~8단계 완료 즉시 이 자리에 완성 영상 플레이어와 피드백 입력창이 열립니다.</div>
           <div class="steps">{bars}</div>
         </div>
         """
     elif has_err:
         live_progress_html = f"""
         <div id="rework_err_box" style="margin-top:12px;margin-bottom:14px;padding:10px 14px;background:var(--dan-bg);border:1px solid var(--dan-bd);border-radius:10px">
-          <div style="font-size:13.5px;font-weight:700;color:var(--dan-tx)">작업 확인 필요: {esc(err_stage.get('msg') or '오류가 발생했습니다.')}</div>
+          <div id="prod_live_banner" style="font-size:13.5px;font-weight:700;color:var(--dan-tx)">⚠ 작업 확인 필요: {esc(err_stage.get('msg') or '오류가 발생했습니다.')}</div>
+          <div class="steps">{bars}</div>
         </div>
         """
     else:
-        live_progress_html = ""
+        live_progress_html = f"<div class='steps' style='margin-top:10px;margin-bottom:12px'>{bars}</div>" if not s["has_final"] else ""
 
     efbs_map = meta.get("edit_feedbacks") or {}
     latest_fb = efbs_map.get("latest") or ""
@@ -1720,6 +1760,13 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     )
 
     all_pre_ok = bool(c_title and c_thumb and c_script)
+    stages_open_attr = "open" if (not s["has_final"] or any_running or has_err) else ""
+    stages_board_html = f"""
+    <details class="sub-drawer" style="margin-top:12px" {stages_open_attr}>
+      <summary id="prod_stages_sum">📋 1단계 → 8단계 영상 제작 진행 현황 ({done_cnt}/8단계 완료 · {pct_overall}%)</summary>
+      <div class="in">{"".join(stage_rows_html)}</div>
+    </details>
+    """
 
     if s["has_final"]:
         final_p = C.ep_dir(ep) / "final.mp4"
@@ -1731,7 +1778,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
             <div class="row" style="gap:10px">
               <span class="step-num ok">04</span>
               <h2 class="sec-heading">완성 영상</h2>
-              <span class="status-chip ok">{esc(dur_ko or '1080p')} · {sz_mb:.1f} MB · {esc(mt_ko)}</span>
+              <span id="prod_top_status" class="status-chip ok">{esc(dur_ko or '1080p')} · {sz_mb:.1f} MB · {esc(mt_ko)}</span>
             </div>
             <div class="row" style="gap:6px">
               <button type="button" class="ghost" onclick="toast('바탕화면에 대본·요약본을 저장합니다...');api(P+'/api/ep/export_desktop',{{ep:'{esc(ep)}'}})">바탕화면 저장</button>
@@ -1749,6 +1796,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
               {"재작업 진행 중..." if any_running else "피드백으로 재작업하기"}
             </button>
           </div>
+          {stages_board_html}
         </div>
         """
     else:
@@ -1758,15 +1806,19 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
             <div class="row" style="gap:10px">
               <span class="step-num {'cur' if all_pre_ok else ''}">04</span>
               <div>
-                <h2 class="sec-heading">완성 영상</h2>
-                <div class="muted" style="font-size:13.5px;margin-top:2px">제목·썸네일·대본을 확정하면 이 자리에서 전체 영상을 제작하고 바로 미리볼 수 있습니다.</div>
+                <div class="row" style="gap:8px">
+                  <h2 class="sec-heading">영상 제작 · 완성 영상</h2>
+                  <span id="prod_top_status" class="status-chip {'wait' if any_running else ('err' if has_err else 'unk')}">{done_cnt}/8단계 ({pct_overall}%)</span>
+                </div>
+                <div class="muted" style="font-size:13.5px;margin-top:2px">제목·썸네일·대본을 확정하면 1단계부터 8단계까지 순서대로 제작되어 완성 영상이 열립니다.</div>
               </div>
             </div>
             <button type="button" id="btn_run_all_main" class="pri" style="min-height:44px;font-size:15px;padding:0 22px" {"disabled" if (any_running or not all_pre_ok) else ""} onclick="startFullOrderedProduce('{esc(ep)}')">
-              {"영상 제작 중..." if any_running else ("영상 제작 시작" if all_pre_ok else ("제목·썸네일 확정 후 제작 가능" if c_script else "제목·썸네일·대본 확정 후 제작 가능"))}
+              {"⏳ 영상 제작 중..." if any_running else ("1~8단계 영상 제작 시작" if all_pre_ok else ("제목·썸네일 확정 후 제작 가능" if c_script else "제목·썸네일·대본 확정 후 제작 가능"))}
             </button>
           </div>
           {live_progress_html}
+          {stages_board_html}
         </div>
         """
 
@@ -2068,6 +2120,18 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
       }});
     }}
 
+    function runStageOnly(ep, num){{
+      api(P+'/api/stage/run', {{ep:ep, num:num}}, null).then(function(j){{
+        if(j && j.ok){{ window._prodWasRunning = true; safeReload(); }}
+      }});
+    }}
+
+    function runFromStage(ep, startNum){{
+      api(P+'/api/stage/run_all', {{ep:ep, start_num:startNum, auto_upload:false, upload_privacy:'{esc(acfg.get('auto_upload_privacy','unlisted'))}'}}, null).then(function(j){{
+        if(j && j.ok){{ window._prodWasRunning = true; safeReload(); }}
+      }});
+    }}
+
     function submitReworkFeedback(ep){{
       var el = document.getElementById('re_fb_txt');
       var fb = el ? el.value.trim() : '';
@@ -2100,18 +2164,40 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         var d = await r.json();
         if(!d || !d.ok) return;
         var stList = d.stages || [];
-        var runStage = null, errStage = null;
+        var doneCnt = 0, runStage = null, errStage = null;
+        var badgeMap = {{
+          'done': ['✓ 완료', 'status-chip ok', '#121b16', '#1f5c38', 'var(--tx-secondary)'],
+          'running': ['⏳ 현재 진행 중', 'status-chip wait', '#1b2414', 'var(--accent)', 'var(--accent)'],
+          'waiting': ['⏸ 순서 대기', 'status-chip unk', 'var(--bg-input)', 'var(--bd-subtle)', 'var(--tx-secondary)'],
+          'not_ready': ['🔒 앞 단계 대기', 'status-chip unk', 'var(--bg-input)', 'var(--bd-subtle)', 'var(--tx-muted)'],
+          'error': ['⚠ 확인 필요', 'status-chip err', '#261518', '#e05252', 'var(--dan-tx)']
+        }};
         stList.forEach(function(x){{
+          if(x.state === 'done') doneCnt++;
           if(x.state === 'running') runStage = x;
           if(x.state === 'error') errStage = x;
           var pb = document.getElementById('pbar_'+x.num);
           if(pb) pb.className = x.state==='done' ? 'on' : (x.state==='running' ? 'cur' : (x.state==='error' ? 'err' : ''));
+          var info = badgeMap[x.state] || badgeMap['waiting'];
+          var bd = document.getElementById('st_bd_'+x.num);
+          if(bd){{ bd.textContent = info[0]; bd.className = info[1]; }}
+          var card = document.getElementById('st_card_'+x.num);
+          if(card){{ card.style.background = info[2]; card.style.borderColor = info[3]; }}
+          var msg = document.getElementById('st_msg_'+x.num);
+          if(msg){{ msg.textContent = x.msg || ''; msg.style.color = info[4]; msg.style.fontWeight = x.state==='running' ? '700' : '500'; }}
+          var lg = document.getElementById('st_log_'+x.num);
+          if(lg && x.log_tail){{ lg.textContent = x.log_tail; lg.scrollTop = lg.scrollHeight; }}
+          var det = document.getElementById('st_det_'+x.num);
+          if(det && (x.state === 'running' || x.state === 'error')) det.open = true;
         }});
+        var pct = Math.round(((doneCnt + (runStage ? 0.5 : 0)) / 8.0) * 100);
+        var sumEl = document.getElementById('prod_stages_sum');
+        if(sumEl) sumEl.textContent = '📋 1단계 → 8단계 영상 제작 진행 현황 (' + doneCnt + '/8단계 완료 · ' + pct + '%)';
         var ban = document.getElementById('prod_live_banner');
         if(ban){{
           ban.textContent = runStage
-            ? ('작업 진행 중: ' + (runStage.msg || ''))
-            : (errStage ? ('⚠ 오류 발생: ' + (errStage.msg || '')) : '✅ 재작업이 완료되었습니다!');
+            ? ('🔄 ' + runStage.num + '단계 진행 중: ' + (runStage.msg || '') + ' (' + doneCnt + '/8단계 · ' + pct + '%)')
+            : (errStage ? ('⚠ 오류 발생: ' + (errStage.msg || '')) : '✅ 8단계 전체 완료!');
           ban.style.color = runStage ? 'var(--accent)' : (errStage ? 'var(--dan-tx)' : 'var(--ok-tx)');
         }}
         var nowHasFinal = !!(d.summary && d.summary.has_final);

@@ -171,7 +171,6 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
             'id="re_broll_ratio"',
             'id="re_sub_sz"',
             'id="re_bgm_vol"',
-            "1단계 → 8단계 순차 제작 실시간 현황",
         )
         for ep_name in ("ep01", "ep02"):
             html = SRV.render_produce(ep_name)
@@ -181,6 +180,9 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
                 'id="btn_sec_cfm_0"',
                 "💬 부분 피드백 재작업",
                 "✏ 직접 수정",
+                "1단계 → 8단계 영상 제작 진행 현황",
+                'id="st_card_1"',
+                'id="st_card_8"',
                 "submitReworkFeedback(",
             )
             for tok in must_have_tokens:
