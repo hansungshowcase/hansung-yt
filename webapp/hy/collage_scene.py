@@ -123,33 +123,52 @@ def _extract_scene_callouts(lines, max_items=3):
 
 
 def _detect_explain_mode(text):
-    """자막 1줄의 문맥에 정확히 일치하는 손그림 설명 모션만 반환한다 (오발동 차단)."""
+    """자막 1줄의 문맥에 정확히 일치하는 전용 설명 도해 모드를 반환한다."""
     t = text or ""
-    # 소개·예고 문장처럼 둘 다 나열하는 줄은 제외
     if re.search(r"오픈형.*미닫이|미닫이.*오픈형|내치형.*외치형|외치형.*내치형", t):
         return None
-    # 견적·총액 문맥 최우선 (예: "외치형 배관비까지 다 합친 최종 총액")
     if re.search(r"부가세|운송비|안착비|안착\s*인건비|최종\s*총액|총액으로", t):
         return "quote_stamps"
     if re.search(r"에어커튼|앞유리.*없|찬 바람 막|바람 막이 깨|오픈형은|오픈형으로", t):
         return "air_open"
-    # 주백색("차가운 하얀빛과 노란빛의 중간")을 주광색보다 먼저 판별
+    if re.search(r"단별\s*LED|아랫단|그늘|선반\s*아래|세로\s*LED", t):
+        return "led_shadow"
     if re.search(r"주백색|4000", t):
         return "light_4000"
     if re.search(r"전구색|2700|3000", t):
         return "light_3000"
     if re.search(r"주광색|6000|6500", t):
         return "light_6500"
-    # 내치형("배관 공사 없이 코드만")을 외치형보다 먼저 판별
+    if re.search(r"배수|증발\s*접시|물\s*빠지", t):
+        return "drain"
+    if re.search(r"폭염|7.*8월|고장.*반찬|1년\s*무상|콤프레셔|당일.*출동|수리망|호환\s*부품", t):
+        return "summer_as"
     if re.search(r"내치형|더운 바람|뜨거운 열기|열기가\s*실내|실내가\s*덥", t) and not re.search(r"350만|550만|가격|견적", t):
         return "heat_in"
     if re.search(r"외치형|실외기|바깥으로\s*빼", t) and not re.search(r"350만|550만|가격|견적", t):
         return "heat_out"
     if re.search(r"미닫이는|앞문형\s*미닫이|보온병|유리문이|자동\s*닫힘|앞유리.*막", t):
         return "air_closed"
-    if re.search(r"기성\s*규격|문\s*폭|줄자|1200|1500|1800|2400|한\s*자가\s*약", t) and not re.search(r"350만|550만|견적|가격", t):
+    if re.search(r"출입문\s*폭|문\s*폭|통유리|사다리차|반입|가로만\s*재", t):
+        return "door_fit"
+    if re.search(r"기성\s*규격|줄자|1200|1500|1800|2400|한\s*자가\s*약", t) and not re.search(r"350만|550만|견적|가격", t):
         return "ruler_dim"
     return None
+
+
+EXPLAIN_CARD_FILES = {
+    "air_open": "exp_air_open.png",
+    "air_closed": "exp_air_closed.png",
+    "door_fit": "exp_door_fit.png",
+    "light_6500": "exp_light_compare.png",
+    "light_4000": "exp_light_compare.png",
+    "light_3000": "exp_light_compare.png",
+    "led_shadow": "exp_led_shadow.png",
+    "heat_in": "exp_heat_inout.png",
+    "heat_out": "exp_heat_inout.png",
+    "drain": "exp_drain_compare.png",
+    "summer_as": "exp_summer_as.png",
+}
 
 
 def _preferred_key_for_explain(mode, show_ids, lex_ok):
@@ -420,65 +439,85 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
                     exp_mode, exp_j = m_ln, lj
                     break
         pref_k = _preferred_key_for_explain(exp_mode, show_ids, lex_ok) if exp_mode else None
+        exp_cards = assets.get("explain_cards") or {}
+        has_exp_card = bool(exp_mode and exp_mode in exp_cards)
 
-        if kind == "hero":
-            k0 = pref_k or first_key(0)
-            main = add(0, "cutout", HERO_SLOTS[0], k0)
-            small = None
-            if n > 1:
-                k = _secondary_key_for_explain(exp_mode, used, show_ids, lex_ok) or pick(lines[1]["text"], used)
-                if k:
-                    small = add(1, "cutout", HERO_SLOTS[1], k)
-            if exp_mode and main is not None:
+        if kind in ("hero", "row3") and has_exp_card:
+            # 1장면 = 1전용 도해: 뜬금없는 보조 그림(온도계 2개·공구함 겹침) 완전 차단!
+            ei_ec = add(0, "explain_card", [960, 495, 1340, 680])
+            events[ei_ec]["mode"] = exp_mode
+            events[ei_ec]["card_path"] = exp_cards[exp_mode]
+            events[ei_ec]["hl_t"] = ev_t(exp_j)
+        elif kind == "hero":
+            if exp_mode in ("ruler_dim", "quote_stamps"):
+                # 치수·견적 도해는 좌측에 주연 오브젝트 1개만 깔끔하게 배치(우측은 비례 막대/덧셈 스택 전용, 겹침 0건)
+                k0 = pref_k or first_key(0)
+                main = add(0, "cutout", [520, 505, 680, 540], k0)
                 ei_exp = add(exp_j, "explain", target=main)
                 events[ei_exp]["mode"] = exp_mode
-                if small is not None:
-                    events[ei_exp]["extra_target"] = small
             else:
-                # 전용 도해가 없는 장면에도 자막 발화 시각에 맞춰 핵심 설명 콜아웃(수치·키워드·화살표)을 쌓아 빈 장면을 없앤다
-                c_items = _extract_scene_callouts(lines, max_items=3)
-                if c_items:
-                    ei_c = add(c_items[0]["j"], "callout", target=main)
-                    events[ei_c]["chips"] = [
-                        {"t": ev_t(ci["j"]), "label": ci["label"], "fill": ci["fill"], "fg": ci["fg"]}
-                        for ci in c_items
-                    ]
-                elif n > 2:
-                    k = pick(lines[2]["text"], used)
-                    if k and main is not None:
-                        add(2, "swap", HERO_SLOTS[0], k, target=main)
-            if n > 3 and not exp_mode and not any(e["kind"] == "callout" for e in events):
-                add(3, "circle", target=small if small is not None else main)
-        elif kind == "row3":
-            ids = []
-            for j in range(min(3, n)):
-                if j == 0:
-                    k = pref_k or first_key(0)
-                elif j == 1:
-                    k = _secondary_key_for_explain(exp_mode, used, show_ids, lex_ok) or pick(lines[j]["text"], used)
+                k0 = pref_k or first_key(0)
+                main = add(0, "cutout", HERO_SLOTS[0], k0)
+                small = None
+                if n > 1:
+                    k = _secondary_key_for_explain(exp_mode, used, show_ids, lex_ok) or pick(lines[1]["text"], used)
+                    if k:
+                        small = add(1, "cutout", HERO_SLOTS[1], k)
+                if exp_mode and main is not None:
+                    ei_exp = add(exp_j, "explain", target=main)
+                    events[ei_exp]["mode"] = exp_mode
+                    if small is not None:
+                        events[ei_exp]["extra_target"] = small
                 else:
-                    k = pick(lines[j]["text"], used)
-                if k:
-                    ids.append(add(j, "cutout", ROW_SLOTS[j], k))
-            if exp_mode and ids:
-                ei_exp = add(exp_j, "explain", target=ids[0])
+                    c_items = _extract_scene_callouts(lines, max_items=3)
+                    if c_items:
+                        ei_c = add(c_items[0]["j"], "callout", target=main)
+                        events[ei_c]["chips"] = [
+                            {"t": ev_t(ci["j"]), "label": ci["label"], "fill": ci["fill"], "fg": ci["fg"]}
+                            for ci in c_items
+                        ]
+                    elif n > 2:
+                        k = pick(lines[2]["text"], used)
+                        if k and main is not None:
+                            add(2, "swap", HERO_SLOTS[0], k, target=main)
+                if n > 3 and not exp_mode and not any(e["kind"] == "callout" for e in events):
+                    add(3, "circle", target=small if small is not None else main)
+        elif kind == "row3":
+            if exp_mode in ("ruler_dim", "quote_stamps"):
+                k0 = pref_k or first_key(0)
+                main = add(0, "cutout", [520, 505, 680, 540], k0)
+                ei_exp = add(exp_j, "explain", target=main)
                 events[ei_exp]["mode"] = exp_mode
-                if len(ids) > 1:
-                    events[ei_exp]["extra_target"] = ids[1]
             else:
-                c_items = _extract_scene_callouts(lines, max_items=2)
-                if c_items and ids:
-                    ei_c = add(c_items[0]["j"], "callout", target=ids[0])
-                    events[ei_c]["chips"] = [
-                        {"t": ev_t(ci["j"]), "label": ci["label"], "fill": ci["fill"], "fg": ci["fg"]}
-                        for ci in c_items
-                    ]
-            if n > 3:
-                add(3, "linedots")
-            if n > 4 and ids and not exp_mode and not any(e["kind"] == "callout" for e in events):
-                want = lex_match(lines[4]["text"])
-                tgt = next((i for i in ids if events[i].get("key") == "lex:" + str(want)), ids[0])
-                add(4, "circle", target=tgt)
+                ids = []
+                for j in range(min(3, n)):
+                    if j == 0:
+                        k = pref_k or first_key(0)
+                    elif j == 1:
+                        k = _secondary_key_for_explain(exp_mode, used, show_ids, lex_ok) or pick(lines[j]["text"], used)
+                    else:
+                        k = pick(lines[j]["text"], used)
+                    if k:
+                        ids.append(add(j, "cutout", ROW_SLOTS[j], k))
+                if exp_mode and ids:
+                    ei_exp = add(exp_j, "explain", target=ids[0])
+                    events[ei_exp]["mode"] = exp_mode
+                    if len(ids) > 1:
+                        events[ei_exp]["extra_target"] = ids[1]
+                else:
+                    c_items = _extract_scene_callouts(lines, max_items=2)
+                    if c_items and ids:
+                        ei_c = add(c_items[0]["j"], "callout", target=ids[0])
+                        events[ei_c]["chips"] = [
+                            {"t": ev_t(ci["j"]), "label": ci["label"], "fill": ci["fill"], "fg": ci["fg"]}
+                            for ci in c_items
+                        ]
+                if n > 3:
+                    add(3, "linedots")
+                if n > 4 and ids and not exp_mode and not any(e["kind"] == "callout" for e in events):
+                    want = lex_match(lines[4]["text"])
+                    tgt = next((i for i in ids if events[i].get("key") == "lex:" + str(want)), ids[0])
+                    add(4, "circle", target=tgt)
         elif kind == "video":
             clips = assets["clips"]
             clip = clips[clip_n % len(clips)]
@@ -1102,8 +1141,15 @@ def ensure_cutouts(ep, sections, log):
             lv = [ldir / f"light_v{v}.png" for v in range(3)]
             if all(p.exists() for p in lv):
                 lex["light"] = [str(p) for p in lv]
-        log(f"전용 빈티지 콜라주 에셋 로드 완료 (쇼케이스 {len(show)}종 · 사물 {len(lex)}키)")
-        return {"show": show, "lex": lex}
+        ec_dir = w / "explain_cards"
+        explain_cards = {}
+        if ec_dir.exists():
+            for mk, fname in EXPLAIN_CARD_FILES.items():
+                fp = ec_dir / fname
+                if fp.exists():
+                    explain_cards[mk] = str(fp)
+        log(f"전용 빈티지 콜라주 에셋 로드 완료 (쇼케이스 {len(show)}종 · 사물 {len(lex)}키 · 전용도해 {len(explain_cards)}종)")
+        return {"show": show, "lex": lex, "explain_cards": explain_cards}
 
     sess = [None]
 
@@ -1262,6 +1308,63 @@ def _has_shapes(scene):
     return scene is None or scene["type"] not in ("summary", "row3")
 
 
+def _make_explain_card_layers(card_path, bw=1340, bh=680):
+    """전용 설명 일러스트를 @thedalbee 거친 산호+크림 스티커 프레임(3변형 boil)으로 감싼다."""
+    im = Image.open(card_path).convert("RGB")
+    im = K.cover_crop(im, bw, bh, 0.5, 0.5)
+    pad = 28
+    out = []
+    for v in range(3):
+        rr = random.Random(140 + v)
+        lay = Image.new("RGBA", (bw + pad * 2, bh + pad * 2), (0, 0, 0, 0))
+        d = ImageDraw.Draw(lay)
+        for off, col in ((22, CORAL), (14, PAPER_WHITE)):
+            x0, y0, x1, y1 = pad - off, pad - off, pad + bw + off, pad + bh + off
+            pts = []
+            for ax, ay, bx, by in ((x0, y0, x1, y0), (x1, y0, x1, y1), (x1, y1, x0, y1), (x0, y1, x0, y0)):
+                for i in range(18):
+                    pts.append((ax + (bx - ax) * i / 18 + rr.uniform(-3.5, 3.5),
+                                ay + (by - ay) * i / 18 + rr.uniform(-3.5, 3.5)))
+            d.polygon(pts, fill=col + (255,))
+        lay.paste(im, (pad, pad))
+        out.append(lay)
+    return out
+
+
+EXPLAIN_CARD_LABELS = {
+    "air_open": ("오픈형 에어커튼 · 맞바람 닿으면 냉기 유출 ↓", CORAL, PAPER_WHITE, None),
+    "air_closed": ("앞문 미닫이 · 유리문이 2°C~5°C 냉기 밀폐 ✓", TEAL, PAPER_WHITE, None),
+    "door_fit": ("출입문 폭(850~900mm) · 반입 실측 필수!", CORAL, PAPER_WHITE, None),
+    "light_6500": ("① 6500K 주광색 · 밀키트·샐러드 (김치 창백 주의)", BLUE, PAPER_WHITE, (0, 3)),
+    "light_4000": ("② 4000K 주백색 · 종합 반찬가게 표준 ★", YELLOW, INK, (1, 3)),
+    "light_3000": ("③ 3000K 전구색 · 전·튀김·구이 노릇함 ↑", CORAL, PAPER_WHITE, (2, 3)),
+    "led_shadow": ("상단 1줄 그늘 (X)   vs   선반별·세로 LED (O)", YELLOW, INK, None),
+    "heat_in": ("내치형 · 하단 열기 38°C↑ 실내 방출 (에어컨 무력화)", CORAL, PAPER_WHITE, (0, 2)),
+    "heat_out": ("외치형 · 구리 배관으로 열기 외부 배출 (10~15평 추천 ✓)", TEAL, PAPER_WHITE, (1, 2)),
+    "drain": ("자동 증발접시(배수관 X)   vs   바닥 배수관 직결", BLUE, PAPER_WHITE, None),
+    "summer_as": ("폭염 고장·반찬 폐기 (X)   vs   당일 A/S·국산 부품 (O)", CORAL, PAPER_WHITE, None),
+}
+
+
+def draw_explain_card_callout(canvas, mode, card_xy, bw, bh, bg, elapsed):
+    """전용 설명 일러스트 위에 찢어진 색종이 제목 + 해당 비교 열(2열/3열) 강조 테두리를 그린다."""
+    cx, cy = card_xy
+    x0, y0 = cx - bw // 2, cy - bh // 2
+    lbl, bf, bt, col_spec = EXPLAIN_CARD_LABELS.get(mode, ("", YELLOW, INK, None))
+    ov = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    if col_spec:
+        ci, cn = col_spec
+        cw = bw / cn
+        hx0, hx1 = x0 + ci * cw + 12, x0 + (ci + 1) * cw - 12
+        hy0, hy1 = y0 + 12, y0 + bh - 12
+        hl_col = (242, 210, 31, 245) if bf != CORAL else (232, 80, 58, 245)
+        d.rounded_rectangle((hx0, hy0, hx1, hy1), radius=14, outline=hl_col, width=12)
+    if lbl:
+        _hand_tag(ov, cx, max(82, y0 - 44), lbl, bf, bt, angle=0, font_size=42)
+    canvas.paste(ov, (0, 0), ov)
+
+
 def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None, photos=None, bgs=None):
     """상태 프레임을 그린다. only_states 가 있으면 그 상태 번호의 PIL 이미지 목록을, 아니면 out_mp4 를 만든다."""
     bgs = bgs if bgs is not None else {}
@@ -1292,6 +1395,11 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
                     continue
                 it["imgs"] = [_fit(im, e["slot"]) for im in stickers(e["key"])]
                 it["xy"] = (e["slot"][0], e["slot"][1])
+            elif e["kind"] == "explain_card":
+                cx, cy, bw, bh = e["slot"]
+                it["imgs"] = _make_explain_card_layers(e["card_path"], bw, bh)
+                it["xy"] = (cx, cy)
+                it["card_wh"] = (bw, bh)
             elif e["kind"] == "typo_big":
                 x0, y0, x1, y1 = TYPO_BIG_BOX
                 im = make_collage_typo(e["text"], x1 - x0, y1 - y0, photos or [],
@@ -1330,7 +1438,7 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
         built.append((items, win, ld))
 
     total = max(1, int(math.ceil(plan["seg_dur"] * STATE_FPS - 1e-6)))
-    order = {"linedots": 0, "typo_big": 1, "cutout": 3, "swap": 3, "typo_sub": 4, "explain": 5, "callout": 5, "circle": 6}
+    order = {"linedots": 0, "typo_big": 1, "explain_card": 2, "cutout": 3, "swap": 3, "typo_sub": 4, "explain": 5, "callout": 5, "circle": 6}
 
     def state(n):
         """(서명, 그리기 함수)"""
@@ -1388,6 +1496,9 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
                     if key not in i["frames"]:
                         i["frames"][key] = _faded(i["imgs"][boil], ENTER_ALPHA[step], ENTER_SCALE[step])
                     _blit(cv, i["frames"][key], i["xy"][0], i["xy"][1] + dy)
+                    if i["kind"] == "explain_card":
+                        bw_c, bh_c = i["card_wh"]
+                        draw_explain_card_callout(cv, i.get("mode"), i["xy"], bw_c, bh_c, sc["bg"], max(0.0, t - i.get("hl_t", i["t"])))
                 elif i["kind"] == "explain":
                     tgt = next((d for d in draw if d[0]["ei"] == i.get("target")), None)
                     if tgt and "imgs" in tgt[0]:
