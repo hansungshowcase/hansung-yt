@@ -641,44 +641,54 @@ def _dashed_curve(draw, pts, color, width=9, dash=2, gap=1, phase=0):
             draw.line([pts[i], pts[i + 1]], fill=color, width=width)
 
 
+_TAG_CACHE = {}
+
+
 def _hand_tag(canvas, cx, cy, label, fill_col, text_col=INK, angle=0, font_size=40):
-    """손그림 콜라주 스타일 뱃지 (큼직하고 한눈에 읽히는 종이 스티커 감성)."""
-    f = _font(font_size)
-    bb = f.getbbox(label)
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    pw, ph = tw + 48, th + 28
-    tag = Image.new("RGBA", (pw + 14, ph + 14), (0, 0, 0, 0))
-    d = ImageDraw.Draw(tag)
-    d.rounded_rectangle((8, 8, pw + 8, ph + 8), radius=16, fill=INK + (255,))
-    d.rounded_rectangle((2, 2, pw + 2, ph + 2), radius=16, fill=tuple(fill_col) + (252,), outline=INK + (255,), width=5)
-    d.text((26 - bb[0], 16 - bb[1]), label, font=f, fill=tuple(text_col) + (255,))
-    if angle:
-        tag = tag.rotate(angle, resample=Image.BICUBIC, expand=True)
+    """@thedalbee 종이 콜라주 스타일 찢어진 색종이 라벨 (웹 UI 둥근 버튼 제거, 캐시 적용)."""
+    ck = (label, tuple(fill_col), tuple(text_col), int(angle), int(font_size))
+    tag = _TAG_CACHE.get(ck)
+    if tag is None:
+        f = _font(font_size)
+        bb = f.getbbox(label)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        pw, ph = tw + 56, th + 34
+        seed_val = (abs(hash(label)) % 900) + 17
+        tag = K.torn_shape(pw, ph, tuple(fill_col), seed=seed_val, rough=6)
+        d = ImageDraw.Draw(tag)
+        d.text((28 - bb[0], 17 - bb[1]), label, font=f, fill=tuple(text_col) + (255,))
+        if angle:
+            tag = tag.rotate(angle, resample=Image.BICUBIC, expand=True)
+        _TAG_CACHE[ck] = tag
     px = max(16, min(W - tag.width - 16, int(cx - tag.width / 2)))
     py = max(16, min(H - 170 - tag.height, int(cy - tag.height / 2)))
     canvas.paste(tag, (px, py), tag)
 
 
+def _draw_x_mark(draw, cx, cy, r=24, color=CORAL + (250,), width=9):
+    draw.line([(cx - r, cy - r), (cx + r, cy + r)], fill=color, width=width)
+    draw.line([(cx + r, cy - r), (cx - r, cy + r)], fill=color, width=width)
+
+
 def draw_callout_overlay(canvas, chips, t, bg, phase):
-    """일반 장면에서 자막 발화 시각에 맞춰 큼직한 콜라주 핵심 키워드·수치·화살표를 순차 누적한다."""
+    """일반 장면에서 자막 발화 시각에 맞춰 찢어진 색종이 핵심 키워드·수치·손그림 화살표를 순차 누적한다."""
     active = [c for c in chips if t >= c["t"] - 1e-6]
     if not active:
         return
     ov = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
-    ink_a = (250, 247, 240, 230) if bg == "olive" else (21, 21, 21, 225)
-    # 1~2개면 상단 중앙·우측에 큼직하게, 3개면 우측 세로 스텝(화살표 연결)으로 배치
+    ink_a = (250, 247, 240, 235) if bg == "olive" else (21, 21, 21, 230)
     if len(chips) >= 3:
-        xs, y0, dy = 1480, 210, 155
+        xs, y0, dy = 1470, 200, 160
         for idx, c in enumerate(active):
             cy = y0 + idx * dy
             if idx > 0:
-                py = y0 + (idx - 1) * dy + 52
-                d.line([(xs, py), (xs, cy - 52)], fill=ink_a, width=7)
-                _arrow_head(d, (xs, py), (xs, cy - 52), ink_a, size=18, width=6)
+                py = y0 + (idx - 1) * dy + 54
+                d.line([(xs, py), (xs, cy - 54)], fill=ink_a, width=8)
+                _arrow_head(d, (xs, py), (xs, cy - 54), ink_a, size=20, width=7)
             _hand_tag(ov, xs, cy, c["label"], c["fill"], c["fg"], angle=(-2 if idx % 2 == 0 else 2), font_size=38)
     else:
-        slots = [(960, 128), (1460, 255)]
+        slots = [(960, 126), (1460, 250)]
         for idx, c in enumerate(active):
             sx, sy = slots[idx % len(slots)]
             _hand_tag(ov, sx, sy, c["label"], c["fill"], c["fg"], angle=(-2 if idx == 0 else 2), font_size=44)
@@ -686,69 +696,76 @@ def draw_callout_overlay(canvas, chips, t, bg, phase):
 
 
 def draw_explain_overlay(canvas, mode, box, bg, phase, elapsed, extra_box=None, seed=3):
-    """종이 콜라주 오브젝트 바로 위에 얹는 큼직하고 직관적인 손그림 설명 도식 6종."""
+    """@thedalbee 종이 콜라주 오브젝트 위에 얹는 초구체 손그림 화살표·수치·비례 도해 6종."""
     x0, y0, x1, y1 = box
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     bw, bh = max(80.0, x1 - x0), max(80.0, y1 - y0)
     ov = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
-    ice = (95, 210, 255, 250) if bg == "olive" else (24, 128, 210, 250)
-    warm = (242, 78, 48, 250)
+    ice = (95, 215, 255, 255) if bg == "olive" else (20, 122, 208, 255)
+    warm = (242, 74, 44, 255)
     ink_a = (250, 247, 240, 240) if bg == "olive" else (21, 21, 21, 235)
     ph = int(phase)
 
     if mode == "air_open":
-        # 오픈형 에어커튼: 굵은 파란 냉기 폭포 5줄이 수직 낙하하다 바닥 앞쪽으로 새어 나감
+        # 오픈형 에어커튼: 굵은 파란 냉기 5줄이 수직 낙하하다 바닥 앞쪽으로 유출 + 빨간 맞바람 침투 + 충돌 X 마크
         for idx_a, fx in enumerate((-0.30, -0.15, 0.0, 0.15, 0.30)):
             sx = cx + bw * fx
             pts = []
             for k in range(16):
                 u = k / 15.0
-                px = sx + (bw * 0.28 * (u ** 2.0)) + 6 * math.sin(u * 8 + idx_a + ph * 0.6)
-                py = y0 + bh * 0.06 + bh * 0.96 * u
+                px = sx + (bw * 0.30 * (u ** 1.9)) + 7 * math.sin(u * 8 + idx_a + ph * 0.6)
+                py = y0 + bh * 0.05 + bh * 0.98 * u
                 pts.append((px, py))
-            _dashed_curve(d, pts, ice, width=11, dash=2, gap=1, phase=(ph + idx_a) % 3)
-            _arrow_head(d, pts[-3], pts[-1], ice, size=26, width=9)
+            _dashed_curve(d, pts, ice, width=12, dash=2, gap=1, phase=(ph + idx_a) % 3)
+            _arrow_head(d, pts[-3], pts[-1], ice, size=28, width=10)
         for idx_w, fy in enumerate((0.26, 0.50, 0.72)):
             sy = y0 + bh * fy
-            pts = [(x1 + 140 - k * 16, sy + 10 * math.sin(k * 0.9 + ph * 0.7 + idx_w)) for k in range(10)]
-            _dashed_curve(d, pts, warm, width=10, dash=2, gap=1, phase=ph % 3)
-            _arrow_head(d, pts[-2], pts[-1], warm, size=22, width=8)
-        _hand_tag(ov, cx, max(108, y0 - 30), "에어커튼 냉기 유출 ↓", CORAL, PAPER_WHITE, angle=-2, font_size=42)
-        if elapsed > 0.6:
-            _hand_tag(ov, min(W - 260, x1 + 230), cy - 90, "맞바람 → 전기요금 ↑", YELLOW, INK, angle=2, font_size=36)
+            pts = [(x1 + 170 - k * 19, sy + 11 * math.sin(k * 0.9 + ph * 0.7 + idx_w)) for k in range(10)]
+            _dashed_curve(d, pts, warm, width=11, dash=2, gap=1, phase=ph % 3)
+            _arrow_head(d, pts[-2], pts[-1], warm, size=24, width=9)
+            if idx_w == 1:
+                _draw_x_mark(d, x1 - 10, sy, r=26, color=warm, width=10)
+        _hand_tag(ov, cx, max(106, y0 - 34), "에어커튼 냉기 유출 ↓", CORAL, PAPER_WHITE, angle=-2, font_size=44)
+        if elapsed > 0.5:
+            _hand_tag(ov, min(W - 280, x1 + 260), cy - 110, "맞바람 침투 → 전기요금 ↑", YELLOW, INK, angle=2, font_size=36)
 
     elif mode == "air_closed":
-        # 앞문 미닫이: 굵은 유리문 방패선 + 내부 냉기 순환 루프 + 밀폐 효과 뱃지
-        d.line([(x1 - bw * 0.07, y0 + bh * 0.06), (x1 - bw * 0.07, y1 - bh * 0.10)], fill=ice, width=14)
+        # 앞문 미닫이: 굵은 청록 유리 방패선 + 바깥 빨간 외기가 유리에 튕겨 나가는 반사 화살표 + 내부 냉기 순환 루프
+        gx = x1 - bw * 0.06
+        d.line([(gx, y0 + bh * 0.05), (gx, y1 - bh * 0.08)], fill=ice, width=16)
+        # 바깥 열기가 유리문에 부딪혀 튕겨 나가는 반사 화살표 2개
+        for fy in (0.34, 0.62):
+            sy = y0 + bh * fy
+            bounce = [(gx + 155, sy - 26), (gx + 22, sy), (gx + 145, sy + 42)]
+            d.line(bounce, fill=warm, width=10, joint="curve")
+            _arrow_head(d, bounce[1], bounce[2], warm, size=22, width=8)
         rx, ry = bw * 0.28, bh * 0.25
-        pts = []
-        for k in range(24):
-            ang = (k / 24.0) * math.pi * 2 + ph * 0.35
-            pts.append((cx - bw * 0.05 + rx * math.cos(ang), cy - bh * 0.04 + ry * math.sin(ang)))
-        _dashed_curve(d, pts, ice, width=11, dash=3, gap=1, phase=ph % 4)
+        pts = [(cx - bw * 0.06 + rx * math.cos((k / 24.0) * math.pi * 2 + ph * 0.35),
+                cy - bh * 0.04 + ry * math.sin((k / 24.0) * math.pi * 2 + ph * 0.35)) for k in range(25)]
+        _dashed_curve(d, pts, ice, width=12, dash=3, gap=1, phase=ph % 4)
         _arrow_head(d, pts[4], pts[5], ice, size=24, width=9)
         _arrow_head(d, pts[16], pts[17], ice, size=24, width=9)
-        _hand_tag(ov, cx, max(108, y0 - 30), "앞유리 냉기 밀폐 ✓", TEAL, PAPER_WHITE, angle=2, font_size=42)
-        if elapsed > 0.6:
-            _hand_tag(ov, min(W - 260, x1 + 220), cy - 80, "2°C~5°C · 전기 절약", YELLOW, INK, angle=-2, font_size=36)
+        _hand_tag(ov, cx, max(106, y0 - 34), "앞유리 냉기 밀폐 ✓", TEAL, PAPER_WHITE, angle=2, font_size=44)
+        if elapsed > 0.5:
+            _hand_tag(ov, min(W - 280, x1 + 250), cy - 110, "2°C~5°C 유지 · 전기절약", YELLOW, INK, angle=-2, font_size=36)
 
     elif mode in ("light_6500", "light_4000", "light_3000"):
         cfg = {
-            "light_6500": ((165, 222, 255, 118), (80, 190, 255, 245), 0),
-            "light_4000": ((255, 246, 210, 122), (242, 210, 31, 245), 1),
-            "light_3000": ((255, 184, 76, 132), (242, 138, 38, 250), 2),
+            "light_6500": ((165, 222, 255, 128), (75, 190, 255, 250), 0),
+            "light_4000": ((255, 246, 210, 128), (242, 210, 31, 250), 1),
+            "light_3000": ((255, 180, 68, 138), (242, 135, 35, 255), 2),
         }[mode]
         cone_c, ray_c, active_i = cfg
         poly = [(cx - bw * 0.36, y0 + bh * 0.05), (cx + bw * 0.36, y0 + bh * 0.05),
-                (x1 + 36, y1 - bh * 0.06), (x0 - 36, y1 - bh * 0.06)]
+                (x1 + 40, y1 - bh * 0.05), (x0 - 40, y1 - bh * 0.05)]
         d.polygon(poly, fill=cone_c)
         for rx_i in (-0.30, 0.0, 0.30):
             p0 = (cx + bw * rx_i * 0.6, y0 + bh * 0.04)
-            p1 = (cx + bw * rx_i * 1.25, y1 - bh * 0.14)
+            p1 = (cx + bw * rx_i * 1.25, y1 - bh * 0.12)
             pts = [(p0[0] + (p1[0] - p0[0]) * k / 10, p0[1] + (p1[1] - p0[1]) * k / 10) for k in range(11)]
-            _dashed_curve(d, pts, ray_c, width=8, dash=2, gap=1, phase=ph % 3)
-        # 우측 3단 색온도 비교 스와치 바 (현재 설명 중인 색온도 강조!)
+            _dashed_curve(d, pts, ray_c, width=9, dash=2, gap=1, phase=ph % 3)
+            _arrow_head(d, pts[-2], pts[-1], ray_c, size=20, width=7)
         tiers = [
             ("6500K 주광색 · 밀키트/샐러드", BLUE, PAPER_WHITE),
             ("4000K 주백색 · 종합 반찬 표준", YELLOW, INK),
@@ -756,80 +773,101 @@ def draw_explain_overlay(canvas, mode, box, bg, phase, elapsed, extra_box=None, 
         ]
         sx = 1480 if cx < 1100 else 440
         for ti, (tlbl, tfill, tfg) in enumerate(tiers):
-            ty = 230 + ti * 135
+            ty = 225 + ti * 145
             is_act = (ti == active_i)
             _hand_tag(ov, sx, ty, ("▶ " + tlbl) if is_act else tlbl,
                       tfill if is_act else PAPER_WHITE, tfg if is_act else INK,
-                      angle=(-1 if is_act else 0), font_size=(38 if is_act else 30))
+                      angle=(-1 if is_act else 0), font_size=(38 if is_act else 29))
+            if is_act:
+                ax0 = sx - 280 if sx > 1000 else sx + 280
+                ax1 = x1 + 24 if sx > 1000 else x0 - 24
+                d.line([(ax0, ty), (ax1, cy)], fill=ray_c, width=9)
+                _arrow_head(d, (ax0, ty), (ax1, cy), ray_c, size=24, width=8)
 
     elif mode == "heat_in":
         base_y = y1 - bh * 0.14
-        for idx_h, ang_deg in enumerate((-20, 0, 22, 160, 180, 200)):
+        for idx_h, ang_deg in enumerate((-22, 0, 24, 158, 180, 202)):
             ang = math.radians(ang_deg)
             sx = x1 - 12 if abs(ang_deg) < 90 else x0 + 12
-            pts = []
-            for k in range(13):
-                dist = k * 16
-                wob = 11 * math.sin(k * 1.1 - ph * 0.8 + idx_h)
-                px = sx + dist * math.cos(ang) - wob * math.sin(ang)
-                py = base_y + dist * math.sin(ang) + wob * math.cos(ang)
-                pts.append((px, py))
-            _dashed_curve(d, pts, warm, width=10, dash=2, gap=1, phase=ph % 3)
-            _arrow_head(d, pts[-2], pts[-1], warm, size=24, width=9)
-        _hand_tag(ov, cx, max(108, y0 - 30), "하단 열기·소음 실내 방출!", CORAL, PAPER_WHITE, angle=-2, font_size=42)
-        if elapsed > 0.6:
-            _hand_tag(ov, min(W - 260, x1 + 220), cy - 90, "한여름 38°C↑ 에어컨 무력화", YELLOW, INK, angle=2, font_size=34)
+            pts = [(sx + k * 18 * math.cos(ang) - 12 * math.sin(k * 1.1 - ph * 0.8 + idx_h) * math.sin(ang),
+                    base_y + k * 18 * math.sin(ang) + 12 * math.sin(k * 1.1 - ph * 0.8 + idx_h) * math.cos(ang))
+                   for k in range(13)]
+            _dashed_curve(d, pts, warm, width=11, dash=2, gap=1, phase=ph % 3)
+            _arrow_head(d, pts[-2], pts[-1], warm, size=26, width=9)
+        _hand_tag(ov, cx, max(106, y0 - 34), "하단 열기 38°C↑ 실내 방출!", CORAL, PAPER_WHITE, angle=-2, font_size=44)
+        if elapsed > 0.5:
+            _hand_tag(ov, min(W - 280, x1 + 250), cy - 110, "소음 + 에어컨 무력화!", YELLOW, INK, angle=2, font_size=36)
 
     elif mode == "heat_out":
         if extra_box:
             ex0, ey0, ex1, ey1 = extra_box
             ecx, ecy = (ex0 + ex1) / 2, (ey0 + ey1) / 2
             wall_x = (x1 + ex0) / 2
-            for wy in range(int(min(y0, ey0)) - 20, int(max(y1, ey1)) + 20, 30):
-                d.line([(wall_x, wy), (wall_x, wy + 18)], fill=ink_a, width=8)
+            for wy in range(int(min(y0, ey0)) - 25, int(max(y1, ey1)) + 25, 28):
+                d.line([(wall_x, wy), (wall_x, wy + 16)], fill=ink_a, width=9)
             pipe = [(x1 - 20, y1 - bh * 0.18), (wall_x, y1 - bh * 0.18), (wall_x, ecy), (ex0 + 20, ecy)]
-            d.line(pipe, fill=(198, 118, 62, 255), width=14, joint="curve")
-            for idx_e, dy_e in enumerate((-75, -25, 25, 75)):
-                pts = [(ex1 + 10 + k * 15, ecy + dy_e + 9 * math.sin(k * 0.9 - ph * 0.8 + idx_e)) for k in range(9)]
-                _dashed_curve(d, pts, warm, width=9, dash=2, gap=1, phase=ph % 3)
-                _arrow_head(d, pts[-2], pts[-1], warm, size=22, width=8)
-            _hand_tag(ov, ecx, max(108, ey0 - 30), "열기 외부 배출 →", CORAL, PAPER_WHITE, angle=2, font_size=36)
-        _hand_tag(ov, cx, max(108, y0 - 30), "외치형 · 실내 쾌적 ✓", TEAL, PAPER_WHITE, angle=-1, font_size=42)
+            d.line(pipe, fill=INK + (240,), width=20, joint="curve")
+            d.line(pipe, fill=(214, 126, 62, 255), width=12, joint="curve")
+            for idx_e, dy_e in enumerate((-80, -28, 28, 80)):
+                pts = [(ex1 + 10 + k * 16, ecy + dy_e + 10 * math.sin(k * 0.9 - ph * 0.8 + idx_e)) for k in range(9)]
+                _dashed_curve(d, pts, warm, width=10, dash=2, gap=1, phase=ph % 3)
+                _arrow_head(d, pts[-2], pts[-1], warm, size=24, width=9)
+            _hand_tag(ov, ecx, max(106, ey0 - 34), "열기 외부 배출 →", CORAL, PAPER_WHITE, angle=2, font_size=38)
+            _hand_tag(ov, wall_x, max(y1, ey1) + 42, "배관 공사비 30~70만", YELLOW, INK, angle=0, font_size=32)
+        _hand_tag(ov, cx, max(106, y0 - 34), "외치형 · 실내 22°C 쾌적 ✓", TEAL, PAPER_WHITE, angle=-1, font_size=42)
 
     elif mode == "ruler_dim":
-        frac = min(1.0, max(0.25, elapsed / 0.50))
+        frac = min(1.0, max(0.25, elapsed / 0.48))
         ly = max(136, y0 - 24)
         rx1 = x0 + (x1 - x0) * frac
-        d.line([(x0, ly - 20), (x0, ly + 20)], fill=ink_a, width=8)
-        d.line([(x0, ly), (rx1, ly)], fill=ink_a, width=9)
+        d.line([(x0, ly - 22), (x0, ly + 22)], fill=ink_a, width=9)
+        d.line([(x0, ly), (rx1, ly)], fill=ink_a, width=10)
         if frac > 0.82:
-            d.line([(x1, ly - 20), (x1, ly + 20)], fill=ink_a, width=8)
-            _arrow_head(d, (x0 + 34, ly), (x0, ly), ink_a, size=22, width=8)
-            _arrow_head(d, (x1 - 34, ly), (x1, ly), ink_a, size=22, width=8)
-        _hand_tag(ov, cx, max(104, ly - 44), "← 주력 6자 · 1800mm →", YELLOW, INK, angle=0, font_size=40)
-        # 우측 기성 규격 4종 비교 바
-        if elapsed > 0.45:
-            sx = 1510 if cx < 1100 else 410
-            bars = [("4자 · 1200mm (소형)", PAPER_WHITE, INK),
-                    ("5자 · 1500mm (중소형)", PAPER_WHITE, INK),
-                    ("★ 6자 · 1800mm (주력)", YELLOW, INK),
-                    ("8자 · 2400mm (대형)", BLUE, PAPER_WHITE)]
-            for bi, (blbl, bf, bt) in enumerate(bars):
-                _hand_tag(ov, sx, 200 + bi * 105, blbl, bf, bt, angle=0, font_size=(34 if bi == 2 else 28))
+            d.line([(x1, ly - 22), (x1, ly + 22)], fill=ink_a, width=9)
+            _arrow_head(d, (x0 + 36, ly), (x0, ly), ink_a, size=24, width=9)
+            _arrow_head(d, (x1 - 36, ly), (x1, ly), ink_a, size=24, width=9)
+        # 세로 깊이 치수 화살표 (좌측)
+        lx = max(60, x0 - 34)
+        d.line([(lx, y0 + 20), (lx, y1 - 20)], fill=ink_a, width=8)
+        _arrow_head(d, (lx, y0 + 50), (lx, y0 + 20), ink_a, size=20, width=7)
+        _arrow_head(d, (lx, y1 - 50), (lx, y1 - 20), ink_a, size=20, width=7)
+        _hand_tag(ov, cx, max(104, ly - 46), "← 주력 6자 · 1800mm →", YELLOW, INK, angle=0, font_size=42)
+        # 우측 비례 길이 막대 비교 (4자/5자/6자/8자 실제 길이 비례!)
+        if elapsed > 0.4:
+            bx0 = 1230 if cx < 1100 else 120
+            bars = [("4자 · 1200mm", 0.50, PAPER_WHITE, INK),
+                    ("5자 · 1500mm", 0.63, PAPER_WHITE, INK),
+                    ("★ 6자 · 1800mm (주력)", 0.78, YELLOW, INK),
+                    ("8자 · 2400mm (대형)", 1.00, BLUE, PAPER_WHITE)]
+            max_w = 580
+            for bi, (blbl, ratio, bf, bt) in enumerate(bars):
+                by = 195 + bi * 108
+                bw_bar = int(max_w * ratio)
+                bar_im = K.torn_shape(bw_bar, 72, bf, seed=80 + bi, rough=5)
+                bd = ImageDraw.Draw(bar_im)
+                f_b = _font(32 if bi == 2 else 28)
+                bb_b = f_b.getbbox(blbl)
+                bd.text((22 - bb_b[0], (72 - (bb_b[3] - bb_b[1])) // 2 - bb_b[1]), blbl, font=f_b, fill=bt + (255,))
+                ov.paste(bar_im, (bx0, by), bar_im)
 
     elif mode == "quote_stamps":
         stamps = [
-            ("본체 최저가?", PAPER_WHITE, INK, -2),
-            ("+ 부가세 10%", CORAL, PAPER_WHITE, 2),
-            ("+ 화물 운송비", YELLOW, INK, -2),
-            ("+ 안착·배관비", BLUE, PAPER_WHITE, 2),
+            ("본체 350만 최저가?", PAPER_WHITE, INK, -2),
+            ("+ 부가세 10% 별도", CORAL, PAPER_WHITE, 2),
+            ("+ 화물·안착 인건비", YELLOW, INK, -2),
+            ("+ 배관비 30~70만", BLUE, PAPER_WHITE, 2),
             ("= 최종 총액 비교!", TEAL, PAPER_WHITE, 0),
         ]
-        cnt = min(len(stamps), 2 + int(elapsed / 0.50))
+        cnt = min(len(stamps), 2 + int(elapsed / 0.45))
         sx = 1480 if cx < 1100 else 440
         for i_s in range(cnt):
+            cy_s = 160 + i_s * 124
+            if i_s > 0:
+                py_s = 160 + (i_s - 1) * 124 + 42
+                d.line([(sx, py_s), (sx, cy_s - 42)], fill=ink_a, width=7)
+                _arrow_head(d, (sx, py_s), (sx, cy_s - 42), ink_a, size=18, width=6)
             lbl, bf, bt, ang = stamps[i_s]
-            _hand_tag(ov, sx, 165 + i_s * 118, lbl, bf, bt, angle=ang, font_size=(40 if i_s == 4 else 35))
+            _hand_tag(ov, sx, cy_s, lbl, bf, bt, angle=ang, font_size=(40 if i_s == 4 else 35))
 
     canvas.paste(ov, (0, 0), ov)
 
