@@ -30,6 +30,7 @@ from PIL import Image
 
 from . import common as C
 from . import episodes as E
+from . import golden as GD
 from . import researcher as RS
 from . import router as RT
 from . import rules as R
@@ -790,39 +791,9 @@ def _build_script_md(ep, chosen_title, thumb_v, sections, video_names, grounds=N
 
 
 def _load_confirmed_golden_manuscript(exclude_ep="") -> str:
-    """대표님이 최종 컨펌 완료한 기준 원고(EP01 script.md) 전문의 소제목+대사를 추출해
-    다음 회차(키워드·영상만 선택 시에도)가 동일한 화법·직관성·문단 호흡·내용정리·감동 마무리를 재현하도록 주입한다."""
-    ep01_p = C.ROOT / "episodes" / "ep01" / "script.md"
-    if not ep01_p.exists() or str(exclude_ep or "").lower() == "ep01":
-        return ""
-    try:
-        raw = ep01_p.read_text(encoding="utf-8", errors="replace")
-        main_body = R._script_main_body(raw)
-        blocks = [b.strip() for b in re.split(r"(?m)^(?=## )", main_body.lstrip("\r\n")) if b.strip()]
-        out = []
-        for blk in blocks:
-            h = blk.splitlines()[0].strip()
-            dlg = R._extract_dialogue_only(blk)
-            if h and dlg:
-                out.append(f"{h}\n{dlg}")
-        if not out:
-            return ""
-        joined = "\n\n".join(out)
-        return (
-            "[대표님 최종 컨펌 완료 실물 원고 전문 (EP01) — 화법·직관성·문단 호흡·오픈루프·내용정리·마무리 감동의 절대 기준본]\n"
-            "※ 주의: 아래 원고의 '주제/세부 소재'를 그대로 베끼지 말고 이번 회차 키워드와 검증된 팩트 팩에 맞춰 새로 집필하되, "
-            "① 초반(1·2번)에서 정답을 다 까발리지 않고 공감+확실한 이득+궁금증만 여는 밀당 호흡, "
-            "② 처음 듣는 초보자도 대본만 듣고 1초 만에 이해되게 원리와 인과관계를 일상 비유(김치냉장고, 아파트 이중창, 에어컨 실외기 등)로 풀어주는 직관적 입말, "
-            "③ 본론 파트당 2~3문단 줄바꿈과 알찬 실전 정보 밀도, "
-            "④ 어색한 댓글 요구 없는 담백한 구독 유도, "
-            "⑤ '내용 정리'만 들어도 용어 뜻과 선택 이유가 한눈에 이해되는 친절한 4단 요약, "
-            "⑥ 창업·장사 준비로 밤잠 설치는 대표님 마음에 진심으로 공감하고 응원하는 감동 마무리의 완성도를 100% 동일하게 재현하라!\n"
-            "---\n"
-            f"{joined}\n"
-            "---"
-        )
-    except Exception:
-        return ""
+    """대표님이 최종 컨펌 완료한 모든 기준 원고(EP01 및 이후 컨펌 완료 회차 + 부분 컨펌된 파트)를
+    동적으로 수집해 다음 회차도 동일한 초등학생 눈높이·이득/손실회피 리텐션·문단 호흡을 유지하도록 주입한다."""
+    return GD.build_confirmed_script_prompt_block(exclude_ep=exclude_ep)
 
 
 def _stage1_doctor_research(ep, keyword, notes, research_brief, model=None):
@@ -1051,9 +1022,15 @@ def _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md, model
         "대사 본문은 이미 확정되어 있으므로 제목 5안, 지식인사이드 규격 썸네일 3종, 각 섹션 번호별 화면 연출, 근거, 확인 질문만 JSON으로 반환하라."
     )
     skill_block = SK.build_skill_prompt_block(["title_hook", "thumbnail"], include_raw_excerpts=True, max_skills_per_feature=6, excerpt_chars=600)
+    confirmed_title_ref = GD.build_confirmed_titles_prompt_block(exclude_ep=ep)
+    confirmed_thumb_ref = GD.build_confirmed_thumbs_prompt_block(exclude_ep=ep)
     prompt = f"""주제: {keyword}
 회차: EP.{ep_num}
 보유 촬영 영상 파일: {', '.join(vnames[:8]) if vnames else '쇼케이스 실사 영상'}
+
+{confirmed_title_ref}
+
+{confirmed_thumb_ref}
 
 {skill_block}
 
@@ -1382,12 +1359,7 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             "chosen_thumb": "A",
             "confirm": {"title": False, "thumb": False, "script": False, "seo_desc": False, "seo_tags": False, "seo_comm": False},
             "section_confirms": {str(i): False for i in range(len(secs))},
-            "produce_style_overrides": {
-                "visual_engine": "hf",
-                "narration_tempo": 1.2,
-                "narration_max_gap": 0.14,
-                "narration_section_pause": 0.25,
-            },
+            "produce_style_overrides": GD.get_confirmed_produce_style(),
             "applied_marketing_skills": {
                 fk: SK.FEATURE_SKILL_MAP[fk]["skills"] for fk in ("research", "title_hook", "thumbnail", "script", "audit")
             },
@@ -1751,8 +1723,11 @@ def regenerate_titles_with_skills(ep, angle_hint=""):
         "꾸민 말, 홈쇼핑 반문, 가짜 따옴표 대사, 가운뎃점(·), 쉼표로 이어 붙인 2절 설명문이 한 글자라도 들어가면 'AI 같다'며 즉시 퇴짜 맞는다. "
         "무조건 20~35자 내외의 짧은 한 호흡 구어체 한 문장으로, 안 보고 샀을 때 겪는 현실 손실만 담백하게 툭 던져라."
     )
+    confirmed_title_ref = GD.build_confirmed_titles_prompt_block(exclude_ep=ep)
     prompt = f"""영상 주제 키워드: `{keyword}` ({notes or route.must_include_guide})
 {hint_txt}
+{confirmed_title_ref}
+
 {skill_block}
 
 [실제 퇴짜 맞은 'AI 냄새 나는 제목' vs 합격하는 '진짜 사람 말투 제목' — 이 차이를 100% 체화하라!]
@@ -1894,9 +1869,12 @@ def regenerate_thumbs_with_skills(ep, angle_hint="", force=False):
         "너는 지식인사이드 스타일 고클릭률(CTR) 유튜브 썸네일 전문 카피라이터다. "
         "건조한 부품명 나열은 절대 쓰지 말고, A/B/C 3안 모두 0.8초 만에 손실회피 심리를 찌르거나 강한 호기심 후킹을 거는 초단문 카피를 JSON으로 반환하라."
     )
+    confirmed_thumb_ref = GD.build_confirmed_thumbs_prompt_block(exclude_ep=ep)
     prompt = f"""현재 선택된 유튜브 제목: {chosen_title}
 주제: {keyword}
 {hint_txt}
+{confirmed_thumb_ref}
+
 {skill_block}
 
 [필수 CLICK + 손실회피 카피라이팅 설계 규칙]
@@ -1998,11 +1976,13 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
             f"이 섹션의 순수 대사는 **{max(160, cur_sec_chars - 80)}~{max_sec_budget}자** 안에서 처음 보는 사람도 단번에 이해되게 자연스러운 입말로 작성하라.\n"
         )
         skill_block = SK.build_skill_prompt_block(["partial_rewrite"], include_raw_excerpts=True, max_skills_per_feature=3, excerpt_chars=160)
+        confirmed_sec_ref = GD.build_confirmed_script_prompt_block(exclude_ep="", target_ep=ep, target_sec_idx=idx)
         prompt = (
             f"아래는 '쇼케이스 클래스'({ep.upper()}) 대본 중 {idx+1}번째 섹션 하나다.\n"
             f"수정 지시에 맞게 **이 섹션만** 카본 골든 샘플의 편안한 구어체와 높은 실전 정보 밀도로 다시 써서 "
             f"`## 소제목` -> `**대사**` -> `**화면**` 마크다운 형식으로 반환하라.\n\n"
             f"{CARBON_GOLDEN_ANCHOR}\n\n"
+            f"{confirmed_sec_ref[:3600]}\n\n"
             f"{skill_block}\n\n"
             f"[절대 수칙]\n"
             f"{budget_rule}"
@@ -2172,11 +2152,14 @@ def generate_youtube_seo_package(ep, use_llm=True):
                 "반드시 주어진 확정 대본에 실제로 등장하는 스펙·수치·비교 내용만 바탕으로 SEO 설명란, 챕터명, 검색 메타태그, 해시태그, 고정 첫 댓글을 JSON으로 작성하라. "
                 "전화번호·자사명('한성쇼케이스', '김포 공장')·판매 안내·'사장님' 호칭은 절대 넣지 마라."
             )
+            confirmed_seo_ref = GD.build_confirmed_seo_prompt_block(exclude_ep=ep)
             prompt = f"""아래 확정 대본을 꼼꼼히 읽고 유튜브 업로드용 노출 최적화 SEO 패키지를 작성하라.
 
 [영상 제목] {title}
 [핵심 키워드] {kw}
 [섹션 개수] 총 {len(secs_full)}개 (chapter_labels 배열은 반드시 이 순서 그대로 {len(secs_full)}개 작성!)
+
+{confirmed_seo_ref}
 
 {skill_block}
 
@@ -2195,11 +2178,6 @@ def generate_youtube_seo_package(ep, use_llm=True):
             ai_res = _call_claude_structured(prompt, YT_SEO_SCHEMA, model=STRUCTURED_CRITIC_MODEL, timeout=180, sys_msg=sys_msg)
             if isinstance(ai_res, dict):
                 hook = _sanitize_seo_text(ai_res.get("above_fold_hook") or "")
-                takeaways = [
-                    "✔ " + _sanitize_seo_text(x).lstrip("✔✓-·• ")
-                    for x in (ai_res.get("key_takeaways") or [])
-                    if _sanitize_seo_text(x)
-                ]
                 raw_labels = [_sanitize_seo_text(x) for x in (ai_res.get("chapter_labels") or [])]
                 chapters, timing_src = SK.build_chapter_timeline(
                     sec_inputs,
@@ -2216,13 +2194,24 @@ def generate_youtube_seo_package(ep, use_llm=True):
                     hashtags = base_pkg.get("hashtags") or []
                 comment = SK.DEFAULT_PINNED_COMMENT
 
-                takeaway_block = "\n".join(takeaways[:5]) if takeaways else f"✔ {kw} 핵심 기준 총정리"
+                formatted_takeaways = []
+                for x in (ai_res.get("key_takeaways") or []):
+                    clean_x = _sanitize_seo_text(x).lstrip("✔✓-·• ")
+                    if not clean_x:
+                        continue
+                    if ":" in clean_x:
+                        hd_x, bd_x = clean_x.split(":", 1)
+                        formatted_takeaways.append(f"✔ {hd_x.strip()}\n{bd_x.strip()}")
+                    else:
+                        formatted_takeaways.append(f"✔ {clean_x}")
+                takeaway_block = "\n\n".join(formatted_takeaways[:5]) if formatted_takeaways else f"✔ {kw} 핵심 기준 총정리"
                 chapter_block = "\n".join(chapters)
+                hash_lines = [" ".join(hashtags[i:i + 3]) for i in range(0, len(hashtags), 3)]
                 raw_description = (
                     f"{hook}\n\n"
-                    f"[영상 핵심 정리]\n{takeaway_block}\n\n"
+                    f"[영상 핵심 정리]\n\n{takeaway_block}\n\n"
                     f"[타임라인 챕터]\n{chapter_block}\n\n"
-                    f"{' '.join(hashtags)}"
+                    f"{chr(10).join(hash_lines)}"
                 )
                 description = SK.format_youtube_description_readable(raw_description)
                 base_pkg.update({

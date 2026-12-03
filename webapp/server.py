@@ -31,6 +31,7 @@ from hy import common as C     # noqa: E402
 from hy import drive as D      # noqa: E402
 from hy import episodes as E   # noqa: E402
 from hy import generator as G  # noqa: E402
+from hy import golden as GD    # noqa: E402
 from hy import rules as R      # noqa: E402
 from hy import skills as SK    # noqa: E402
 from hy import stages as S     # noqa: E402
@@ -2028,8 +2029,16 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
       {posty_upload_block}
 
       <details class="sub-drawer" style="margin-top:14px">
-        <summary>⚡ 클로드코드 플러그인({SK.summary_for_ui()['installed_plugin_count']}종) · 프롬프트 주입 마케팅 스킬({SK.summary_for_ui()['total_loaded_count']}종) 상세 보기</summary>
+        <summary>⚡ 대표님 확정 기준본(제목 {GD.summary_for_ui()['title_count']} · 썸네일 {GD.summary_for_ui()['thumb_count']} · 원고파트 {GD.summary_for_ui()['section_count']}) · 클로드코드 플러그인({SK.summary_for_ui()['installed_plugin_count']}종) · 마케팅 스킬({SK.summary_for_ui()['total_loaded_count']}종) 상세 보기</summary>
         <div class="in" style="padding-top:10px">
+          <div style="margin-bottom:10px;background:var(--bg-surface);border:1px solid rgba(212,242,90,.4);border-radius:10px;padding:10px 12px">
+            <b style="font-size:13.5px;color:var(--accent)">✓ 대표님 확정(컨펌 완료) 기준본 자동 학습 · 다음 작업물 일관 주입 ON</b>
+            <div style="font-size:12.5px;color:var(--tx-secondary);margin-top:5px;line-height:1.6">
+              <div>• 확정 제목 기준: {" / ".join(esc(x) for x in GD.summary_for_ui()['titles']) or "없음"}</div>
+              <div>• 확정 썸네일 기준: {" / ".join(esc(x) for x in GD.summary_for_ui()['thumbs']) or "없음"}</div>
+              <div>• 확정 원고 {GD.summary_for_ui()['script_count']}편 · 개별 컨펌 파트 {GD.summary_for_ui()['section_count']}개 · 확정 SEO {GD.summary_for_ui()['seo_count']}편 자동 반영 중</div>
+            </div>
+          </div>
           <div style="margin-bottom:10px;background:var(--bg-surface);border:1px solid var(--ok-bd);border-radius:10px;padding:10px 12px">
             <b style="font-size:13.5px;color:var(--ok-tx)">🔌 설치된 Claude Code 공식 플러그인</b>
             <div class="row" style="gap:6px;margin-top:6px">
@@ -3024,6 +3033,7 @@ class Handler(BaseHTTPRequestHandler):
                 cfm = meta.setdefault("confirm", {"title": False, "thumb": False, "script": False})
                 cfm["script"] = all_secs_ok
                 G.save_meta(ep, meta)
+                GD.sync_confirmed_golden_bank()
                 auto_msg = ""
                 started_pipeline = False
                 all_ready = bool(cfm.get("title") and cfm.get("thumb") and cfm.get("script"))
@@ -3071,6 +3081,7 @@ class Handler(BaseHTTPRequestHandler):
                         shutil.copy2(str(src_th), str(C.ep_dir(ep) / "thumbnail.jpg"))
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
+                GD.sync_confirmed_golden_bank()
                 if part == "thumb" and val:
                     threading.Thread(target=Y.embed_seo_metadata_into_media, args=(ep,), daemon=True).start()
 
@@ -3108,6 +3119,7 @@ class Handler(BaseHTTPRequestHandler):
                 cfm.update({"title": True, "thumb": True, "script": True})
                 meta["auto_edit_on_confirm"] = auto_edit
                 G.save_meta(ep, meta)
+                GD.sync_confirmed_golden_bank()
                 msg = f"{ep.upper()} 확정 완료"
                 try:
                     G.trigger_youtube_seo_on_confirm(ep)
@@ -3148,6 +3160,7 @@ class Handler(BaseHTTPRequestHandler):
                     cfm.update(upd)
                     G.save_meta(ep, meta)
                     tag_cnt = len(((meta.get("youtube_metadata") or {}).get("tags")) or [])
+                GD.sync_confirmed_golden_bank()
                 missing_now = Y.get_missing_upload_confirms(ep)
                 label_map = {
                     "seo_desc": "유튜브 설명란",

@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "webapp"))
 
 import server as SRV  # noqa: E402
 from unittest import mock  # noqa: E402
-from hy import common as C, episodes as E, generator as G, hf_scene as HF, router as RT, rules as R, skills as SK, stages as S, youtube as Y  # noqa: E402
+from hy import common as C, episodes as E, generator as G, golden as GD, hf_scene as HF, router as RT, rules as R, skills as SK, stages as S, youtube as Y  # noqa: E402
 
 
 class StudioPipelineInvariantsTest(unittest.TestCase):
@@ -374,6 +374,47 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
                 self.assertTrue(any("끝까지" in x for x in sec_iss.get(1, [])))
                 self.assertTrue(any("업자 한자어" in x for x in sec_iss.get(2, [])))
                 self.assertTrue(any("교과서 설명으로 시작" in x for x in sec_iss.get(2, [])))
+
+    def test_confirmed_golden_bank_accumulates_and_injects_into_future_prompts(self):
+        # 1) 현재까지 실제 컨펌된 EP01·EP02 내역이 ep03 프롬프트에 자동 주입되는지 검증
+        t_blk = GD.build_confirmed_titles_prompt_block(exclude_ep="ep03")
+        th_blk = GD.build_confirmed_thumbs_prompt_block(exclude_ep="ep03")
+        sc_blk = GD.build_confirmed_script_prompt_block(exclude_ep="ep03")
+        seo_blk = GD.build_confirmed_seo_prompt_block(exclude_ep="ep03")
+        st_ov = GD.get_confirmed_produce_style()
+
+        self.assertIn("정육쇼케이스 모르고 계약하면 두 번 돈 씁니다", t_blk)
+        self.assertIn("반찬쇼케이스 아무 데서나 사면 한여름에 반찬 통째로 버립니다", t_blk)
+        self.assertIn("겉모습만 보면", th_blk)
+        self.assertIn("모양만 보면", th_blk)
+        self.assertIn("EP01 확정 원고", sc_blk)
+        self.assertIn("[타임라인 챕터]", seo_blk)
+        self.assertEqual(st_ov.get("visual_engine"), "hf")
+        self.assertEqual(float(st_ov.get("narration_tempo")), 1.2)
+
+        # 2) 새 회차(ep03)에서 특정 파트를 컨펌하면 같은 회차 옆 파트 재작성 및 다음 회차(ep04)에 즉시 반영되는지 검증
+        with tempfile.TemporaryDirectory() as td:
+            tmp_eps = Path(td) / "episodes"
+            ep03 = tmp_eps / "ep03"
+            ep03.mkdir(parents=True, exist_ok=True)
+            (ep03 / "script.md").write_text(
+                "# EP03 대본 — 숙성고 테스트\n\n- 상태: **컨펌 대기**\n- 제목: 고기숙성고 제일 싼 데서 샀다가 한여름에 고기 다 버립니다\n\n---\n\n"
+                "## 1. 문제 공감\n**대사**\n비싼 한우를 숙성고 온도가 흔들려서 통째로 버리게 되면 눈앞이 캄캄해집니다.\n\n**화면**\n- 비교\n\n"
+                "## 2. 이 영상을 보면 얻는 것\n**대사**\n오늘 끝까지 보시면 백만 원 아끼는 기준을 잡으실 수 있습니다. 바로 시작하겠습니다.\n\n**화면**\n- 요약\n",
+                encoding="utf-8",
+            )
+            C.write_json(ep03 / "meta.json", {
+                "ep": "ep03",
+                "keyword": "고기숙성고",
+                "chosen_title": "고기숙성고 제일 싼 데서 샀다가 한여름에 고기 다 버립니다",
+                "confirm": {"title": True, "thumb": False, "script": False},
+                "section_confirms": {"0": True, "1": False},
+            })
+            with mock.patch.object(C, "EPISODES", tmp_eps), mock.patch.object(GD, "GOLDEN_BANK_PATH", Path(td) / "bank.json"):
+                t_blk_04 = GD.build_confirmed_titles_prompt_block(exclude_ep="ep04")
+                sec_blk_03 = GD.build_confirmed_script_prompt_block(exclude_ep="", target_ep="ep03", target_sec_idx=1)
+                self.assertIn("고기숙성고 제일 싼 데서 샀다가 한여름에 고기 다 버립니다", t_blk_04)
+                self.assertIn("EP03 1번 확정 파트", sec_blk_03)
 
 
 if __name__ == "__main__":
