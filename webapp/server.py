@@ -1556,7 +1556,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         "line1": f"{(meta.get('keyword') or '쇼케이스')[:7]} 구매 전", "line2": "놓치면 후회 '4가지'", "line2_color": "MINT"
     })
     ts_now = int(time.time())
-    if not (C.ep_dir(ep) / "thumbnail_A.jpg").exists():
+    if not gen_running and t_vars and not (C.ep_dir(ep) / "thumbnail_A.jpg").exists():
         try:
             G.render_all_thumb_variants(ep)
         except Exception:
@@ -1694,7 +1694,15 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     poster_attr = f'poster="{poster_url}"' if (s["has_thumb"] or (C.ep_dir(ep) / poster_file).exists()) else ""
 
     sec_cards = S.get_section_produce_cards(ep)
-    all_mov_names = sorted({p.name for p in (list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")))})
+    ep_src_paths = [Path(p) for p in (meta.get("source_videos") or []) if p and Path(p).exists()]
+    all_mov_names = sorted({
+        p.name for p in (
+            list(C.SOURCE.glob("drive_*/*.MOV"))
+            + list(C.SOURCE.glob("drive_*/*.mp4"))
+            + list(C.SOURCE.glob("drive_*/*.mov"))
+            + ep_src_paths
+        )
+    })
     style_ov = meta.get("produce_style_overrides") or {}
     base_sub_sz = S.default_sub_style(ep)[0]
     cur_sub_sz = int(style_ov.get("sub_fontsize") or base_sub_sz)
@@ -2966,7 +2974,8 @@ class Handler(BaseHTTPRequestHandler):
                     drv_movs = sorted(list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")))
                     vids = [str(p) for p in drv_movs[:6]]
                 meta["gen_state"] = "running"
-                meta["gen_msg"] = "클로드코드 마케팅 스킬 47종(CHAIN·CLICK·TEACH·SCENE·STYLE·FACTS·INDEX) 파이프라인으로 다시 생성 중..."
+                sk_cnt_now = SK.summary_for_ui().get("total_loaded_count", 52)
+                meta["gen_msg"] = f"클로드코드 마케팅 스킬 {sk_cnt_now}종(손실회피·사람말투·CLICK·TEACH·SCENE·FACTS) 파이프라인으로 다시 생성 중..."
                 G.save_meta(ep, meta)
                 threading.Thread(target=G._generate_episode_worker, args=(ep, kw, notes, vids), daemon=True).start()
                 return self._send_json({

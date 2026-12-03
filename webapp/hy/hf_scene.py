@@ -154,7 +154,19 @@ def auto_spec(ep, sections, timings, captions, clips=()):
             else:
                 groups.append(cur)
         if not groups:
-            groups = [[{"start": s0, "end": s1, "text": heading or " "}]]
+            groups = [[{"start": s0, "end": max(s1, s0 + 2.2), "text": heading or " "}]]
+        merged_groups = []
+        for idx_g, g in enumerate(groups):
+            ga = s0 if idx_g == 0 else g[0]["start"]
+            gb = groups[idx_g + 1][0]["start"] if idx_g + 1 < len(groups) else s1
+            if merged_groups and gb - ga < 2.2:
+                merged_groups[-1].extend(g)
+            else:
+                merged_groups.append(list(g))
+        if len(merged_groups) >= 2 and (merged_groups[1][0]["start"] - s0) < 2.2:
+            merged_groups[0].extend(merged_groups[1])
+            del merged_groups[1]
+        groups = merged_groups
         for k, g in enumerate(groups):
             a = s0 if k == 0 else g[0]["start"]
             b = groups[k + 1][0]["start"] if k + 1 < len(groups) else s1
@@ -741,8 +753,15 @@ def _find_clip(ep, clip):
             hit = sorted(p for p in d.glob(f"*{clip}_sdr.mp4") if "_override_" not in p.name)
             if hit:
                 return hit[0]
-    # 원본 드라이브 폴더에 있으면 즉시 BT.709 SDR로 변환해 공용 풀에 캐싱
-    cand = sorted(
+    # 에피소드 지정 원본(내 컴퓨터 업로드 영상 포함) 및 드라이브 폴더에서 찾아 즉시 BT.709 SDR 변환·캐싱
+    meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
+    ep_srcs = [Path(p) for p in (meta.get("source_videos") or []) if p and Path(p).exists() and clip in Path(p).stem]
+    up_srcs = (
+        sorted(p for p in C.UPLOADS.iterdir() if p.is_file() and clip in p.stem)
+        if getattr(C, "UPLOADS", None) and C.UPLOADS.exists()
+        else []
+    )
+    cand = ep_srcs + up_srcs + sorted(
         list(C.SOURCE.glob(f"drive_*/{clip}.MOV"))
         + list(C.SOURCE.glob(f"drive_*/{clip}.mov"))
         + list(C.SOURCE.glob(f"drive_*/{clip}.mp4"))
@@ -878,7 +897,13 @@ def _load_resolved(ep):
         from . import stages as S
         sections = S._parse_script_sections_full(C_read_script(ep))
         timings = S._load_or_estimate_section_timings(ep, sections)
-        clips = sorted({m.group(1) for p in (w / "sdr").glob("*_sdr.mp4") for m in [re.search(r"(IMG_\d+)_sdr", p.name)] if m})
+        raw_sdr = [p for p in (w / "sdr").glob("*_sdr.mp4") if "_override_" not in p.name]
+        clips = sorted({
+            (m.group(1) if m else p.stem[:-4])
+            for p in raw_sdr
+            for m in [re.match(r"^sec\d+_\d+_(.+)_sdr$", p.stem)]
+            if (m.group(1) if m else p.stem[:-4])
+        })
         spec = auto_spec(ep, sections, timings, CS.parse_srt(w / "narration.srt"), clips)
         C.write_json(w / "hf_spec_auto.json", spec)
     spec, timings, bad = resolve_spec_obj(ep, spec, timings)

@@ -152,6 +152,7 @@ def get_meta(ep):
 
     if not d:
         is_ep01 = (str(ep).lower() == "ep01")
+        eq_lbl = "정육 쇼케이스" if is_ep01 else ((cur_title.split("ㅣ")[0].strip()[:8] if cur_title else "") or "쇼케이스")
         d = {
             "ep": ep,
             "keyword": cur_title.split("ㅣ")[0].strip() if cur_title else "",
@@ -174,8 +175,8 @@ def get_meta(ep):
                     "label": "박사",
                     "quote_white": "가격만 보면 ",
                     "quote_green": "후회합니다",
-                    "line1": "정육 쇼케이스 사기 전",
-                    "line2": "꼭 봐야 할 '7가지'",
+                    "line1": f"{eq_lbl} 사기 전"[:11],
+                    "line2": "꼭 봐야 할 '7가지'" if is_ep01 else "꼭 봐야 할 '핵심'",
                     "line2_color": "MINT",
                 },
                 {
@@ -183,7 +184,7 @@ def get_meta(ep):
                     "label": "박사",
                     "quote_white": "가게에 들이기 ",
                     "quote_green": "전에",
-                    "line1": "정육점 쇼케이스",
+                    "line1": ("정육점 쇼케이스" if is_ep01 else f"{eq_lbl} 구매 전")[:11],
                     "line2": "이것만은 확인하세요",
                     "line2_color": "GOLD",
                 },
@@ -192,7 +193,7 @@ def get_meta(ep):
                     "label": "박사",
                     "quote_white": "견적서에서 ",
                     "quote_green": "속는 포인트",
-                    "line1": "정육 쇼케이스 고를 때",
+                    "line1": f"{eq_lbl} 고를 때"[:11],
                     "line2": "진짜 중요한 '핵심'",
                     "line2_color": "MINT",
                 },
@@ -344,8 +345,8 @@ META_PKG_SCHEMA = {
         "title_candidates": {
             "type": "array",
             "items": {"type": "string"},
-            "minItems": 5,
-            "maxItems": 5,
+            "minItems": 8,
+            "maxItems": 10,
         },
         "chosen_title_index": {"type": "integer"},
         "thumb_variants": {
@@ -1051,10 +1052,10 @@ def _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md, model
 {skill_block}
 
 [패키징 규칙 — AI 카피라이터 말투 전면 금지 · 현업 업자의 담백한 한 호흡 손실회피 구어체 필수!]
-1. `title_candidates` (5개 — **20~35자 단일 문장 · AI 냄새 제로!**):
+1. `title_candidates` (8~10개 — **22~35자 단일 문장 · AI 냄새 제로! 코드가 상위 5개를 엄선함**):
    - 채널 꼬리표(`ㅣ쇼케이스 클래스`, `EP.01` 등), 가운뎃점(`·`), 슬래시(`/`), 쉼표(`,`)로 쪼갠 2절 문장, 가짜 대사 따옴표(`'1년 보증 있죠?'`), 자문자답(`~하려고요? ~냅니다`) 전면 금지!
    - **본론 정답(부가세·열선·자동닫힘·콤프레셔·하차비·배관비 같은 세부 사양 단어)을 제목에 까발리지 마라!** 세부 정답을 적으면 궁금증이 증발하고 AI 설명문이 된다. 제목에는 구매자가 실제로 겪는 **큰 손실 결과**(제일 싼 데서 샀다가 돈 더 깨짐 / 인테리어 끝내고 찾으면 백만 원 날아감 / 모양만 보고 샀다가 무거워 바꿀 수도 없음 / 첫 여름에 다 버림 / 똑같은 크기인데 백만 원 넘게 차이 남)만 옆 사람에게 말하듯 한 호흡 구어로 툭 던져라.
-   - 명사형 끝맺음(`~순간`, `~일`, `~조건`, `~기능`, `~이유`) 및 상투어(`확인할 4가지`, `모르고 사면 후회합니다`) 금지. 호칭 `'사장님'` 금지, 자사명(`한성쇼케이스`) 및 주제 외 `'중고'` 금지.
+   - 명사형 끝맺음(`~순간`, `~일`, `~조건`, `~기능`, `~이유`, `~4가지`) 및 상투어(`확인할 4가지`, `모르고 사면 후회합니다`) 금지. 구어 서술어(`~깨집니다`, `~날아갑니다`, `~바꿀 수도 없습니다`, `~다 버립니다`, `~샙니다`, `~차이 날까요?`)로 완결하라. 호칭 `'사장님'` 금지, 자사명(`한성쇼케이스`) 및 주제 외 `'중고'` 금지.
 2. `thumb_variants` (3개: A, B, C — 반드시 EP01 컨펌 썸네일 문법과 100% 동일한 톤·직관성 유지!):
    - `label`: A·B·C 3안 모두 무조건 **`"박사"`** 로 고정하라 (`"주의"`, `"착각"`, `"핵심"`, `"제조사"` 등 다른 단어 절대 금지!).
    - `quote_white`(6자 이내) + `quote_green`(5자 이내): 상단 말풍선 손실회피·호기심 훅 (예: `"가격만 보면 " + "후회합니다"`, `"겉모습만 보면 " + "손해 봅니다"`, `"같은 6자인데 " + "왜 다를까?"`).
@@ -1319,17 +1320,24 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
         pkg = _stage3b_package_json(ep, keyword, vnames, doctor_notes, humanized_md)
 
         raw_cands = [_clean_core_title(c) for c in (pkg.get("title_candidates") or []) if str(c).strip()]
-        scored_titles = SK.score_and_filter_titles_with_skills(raw_cands, keyword=keyword, forbid_used=route.forbid_used_market)
-        cands = [t["title"] for t in scored_titles] or raw_cands
+        scored_titles = SK.score_and_filter_titles_with_skills(
+            raw_cands, keyword=keyword, forbid_used=route.forbid_used_market, target_count=5
+        )
+        cands = [t["title"] for t in scored_titles] or raw_cands[:5]
         if not cands:
             raise RuntimeError("생성 실패, 로컬에서 다시 시도해 주세요 (제목 후보가 생성되지 않았습니다).")
         cidx = int(pkg.get("chosen_title_index") or 0)
         if not (0 <= cidx < len(cands)):
             cidx = 0
-        if scored_titles and (not scored_titles[cidx].get("has_loss_aversion") or scored_titles[cidx].get("is_noun_ending")):
+        if scored_titles and (
+            not scored_titles[cidx].get("has_loss_aversion")
+            or scored_titles[cidx].get("is_noun_ending")
+            or scored_titles[cidx].get("ai_smells")
+        ):
             best_i = max(
                 range(len(scored_titles)),
                 key=lambda i: (
+                    1 if not scored_titles[i].get("ai_smells") else 0,
                     1 if scored_titles[i].get("has_loss_aversion") else 0,
                     0 if scored_titles[i].get("is_noun_ending") else 1,
                     scored_titles[i].get("score", 0),
@@ -1360,10 +1368,13 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
             "source_videos": [str(Path(p)) for p in video_paths],
             "title_candidates": cands,
             "title_details": scored_titles,
+            "title_history": list(cands),
+            "last_title_skill_engine": "ad-loss-aversion+ad-hook-system+copy-that-sells+human-tone-writing",
             "chosen_title": chosen_title,
             "thumb_variants": t_vars[:3],
             "chosen_thumb": "A",
             "confirm": {"title": False, "thumb": False, "script": False, "seo_desc": False, "seo_tags": False, "seo_comm": False},
+            "section_confirms": {str(i): False for i in range(len(secs))},
             "produce_style_overrides": {
                 "visual_engine": "hf",
                 "narration_tempo": 1.2,
@@ -1383,9 +1394,37 @@ def _generate_episode_worker(ep, keyword, notes, video_paths):
         })
         save_meta(ep, meta)
 
+        # 최초 생성 시에도 손실회피·구어체·AI 냄새 제로 관문(5개 전원 통과) 미달이면 즉시 제목 전용 엔진으로 보정
+        clean_init_cnt = sum(
+            1 for x in scored_titles
+            if x.get("has_loss_aversion") and not x.get("is_noun_ending") and not x.get("ai_smells")
+        )
+        if clean_init_cnt < 5:
+            try:
+                regenerate_titles_with_skills(ep)
+            except Exception:
+                pass
+
         render_all_thumb_variants(ep)
         rule_results = _run_chief_editor_gate_loop(ep, keyword=keyword, notes=notes, research_brief=research_brief, max_rounds=3)
         warnings = [f"[{r['id']}] {r['title']}: {r['detail']}" for r in rule_results if not r["ok"]]
+
+        # 편집장 품질 게이트 이후 최종 확정된 대본 섹션 수·내용에 맞춰 section_confirms 및 기본 SEO 메타 동기화
+        try:
+            final_md_now = E.read_script(ep)
+            _, final_blks = _split_blocks_for_auto(final_md_now)
+            final_secs_full = S._parse_script_sections_full(final_md_now)
+            meta_sync = get_meta(ep)
+            if not meta_sync.get("full_auto"):
+                meta_sync["section_confirms"] = {str(i): False for i in range(len(final_blks))}
+            cur_chosen_t = str(meta_sync.get("chosen_title") or chosen_title)
+            meta_sync["youtube_metadata"] = SK.build_youtube_metadata_from_skills(
+                ep, cur_chosen_t, keyword,
+                [{"idx": sc["idx"], "title": sc["heading"], "speech": sc["dialogue"]} for sc in final_secs_full],
+            )
+            save_meta(ep, meta_sync)
+        except Exception:
+            pass
 
         if not os.environ.get("VERCEL"):
             try:

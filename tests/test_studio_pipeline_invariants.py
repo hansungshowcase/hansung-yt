@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "webapp"))
 
 import server as SRV  # noqa: E402
-from hy import generator as G, skills as SK, stages as S, youtube as Y  # noqa: E402
+from unittest import mock  # noqa: E402
+from hy import common as C, episodes as E, generator as G, hf_scene as HF, router as RT, rules as R, skills as SK, stages as S, youtube as Y  # noqa: E402
 
 
 class StudioPipelineInvariantsTest(unittest.TestCase):
@@ -169,6 +170,174 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
                     p.write_text(code, encoding="utf-8")
                     r = subprocess.run(["node", "--check", str(p)], capture_output=True, text=True)
                     self.assertEqual(r.returncode, 0, f"JS syntax error in {ep_name} <script> #{i}: {r.stderr}")
+
+    def test_brand_new_future_episodes_isolated_end_to_end_parity(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp_eps = Path(td) / "episodes"
+            tmp_eps.mkdir(parents=True, exist_ok=True)
+            with mock.patch.object(C, "EPISODES", tmp_eps):
+                # 1) ep03 생성 직후(gen_state="running") 경합 차단 및 폴링 배너 검증
+                ep03_dir = tmp_eps / "ep03"
+                ep03_dir.mkdir(parents=True, exist_ok=True)
+                init_md = (
+                    "# EP03 대본 — 제과쇼케이스\n\n"
+                    "- 상태: **기획 생성 중** (2026-12-03) — 대본 작성 및 품질 검수 중\n"
+                    "- 제목: 제과쇼케이스\n\n---\n\n"
+                    "## 1. 문제 공감\n**대사**\n대본을 작성하고 있습니다.\n\n**화면**\n- 쇼케이스 구조 그래픽\n"
+                )
+                (ep03_dir / "script.md").write_text(init_md, encoding="utf-8")
+                C.write_json(ep03_dir / "meta.json", {
+                    "ep": "ep03",
+                    "keyword": "제과쇼케이스",
+                    "notes": "열선 유리, 습도 유지",
+                    "source_videos": [],
+                    "gen_state": "running",
+                    "gen_msg": "클로드 마케팅 스킬 파이프라인 실행 중...",
+                    "confirm": {"title": False, "thumb": False, "script": False},
+                    "title_candidates": [],
+                    "chosen_title": "제과쇼케이스",
+                    "chosen_thumb": "A",
+                    "thumb_variants": [],
+                })
+                running_html = SRV.render_produce("ep03")
+                self.assertIn("제목 · 썸네일 · 대본을 생성하고 있습니다...", running_html)
+                self.assertIn("safeReload()", running_html)
+                self.assertFalse((ep03_dir / "thumbnail_A.jpg").exists(), "gen_running 중 조기 썸네일 렌더링 발생 금지")
+
+                # 2) ep03 생성 완료(gen_state="done") 후 EP01·EP02 100% 기능 동일성 검증
+                titles_ep03 = [
+                    "제과쇼케이스 제일 싼 데서 계약했다가 설치 날 돈 더 깨집니다",
+                    "제과쇼케이스 이거 안 물어보고 사면 첫 여름에 케이크 다 버립니다",
+                    "인테리어 다 해놓고 제과쇼케이스 찾으면 백만 원 그냥 날아갑니다",
+                    "제과쇼케이스 잘못 들이면 장마철 내내 유리 습기 차서 안 보입니다",
+                    "제과쇼케이스 모양만 보고 샀다가 무거워서 바꿀 수도 없습니다",
+                ]
+                scored_ep03 = SK.score_and_filter_titles_with_skills(titles_ep03, keyword="제과쇼케이스", forbid_used=True, target_count=5)
+                self.assertEqual(len(scored_ep03), 5)
+                self.assertTrue(all(x["has_loss_aversion"] and not x["is_noun_ending"] and not x["ai_smells"] for x in scored_ep03))
+
+                sec_defs = [
+                    ("1. 문제 공감", "카페 오픈 준비하면서 제과쇼케이스 알아보면 모양은 비슷한데 가격이 백만 원 넘게 차이 나서 막막하실 겁니다. 제일 싼 데서 급하게 들였다가 여름 장마철에 앞유리에 물방울이 맺혀 케이크가 하나도 안 보이는 매장이 정말 많습니다."),
+                    ("2. 이 영상에서 얻는 것", "오늘 딱 6분만 보셔도 설치 당일 추가금 깨지는 일 없이 우리 매장 크기에 딱 맞는 제과쇼케이스 기준 네 가지를 한눈에 잡으실 수 있습니다."),
+                    ("3. 사각 vs 곡면 선택과 열선 유리 기준", "첫째로 사각 쇼케이스는 진열 면적이 넓어 케이크가 시원하게 보이고, 곡면은 부드러운 분위기를 주지만 상단 폭이 좁아집니다.\n\n장마철 결로를 막으려면 전면과 측면 페어유리 열선이 실제로 들어가는지 견적서에서 꼭 확인하셔야 합니다."),
+                    ("4. 내치형 vs 외치형 실외기 설치 기준", "둘째로 10평 미만 소형 카페에 기계실 내치형을 들이면 바닥에서 더운 바람이 나와 에어컨을 틀어도 실내가 더워집니다.\n\n인테리어 목공 전에 배관 구멍을 미리 뚫어 외치 분리형으로 빼두면 소음과 열기를 한 번에 잡을 수 있습니다."),
+                    ("5. 습도 유지와 바람 방향 점검", "셋째로 생크림 케이크를 포장 없이 진열할 때 찬 바람이 케이크 표면에 바로 닿으면 겉면이 금방 갈라집니다.\n\n선반 뒤쪽 바람길을 가리지 않도록 케이크 판 간격을 띄워 주셔야 하루 종일 촉촉한 상태가 유지됩니다."),
+                    ("6. 견적서 총액과 무상 보증 확인", "넷째로 기계 본체 가격만 보고 계약했다가 부가세와 하차비, 야간 반입비가 따로 붙어 총액이 뒤집히는 경우가 흔합니다.\n\n한여름에 멈추면 진열된 디저트를 통째로 버려야 하니 핵심 냉각 부품 무상 보증 범위를 서류로 챙기셔야 합니다."),
+                    ("7. 구독 유도", "쇼케이스 고르실 때 헷갈리는 기준을 현장에서 계속 쉽게 풀어드리고 있으니 구독과 좋아요 한 번씩 부탁드립니다."),
+                    ("8. 내용 정리", "오늘 말씀드린 네 가지만 기억하시면 됩니다. 첫째 전면 열선 유리 포함 여부, 둘째 소형 매장은 목공 전 외치형 배관 준비, 셋째 바람길을 막지 않는 진열 간격, 넷째 부가세와 운반비를 합친 총액 견적서 확인입니다."),
+                    ("9. 마무리", "밤늦게까지 메뉴 준비하고 동선 재보시느라 정말 고생 많으십니다. 대표님 매장이 첫 오픈 날부터 환하게 빛나길 진심으로 응원하겠습니다."),
+                ]
+                thumbs_ep03 = SK.validate_and_fix_thumbs_with_skills([
+                    {"id": "A", "label": "박사", "quote_white": "모양만 보면 ", "quote_green": "후회합니다", "line1": "제과 쇼케이스 사기 전", "line2": "꼭 봐야 할 '4가지'", "line2_color": "MINT"},
+                    {"id": "B", "label": "박사", "quote_white": "유리에 습기 ", "quote_green": "꽉 찹니다", "line1": "카페 쇼케이스 구매 전", "line2": "놓치면 손해 '4가지'", "line2_color": "GOLD"},
+                    {"id": "C", "label": "박사", "quote_white": "견적서 도장 ", "quote_green": "찍기 전에", "line1": "제과 쇼케이스 고를 때", "line2": "사양서 보는 '기준'", "line2_color": "MINT"},
+                ], chosen_title=titles_ep03[0], forbid_used=True)
+
+                done_md = G._build_script_md(
+                    "ep03",
+                    titles_ep03[0],
+                    thumbs_ep03[0],
+                    [{"heading": h, "dialogue": d, "visuals": ["제과쇼케이스 구조 비교 그래픽 및 실사 클로즈업"]} for h, d in sec_defs],
+                    ["1796256000_제과쇼케이스.mp4"],
+                    grounds=["열선 페어유리 결로 방지", "내치·외치 열기 배출 구조", "총액 견적 확인 기준"],
+                    verify_questions=["매장 출입문 유효 통과 폭 실측 여부"],
+                )
+                (ep03_dir / "script.md").write_text(done_md, encoding="utf-8")
+                fake_up_vid = Path(td) / "1796256000_제과쇼케이스.mp4"
+                fake_up_vid.write_bytes(b"fake_mp4")
+                C.write_json(ep03_dir / "meta.json", {
+                    "ep": "ep03",
+                    "keyword": "제과쇼케이스",
+                    "notes": "열선 유리, 습도 유지",
+                    "source_videos": [str(fake_up_vid)],
+                    "gen_state": "done",
+                    "gen_msg": "생성 완료",
+                    "title_candidates": titles_ep03,
+                    "title_details": scored_ep03,
+                    "chosen_title": titles_ep03[0],
+                    "thumb_variants": thumbs_ep03,
+                    "chosen_thumb": "A",
+                    "confirm": {"title": False, "thumb": False, "script": False, "seo_desc": False, "seo_tags": False, "seo_comm": False},
+                    "section_confirms": {str(i): False for i in range(len(sec_defs))},
+                    "produce_style_overrides": {
+                        "visual_engine": "hf",
+                        "narration_tempo": 1.2,
+                        "narration_max_gap": 0.14,
+                        "narration_section_pause": 0.25,
+                    },
+                })
+                G.render_all_thumb_variants("ep03")
+                self.assertTrue((ep03_dir / "thumbnail_A.jpg").exists())
+                self.assertEqual(S._visual_engine("ep03"), "hf")
+                self.assertEqual(S.default_sub_style("ep03"), (23, 53))
+
+                done_html = SRV.render_produce("ep03")
+                for sec_i in range(len(sec_defs)):
+                    self.assertIn(f'id="btn_sec_cfm_{sec_i}"', done_html)
+                for tok in (
+                    "/api/ep/regenerate_with_skills",
+                    "/api/ep/export_desktop",
+                    "이 제목 선택",
+                    "이 문구 선택",
+                    "💬 부분 피드백 재작업",
+                    "✏ 직접 수정",
+                    "runStageOnly('ep03',1)",
+                    "runStageOnly('ep03',8)",
+                    "runFromStage('ep03',1)",
+                    "jumpVideoAndSelectSec(",
+                    "submitPartialReedit('ep03','section')",
+                    "submitPartialReedit('ep03','subtitle_audio')",
+                    "1796256000_제과쇼케이스.mp4 로 실사 교체",
+                    'id="prod_auto_up"',
+                ):
+                    self.assertIn(tok, done_html, f"Missing EP01 parity control on new ep03: {tok}")
+
+                # JS syntax check on brand-new ep03 HTML
+                scripts = re.findall(r"<script[^>]*>([\s\S]*?)</script>", done_html)
+                for i, code in enumerate(scripts):
+                    js_p = Path(td) / f"ep03_inline_{i}.js"
+                    js_p.write_text(code, encoding="utf-8")
+                    r = subprocess.run(["node", "--check", str(js_p)], capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 0, f"JS syntax error on ep03 <script> #{i}: {r.stderr}")
+
+                # 3) HyperFrames auto_spec + 비-IMG 한글 파일명 클립 인식 + 짧은 자막 구간 안전 병합 검증
+                sdr_dir = C.work_dir("ep03") / "sdr"
+                sdr_dir.mkdir(parents=True, exist_ok=True)
+                (sdr_dir / "sec01_1_1796256000_제과쇼케이스_sdr.mp4").write_bytes(b"fake")
+                raw_sdr = [p for p in sdr_dir.glob("*_sdr.mp4") if "_override_" not in p.name]
+                clips = sorted({
+                    (m.group(1) if m else p.stem[:-4])
+                    for p in raw_sdr
+                    for m in [re.match(r"^sec\d+_\d+_(.+)_sdr$", p.stem)]
+                    if (m.group(1) if m else p.stem[:-4])
+                })
+                self.assertEqual(clips, ["1796256000_제과쇼케이스"])
+
+                secs_parsed = S._parse_script_sections_full(E.read_script("ep03"))
+                timings_ep03 = S._load_or_estimate_section_timings("ep03", secs_parsed)
+                # 의도적으로 1.2초짜리 짧은 자막 조각을 섞어도 auto_spec 이 2초 미만 장면을 만들지 않는지 검증
+                caps_ep03 = []
+                for st in timings_ep03:
+                    s0, s1 = float(st["start_sec"]), float(st["end_sec"])
+                    caps_ep03.append({"start": round(s0, 2), "end": round(min(s1, s0 + 8.1), 2), "text": st["heading"]})
+                    if s1 - (s0 + 8.1) > 0.5:
+                        mid = round(min(s1 - 0.1, s0 + 9.2), 2)
+                        caps_ep03.append({"start": round(s0 + 8.1, 2), "end": mid, "text": "짧은 연결 자막"})
+                        if s1 - mid > 0.4:
+                            caps_ep03.append({"start": mid, "end": round(s1, 2), "text": "마무리 핵심 기준"})
+                spec_ep03 = HF.auto_spec("ep03", secs_parsed, timings_ep03, caps_ep03, clips=clips)
+                _, _, bad_ep03 = HF.resolve_spec_obj("ep03", spec_ep03, timings_ep03)
+                self.assertEqual(bad_ep03, [], f"Expected zero hf_scene validation errors on ep03, got: {bad_ep03}")
+
+                # 4) 중고 주제(ep05) vs 신품 주제(ep03) 라우터 분기 검증
+                rt_new = RT.classify_episode("제과쇼케이스 구매 기준", "")
+                rt_used = RT.classify_episode("중고 정육쇼케이스 살 때 점검 기준", "")
+                self.assertTrue(rt_new.forbid_used_market)
+                self.assertFalse(rt_used.forbid_used_market)
+
+        # 실제 운영 episodes/ 폴더에 테스트 잔여물이 절대 남지 않았는지 검증
+        self.assertFalse((ROOT / "episodes" / "ep03").exists())
+        self.assertFalse((ROOT / "episodes" / "ep99").exists())
 
 
 if __name__ == "__main__":

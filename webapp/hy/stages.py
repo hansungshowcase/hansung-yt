@@ -278,10 +278,17 @@ def check_ready(ep, num):
     ed = C.ep_dir(ep)
     num = int(num)
     if num == 1:
-        movs = list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")) + list(C.SOURCE.glob("drive_*/*.mov"))
+        meta = C.read_json(ed / "meta.json", {}) if (ed / "meta.json").exists() else {}
+        ep_vids = [Path(p) for p in (meta.get("source_videos") or []) if p and Path(p).exists()]
+        up_vids = (
+            [p for p in C.UPLOADS.iterdir() if p.is_file() and p.suffix.lower() in (".mov", ".mp4", ".mkv", ".webm")]
+            if getattr(C, "UPLOADS", None) and C.UPLOADS.exists()
+            else []
+        )
+        movs = list(C.SOURCE.glob("drive_*/*.MOV")) + list(C.SOURCE.glob("drive_*/*.mp4")) + list(C.SOURCE.glob("drive_*/*.mov")) + ep_vids + up_vids
         if not movs and not (C.SOURCE / "all_audio.stt.json").exists():
-            return False, "원본 영상이 없습니다. 먼저 드라이브 영상을 가져와 주세요."
-        return True, f"원본 영상 {len(movs) or 44}개 및 대본 화면 메모 확인 완료"
+            return False, "원본 영상이 없습니다. 먼저 드라이브 영상을 가져오거나 컴퓨터 영상을 추가해 주세요."
+        return True, f"원본 영상 {len(set(movs)) or 44}개 및 대본 화면 메모 확인 완료"
     if num == 2:
         cf = w / "cuts.json"
         if not cf.exists():
@@ -2003,7 +2010,7 @@ def _run_stage_impl(ep, num, log):
             src = C.ROOT / c["src"]
             if not src.exists():
                 raise RuntimeError(f"원본 파일 없음: {src}")
-            name = re.sub(r"[^A-Za-z0-9_.-]", "_", str(c.get("name") or f"cut_{idx+1:02d}"))
+            name = re.sub(r"[^A-Za-z0-9가-힣_.-]", "_", str(c.get("name") or f"cut_{idx+1:02d}"))
             dst = out_dir / f"{name}.mov"
             st, en = float(c.get("start") or 0), float(c.get("end") or 6)
             log(f"[{idx+1}/{len(cuts)}] [capcut EDITS · captions-and-clipping] ffmpeg 컷편집: {src.name} ({st:.1f}s ~ {en:.1f}s) -> {dst.name}")
