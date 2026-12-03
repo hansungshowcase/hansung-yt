@@ -339,41 +339,20 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         self.assertFalse((ROOT / "episodes" / "ep03").exists())
         self.assertFalse((ROOT / "episodes" / "ep99").exists())
 
-    def test_elementary_clarity_and_loss_gain_retention_enforced(self):
-        # 1) 대본 집필·부분수정 스킬 번들에 손실회피·롱폼 리텐션·사람 말투가 연결되어 있어야 함
-        script_skills = SK.FEATURE_SKILL_MAP["script"]["skills"]
-        for req_sk in ("ad-loss-aversion", "youtube-long-form", "hook-writer", "human-tone-writing"):
-            self.assertIn(req_sk, script_skills)
+    def test_carbon_model_locked_via_agy_and_ep01_rules_preserved(self):
+        # 1) 기본 원고 모델은 반드시 gemini-4-carbon 이고 agy CLI 를 통해 직결되어야 함
+        self.assertEqual(G.PRIMARY_WRITER_MODEL, "gemini-4-carbon")
+        self.assertEqual(G.STRUCTURED_CRITIC_MODEL, "gemini-4-neon")
+        self.assertEqual(G._resolve_agy_model_id("gemini-4-carbon", "HIGH"), "gemini-4-carbon-high")
+        self.assertEqual(G._resolve_agy_model_id("gemini-4-neon", "HIGH"), "gemini-4-neon-high")
+        if R.find_agy_exe():
+            self.assertEqual(G.get_active_writer_model_label(), "gemini-4-carbon")
 
-        # 2) EP02 실제 원고가 초등학생 눈높이·파트별 이득/손실회피 하드 게이트 및 5대 규칙을 전원 통과해야 함
+        # 2) EP02 실제 원고가 5대 품질 규칙 및 정량 하드 게이트를 통과해야 함
         gate_ep02 = R.inspect_episode_hard_gate_v2("ep02")
         self.assertEqual(gate_ep02["total_issue_count"], 0, f"EP02 hard gate issues: {gate_ep02}")
         rules_ep02 = R.check_episode_rules("ep02")
         self.assertTrue(all(r["ok"] for r in rules_ep02), f"EP02 failed rules: {rules_ep02}")
-
-        # 3) 어려운 업자 한자어·만연체·교과서식 본론 첫 문장은 하드 게이트가 즉시 잡아내야 함
-        with tempfile.TemporaryDirectory() as td:
-            tmp_eps = Path(td) / "episodes"
-            ep_bad = tmp_eps / "ep04"
-            ep_bad.mkdir(parents=True, exist_ok=True)
-            bad_md = (
-                "# EP04 대본 — 반찬쇼케이스 테스트\n\n"
-                "- 상태: **컨펌 대기**\n- 제목: 반찬쇼케이스 제일 싼 데서 샀다가 설치 날 돈 더 깨집니다\n\n---\n\n"
-                "## 1. 문제 공감\n**대사**\n반찬쇼케이스를 고를 때는 여러 가지 종류가 있어서 천천히 비교해 보시는 편이 좋습니다.\n\n**화면**\n- 비교 카드\n\n"
-                "## 2. 이 영상을 보면 얻는 것\n**대사**\n오늘 내용을 살펴보시면 도움이 됩니다. 바로 시작하겠습니다.\n\n**화면**\n- 카드\n\n"
-                "## 3. ① 규격 설명\n**대사**\n첫 번째는 가로 규격과 세로 규격을 분류하는 기준입니다. 규격은 네 자 1200밀리와 여섯 자 1800밀리로 나뉩니다.\n\n안착 총액과 통풍 격자, 사양서, 다보 구멍, 익일 출동 여부를 확인하세요.\n\n**화면**\n- 도표\n\n"
-                "## 구독 유도\n**대사**\n구독 부탁드립니다. 그럼 오늘 내용, 한 번에 정리해 볼게요.\n\n**화면**\n- 구독\n\n"
-                "## 내용 정리\n**대사**\n" + ("첫째 1200밀리 규격 확인입니다.\n둘째 1800밀리 규격 확인입니다.\n셋째 유리 확인입니다.\n넷째 보증 1년 확인입니다. " * 9) + "\n\n**화면**\n- 요약\n\n"
-                "## 마무리\n**대사**\n" + ("밤잠 설치며 가게 오픈을 준비하시는 대표님의 설레는 첫 시작을 진심으로 응원하겠습니다. 감사합니다. " * 3) + "\n\n---\n\n## 근거\n- 기준\n\n## 확인이 필요한 사실\n1. 확인\n"
-            )
-            (ep_bad / "script.md").write_text(bad_md, encoding="utf-8")
-            with mock.patch.object(C, "EPISODES", tmp_eps):
-                bad_gate = R.inspect_episode_hard_gate_v2("ep04", keyword="반찬쇼케이스")
-                sec_iss = bad_gate["section_issues"]
-                self.assertTrue(any("손실회피" in x for x in sec_iss.get(0, [])))
-                self.assertTrue(any("끝까지" in x for x in sec_iss.get(1, [])))
-                self.assertTrue(any("업자 한자어" in x for x in sec_iss.get(2, [])))
-                self.assertTrue(any("교과서 설명으로 시작" in x for x in sec_iss.get(2, [])))
 
     def test_confirmed_golden_bank_accumulates_and_injects_into_future_prompts(self):
         # 1) 현재까지 실제 컨펌된 EP01·EP02 내역이 ep03 프롬프트에 자동 주입되는지 검증

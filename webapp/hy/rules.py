@@ -55,29 +55,6 @@ ENGINEERING_JARGON_WORDS = (
     "밀시트", "오스테나이트", "열전달계수", "증발온도", "엔탈피", "ΔT",
 )
 
-# 초등학생·초보 창업자가 귀로 들었을 때 한 번에 안 와닿는 딱딱한 업자 한자어 -> 쉬운 일상어 치환 가이드
-UNFRIENDLY_JARGON_HINTS = {
-    "안착 총액": "배달과 설치까지 다 합친 최종 금액",
-    "안착비": "가게 안 자리에 내려 주는 설치 비용",
-    "하차비": "트럭에서 내리는 비용",
-    "통풍 격자": "기계 아래 바람 구멍",
-    "다보 구멍": "선반 받침 구멍",
-    "제상수": "얼음이 녹아서 생기는 물",
-    "사양서": "견적서",
-    "익일": "다음 날",
-    "하절기": "한여름",
-    "동절기": "겨울철",
-    "오버행": "돌출 폭",
-    "루버": "바람 구멍 덮개",
-}
-
-GAIN_OR_LOSS_HOOK_RE = re.compile(
-    r"손해|후회|날립|날리|날아갑|날아가|깨집|깨지|더\s*냅니다|더\s*듭니다|더\s*씁니다|더\s*나옵|더\s*나갑|"
-    r"버립|버리|폐기|상합|상해|멈추|고장|못\s*바꿉|바꿀\s*수도\s*없|안\s*들어갑|사다리차|"
-    r"전기세|전기요금|줄줄|찜통|안\s*시원|더워|뿌예|뿌옇게|물방울|습기|안\s*보여|안\s*보입|돌려보내|"
-    r"아끼|아껴|절약|줄여|줄일|막아|막을|지켜|지킬|속지|안\s*속|피할|백만\s*원|수십만\s*원|\d+만\s*원"
-)
-
 UNCHECKABLE_FACTORY_WORDS = (
     "동파이프", "구리 파이프", "알루미늄 파이프", "스텐 304", "스텐 430", "SUS304", "STS304", "SUS430", "STS430",
 )
@@ -308,36 +285,11 @@ def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
 
     section_issues = {}
     body_count = max(0, len(blocks) - 5)
-    is_legacy_ep01 = (str(ep or "").lower() == "ep01")
 
     for idx, blk in enumerate(blocks):
         dlg = _extract_dialogue_only(blk)
         iss = inspect_text_violations(dlg, full_section_txt=blk, route=route)
         is_body_sec = (2 <= idx < len(blocks) - 3)
-
-        if not is_legacy_ep01 and dlg:
-            hard_terms = [ f"'{k}'(→{v})" for k, v in UNFRIENDLY_JARGON_HINTS.items() if k in dlg ]
-            if hard_terms:
-                iss.append(
-                    f"초등학생 눈높이에 어려운 업자 한자어 포함({', '.join(hard_terms[:4])}) — 귀로 들어도 1초 만에 이해되는 쉬운 일상어로 풀어서 쓸 것"
-                )
-            long_sents = [
-                st.strip() for para in dlg.splitlines()
-                for st in re.split(r"(?<=[.?!])\s+", para.strip())
-                if len(st.strip()) > 115
-            ]
-            if long_sents:
-                iss.append(
-                    f"한 호흡에 듣기 어려운 긴 문장({len(long_sents[0])}자) 포함 — 초등학생도 바로 이해하도록 한 문장에 한 생각씩 짧게 끊어 쓸 것"
-                )
-
-        if idx == 0 and not is_legacy_ep01 and dlg:
-            if not GAIN_OR_LOSS_HOOK_RE.search(dlg):
-                iss.append("1번(문제 공감)에 구체적인 손실회피 상황(돈 낭비·여름 폐기·교체 불가 등) 후킹이 부족함")
-
-        if idx == 1 and not is_legacy_ep01 and dlg:
-            if not GAIN_OR_LOSS_HOOK_RE.search(dlg) or "끝까지" not in dlg:
-                iss.append("2번(얻는 것)에 '끝까지' 봤을 때 얻는 확실한 이득·손실 방어 약속과 마지막 파트 오픈루프를 명시할 것")
 
         if idx in (0, 1) and dlg:
             spoiled = [t for t in INTRO_SPOILER_TERMS if (t in dlg and t not in kw_context)]
@@ -354,11 +306,6 @@ def inspect_episode_hard_gate_v2(ep, keyword="", notes=""):
                 iss.append("본론 통짜 벽돌 문단(480자 이상 줄바꿈 없음 — 논점별로 2~3문단 줄바꿈 분리 필수)")
             if len(QUANT_DENSITY_RE.findall(dlg)) < 2:
                 iss.append("본론 정량 수치·규격 밀도 부족(물타기 의심 — 검증된 규격·비용·치수 기준 최소 2개 이상 포함 필요)")
-            if not is_legacy_ep01 and dlg:
-                first_para = dlg.strip().splitlines()[0]
-                first_two_sents = " ".join(re.split(r"(?<=[.?!])\s+", first_para)[:2])
-                if not GAIN_OR_LOSS_HOOK_RE.search(first_two_sents):
-                    iss.append("본론 첫 두 문장이 교과서 설명으로 시작함 — 첫 문장부터 이 파트를 모르면 겪는 손실이나 챙기면 얻는 확실한 이득을 먼저 짚어 끝까지 보게 만들 것")
 
         if idx == len(blocks) - 3 and dlg:
             if "한 번에 정리해 볼게요" not in dlg:
@@ -552,11 +499,11 @@ def check_episode_rules(ep):
     h04_ok = (len(flat_issues) == 0)
     results.append({
         "id": "규칙4",
-        "title": f"초등학생 눈높이 직관성 · 손실회피/이득 리텐션 · 의도 경계({route.intent_mode})",
-        "skill": "ad-loss-aversion · youtube-long-form · human-tone-writing · educational-content-and-how-to",
+        "title": f"중립 실전 정보성 · 의도 경계({route.intent_mode}) · 문단/수치 밀도 · AI티 제로",
+        "skill": "writing-style-and-tone · brand-review · voice-builder",
         "ok": h04_ok,
         "level": "pass" if h04_ok else "warn",
-        "detail": "초등학생 눈높이 쉬운 일상어, 파트별 이득·손실회피 리텐션, '대표님' 호칭, 2~3문단·수치 밀도 모두 통과" if h04_ok else " / ".join(flat_issues[:4])
+        "detail": "호칭 '대표님', 중고/타업종/창작실험 혼입 없음, 2~3문단 호흡·수치 밀도·문체 모두 통과" if h04_ok else " / ".join(flat_issues[:4])
     })
 
     # 규칙 5: 1280x720 썸네일 규격
@@ -571,6 +518,20 @@ def check_episode_rules(ep):
     })
 
     return results
+
+
+def find_agy_exe():
+    exe = shutil.which("agy")
+    if exe and Path(exe).exists():
+        return str(exe)
+    if os.name == "nt":
+        winget_root = Path.home() / "AppData" / "Local" / "Microsoft" / "WinGet" / "Packages"
+        if winget_root.is_dir():
+            for cand in sorted(winget_root.glob("Google.AntigravityCLI*/*/agy.exe"), reverse=True):
+                return str(cand)
+            for cand in sorted(winget_root.glob("Google.AntigravityCLI*/agy.exe"), reverse=True):
+                return str(cand)
+    return None
 
 
 def find_claude_exe():
@@ -614,7 +575,7 @@ def check_connections(force=False):
         ff_ok = Path(C.ffmpeg()).exists() or bool(shutil.which("ffmpeg"))
         hf_path = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
         hf_ok = hf_path.exists()
-        llm_ok = bool(os.environ.get("GEMINI_API_KEY") or C.cred_get("gemini", "api") or find_claude_exe())
+        llm_ok = bool(os.environ.get("GEMINI_API_KEY") or C.cred_get("gemini", "api") or find_agy_exe() or find_claude_exe())
     import datetime as _dt
     auto_cfg = C.get_automation_config()
     if not hg_ok:

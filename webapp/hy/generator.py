@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -51,7 +52,7 @@ DEFAULT_SCRIPT_MODEL = PRIMARY_WRITER_MODEL
 FALLBACK_SCRIPT_MODEL = CLAUDE_FALLBACK_MODEL
 GEMINI_NEON_MODEL = "gemini-4-neon"
 
-WRITER_FALLBACK_CHAIN = ("gemini-4-carbon", "claude-opus-5-5", "gemini-4-neon")
+WRITER_FALLBACK_CHAIN = ("gemini-4-carbon", "gemini-4-neon", "claude-opus-5-5")
 STRUCTURED_FALLBACK_CHAIN = ("gemini-4-neon", "gemini-4-carbon", "claude-opus-5-5")
 
 # 60개 금지어 전수 동기화 (슬라이싱 누락 제거)
@@ -437,7 +438,7 @@ def _get_gemini_api_key():
 
 
 def _has_any_llm_backend():
-    return bool(_get_gemini_api_key() or R.find_claude_exe())
+    return bool(_get_gemini_api_key() or R.find_agy_exe() or R.find_claude_exe())
 
 
 def _max_tokens_for_gemini(model: str) -> int:
@@ -559,19 +560,107 @@ def _call_gemini_structured(prompt, schema, model=STRUCTURED_CRITIC_MODEL, think
     return json.loads(raw)
 
 
-def _call_claude_cli_only(prompt, sys_msg, model=CLAUDE_FALLBACK_MODEL, schema=None, timeout=360):
+_LAST_ACTUAL_MODELS = {"writer": "", "structured": ""}
+
+
+def get_active_writer_model_label() -> str:
+    if _get_gemini_api_key() or R.find_agy_exe():
+        return PRIMARY_WRITER_MODEL
+    if R.find_claude_exe():
+        return f"{CLAUDE_FALLBACK_MODEL} (effort=high)"
+    return "미연결"
+
+
+def _resolve_agy_model_id(model: str, thinking_level: str = "HIGH") -> str:
+    m = str(model or PRIMARY_WRITER_MODEL).strip().lower()
+    lv = str(thinking_level or "HIGH").strip().lower()
+    if lv not in ("low", "medium", "high"):
+        lv = "high"
+    if "carbon" in m:
+        return f"gemini-4-carbon-{lv}"
+    if "neon" in m:
+        return f"gemini-4-neon-{lv}"
+    if "hydrogen" in m:
+        return f"gemini-4-hydrogen-{lv}"
+    return m
+
+
+def _call_agy_cli(prompt, sys_msg, model=PRIMARY_WRITER_MODEL, thinking_level="HIGH", schema=None, timeout=420):
+    """GEMINI_API_KEY가 비어 있을 때도 Antigravity CLI(agy)를 통해 정품 gemini-4-carbon / gemini-4-neon 모델을 직접 호출한다."""
+    exe = R.find_agy_exe()
+    if not exe:
+        raise RuntimeError("Antigravity CLI(agy) 실행 파일을 찾을 수 없습니다.")
+    flags = 0x08000000 if os.name == "nt" else 0
+    agy_model = _resolve_agy_model_id(model, thinking_level)
+    no_tool_guard = "[필수: 파일 읽기·명령 실행·웹 검색 등 어떠한 도구(tool)도 절대 호출하지 마라. 오직 아래 주어진 텍스트 정보만 바탕으로 즉시 최종 결과만 출력하라.]\n"
+    full_prompt = f"{no_tool_guard}[시스템 지침]\n{sys_msg}\n\n---\n\n{prompt}" if sys_msg else f"{no_tool_guard}{prompt}"
+    schema_json = json.dumps(schema, ensure_ascii=False, separators=(",", ":")) if schema else None
+
+    with tempfile.TemporaryDirectory() as td:
+        extra_args = ["--sandbox"]
+        if len(full_prompt) > 25000:
+            p_file = Path(td) / "prompt_input.md"
+            p_file.write_text(full_prompt, encoding="utf-8")
+            cli_prompt = "현재 작업 폴더의 prompt_input.md 파일 하나만 읽고 지시대로 즉시 결과만 출력하라 (다른 도구 호출 절대 금지)."
+            extra_args = ["--add-dir", str(td)]
+        else:
+            cli_prompt = full_prompt
+
+        cmd = [
+            exe,
+            "--disable-slash-commands",
+            "--dangerously-skip-permissions",
+            "--print-timeout", f"{max(90, min(int(timeout), 360))}s",
+            *extra_args,
+            "--model", agy_model,
+            "--output-format", "json" if schema_json else "text",
+        ]
+        if schema_json:
+            cmd.extend(["--json-schema", schema_json])
+        cmd.extend(["--print", cli_prompt])
+
+        r = subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=td, env=C.env(), timeout=timeout + 15, creationflags=flags,
+        )
+        if r.returncode != 0 or not (r.stdout or "").strip():
+            err_txt = (r.stderr or r.stdout or f"종료 코드 {r.returncode}").strip()[:240]
+            raise RuntimeError(f"agy({agy_model}) 호출 실패: {err_txt}")
+        raw = r.stdout.strip()
+        if not schema_json:
+            _LAST_ACTUAL_MODELS["writer"] = agy_model
+            return raw
+        out = json.loads(raw)
+        if isinstance(out, dict) and out.get("status") == "ERROR":
+            raise RuntimeError(f"agy({agy_model}) 구조화 오류: {out.get('error')}")
+        _LAST_ACTUAL_MODELS["structured"] = agy_model
+        if isinstance(out, dict) and isinstance(out.get("structured_output"), dict):
+            return out["structured_output"]
+        if isinstance(out, dict) and out.get("response"):
+            resp_v = out["response"]
+            return resp_v if isinstance(resp_v, dict) else json.loads(str(resp_v).strip())
+        return out
+
+
+def _call_claude_cli_only(prompt, sys_msg, model=CLAUDE_FALLBACK_MODEL, schema=None, timeout=360, effort="high", allow_sonnet_fallback=False):
     exe = R.find_claude_exe()
     if not exe:
         raise RuntimeError("Claude CLI 실행 파일을 찾을 수 없습니다.")
     flags = 0x08000000 if os.name == "nt" else 0
     schema_json = json.dumps(schema, ensure_ascii=False, separators=(",", ":")) if schema else None
 
-    attempts = [(model, "medium")]
-    if str(model or "").lower() != "claude-sonnet-4-6":
+    eff = "medium" if str(effort or "").lower() == "medium" else "high"
+    # 원고 품질 저하 방지: 기본값으로 Sonnet 자동 강등을 금지하고 Opus(high)로 재시도한다.
+    attempts = [(model, eff), (model, eff)]
+    if allow_sonnet_fallback and str(model or "").lower() != "claude-sonnet-4-6":
         attempts.append(("claude-sonnet-4-6", "medium"))
 
     last_err = ""
-    for cur_model, effort_lv in attempts:
+    for idx_att, (cur_model, effort_lv) in enumerate(attempts):
+        if idx_att > 0:
+            time.sleep(2)
         cmd = [
             exe, "-p",
             "--safe-mode",
@@ -602,9 +691,11 @@ def _call_claude_cli_only(prompt, sys_msg, model=CLAUDE_FALLBACK_MODEL, schema=N
         if r.returncode == 0 and (r.stdout or "").strip():
             raw = r.stdout.strip()
             if not schema:
+                _LAST_ACTUAL_MODELS["writer"] = f"{cur_model} (effort={effort_lv})"
                 return raw
             try:
                 out = json.loads(raw)
+                _LAST_ACTUAL_MODELS["structured"] = f"{cur_model} (effort={effort_lv})"
                 if isinstance(out, dict) and isinstance(out.get("structured_output"), dict):
                     return out["structured_output"]
                 if isinstance(out, dict) and "result" in out:
@@ -619,22 +710,34 @@ def _call_claude_cli_only(prompt, sys_msg, model=CLAUDE_FALLBACK_MODEL, schema=N
 
 
 def _call_claude_text(prompt, sys_msg, model=None, timeout=360):
-    """지정 모델 우선 호출 + 실패 시 WRITER_FALLBACK_CHAIN 자동 승계."""
+    """지정 모델(기본 gemini-4-carbon) 우선 호출 — API 키가 없으면 agy CLI 카본으로 직결한다."""
     chain = (model,) + tuple(m for m in WRITER_FALLBACK_CHAIN if m != model) if model else WRITER_FALLBACK_CHAIN
     last_err = None
+    has_gem_key = bool(_get_gemini_api_key())
+    has_agy = bool(R.find_agy_exe())
     for cur in chain:
         is_gem = str(cur).lower().startswith("gemini")
-        if is_gem and not _get_gemini_api_key():
+        if is_gem and not (has_gem_key or has_agy):
             continue
         if (not is_gem) and not R.find_claude_exe():
             continue
-        levels = ("MEDIUM",) if "carbon" in str(cur).lower() else (("HIGH", "MEDIUM") if is_gem else ("HIGH",))
-        call_timeout = min(timeout, 210) if "carbon" in str(cur).lower() else timeout
+        if has_gem_key:
+            levels = ("MEDIUM",) if "carbon" in str(cur).lower() else (("HIGH", "MEDIUM") if is_gem else ("HIGH",))
+            call_timeout = min(timeout, 210) if "carbon" in str(cur).lower() else timeout
+        else:
+            levels = ("LOW", "MEDIUM") if "carbon" in str(cur).lower() else (("MEDIUM", "HIGH") if is_gem else ("HIGH",))
+            call_timeout = max(timeout, 360) if is_gem else timeout
         for idx_try, lv in enumerate(levels):
             try:
                 if is_gem:
-                    return _call_gemini_text(prompt, sys_msg, model=cur, thinking_level=lv, timeout=call_timeout)
-                return _call_claude_cli_only(prompt, sys_msg, model=cur, schema=None, timeout=timeout)
+                    if has_gem_key:
+                        res_txt = _call_gemini_text(prompt, sys_msg, model=cur, thinking_level=lv, timeout=call_timeout)
+                        _LAST_ACTUAL_MODELS["writer"] = f"{cur} (api)"
+                        return res_txt
+                    return _call_agy_cli(prompt, sys_msg, model=cur, thinking_level=lv, schema=None, timeout=call_timeout)
+                return _call_claude_cli_only(
+                    prompt, sys_msg, model=cur, schema=None, timeout=timeout, effort="high", allow_sonnet_fallback=False
+                )
             except Exception as e:
                 last_err = e
                 if is_gem and idx_try == 0:
@@ -643,7 +746,7 @@ def _call_claude_text(prompt, sys_msg, model=None, timeout=360):
 
 
 def _call_claude_structured(prompt, schema, model=None, timeout=360, sys_msg=None, fast_thinking=False):
-    """구조화 JSON 생성 + 실패 시 STRUCTURED_FALLBACK_CHAIN 자동 승계."""
+    """구조화 JSON 생성(기본 gemini-4-neon / gemini-4-carbon) — API 키가 없으면 agy CLI 네온·카본으로 직결한다."""
     if not sys_msg:
         sys_msg = (
             "너는 상업용 쇼케이스 유튜브 채널 '쇼케이스 박사'의 수석 에디터다. "
@@ -651,24 +754,44 @@ def _call_claude_structured(prompt, schema, model=None, timeout=360, sys_msg=Non
         )
     chain = (model,) + tuple(m for m in STRUCTURED_FALLBACK_CHAIN if m != model) if model else STRUCTURED_FALLBACK_CHAIN
     last_err = None
+    has_gem_key = bool(_get_gemini_api_key())
+    has_agy = bool(R.find_agy_exe())
     for cur in chain:
         is_gem = str(cur).lower().startswith("gemini")
-        if is_gem and not _get_gemini_api_key():
+        if is_gem and not (has_gem_key or has_agy):
             continue
         if (not is_gem) and not R.find_claude_exe():
             continue
-        if "carbon" in str(cur).lower():
-            levels = ("MEDIUM",)
-        elif fast_thinking and is_gem:
-            levels = ("MEDIUM", "LOW")
+        if has_gem_key:
+            if "carbon" in str(cur).lower():
+                levels = ("MEDIUM",)
+            elif fast_thinking and is_gem:
+                levels = ("MEDIUM", "LOW")
+            else:
+                levels = ("HIGH", "MEDIUM") if is_gem else ("HIGH",)
+            call_timeout = min(timeout, 210) if "carbon" in str(cur).lower() else timeout
         else:
-            levels = ("HIGH", "MEDIUM") if is_gem else ("HIGH",)
-        call_timeout = min(timeout, 210) if "carbon" in str(cur).lower() else timeout
+            if "carbon" in str(cur).lower():
+                levels = ("LOW", "MEDIUM")
+            elif fast_thinking and is_gem:
+                levels = ("LOW", "MEDIUM")
+            else:
+                levels = ("LOW", "MEDIUM") if is_gem else ("HIGH",)
+            call_timeout = max(timeout, 240) if is_gem else timeout
         for idx_try, lv in enumerate(levels):
             try:
                 if is_gem:
-                    return _call_gemini_structured(prompt, schema, model=cur, thinking_level=lv, timeout=call_timeout, sys_msg=sys_msg)
-                return _call_claude_cli_only(prompt, sys_msg, model=cur, schema=schema, timeout=timeout)
+                    if has_gem_key:
+                        res_json = _call_gemini_structured(
+                            prompt, schema, model=cur, thinking_level=lv, timeout=call_timeout, sys_msg=sys_msg
+                        )
+                        _LAST_ACTUAL_MODELS["structured"] = f"{cur} (api)"
+                        return res_json
+                    return _call_agy_cli(prompt, sys_msg, model=cur, thinking_level=lv, schema=schema, timeout=call_timeout)
+                cl_eff = "medium" if fast_thinking else "high"
+                return _call_claude_cli_only(
+                    prompt, sys_msg, model=cur, schema=schema, timeout=timeout, effort=cl_eff, allow_sonnet_fallback=bool(fast_thinking)
+                )
             except Exception as e:
                 last_err = e
                 if is_gem and idx_try == 0:
@@ -805,10 +928,9 @@ def _stage1_doctor_research(ep, keyword, notes, research_brief, model=None):
         else "새 제품/매장 기준 영상이므로 **중고 구매·점검 이야기는 단 한 줄도 넣지 마라!**"
     )
     sys_msg = (
-        "너는 상업용 냉장·정육 설비를 전혀 모르는 초등학생 5학년도 귀로 듣고 1초 만에 그림을 그릴 만큼 쉽게 풀어 주면서, "
-        "이득과 손실회피 심리를 촘촘히 건드려 영상을 끝까지 보게 만드는 수석 유튜브 콘텐츠 디렉터다. "
-        "절대로 소설 같은 상황극이나 소비자가 확인 불가능한 공장 내부 자재 타령(동파이프, 스텐 304), 어려운 업자 한자어(안착 총액, 통풍 격자, 다보 구멍, 제상수, 익일)를 쓰지 마라. "
-        "오직 구매자가 겪는 현실 손실·확실한 이득, 초등학생도 아는 생활 비유, 정확한 규격·비용 수치, 파트 간 오픈루프 연결고리만 꽉 차게 설계한다."
+        "너는 상업용 냉장·정육 설비를 처음 알아보는 초보 대표님도 1초 만에 이해하게 설계하는 수석 콘텐츠 디렉터다. "
+        "절대로 소설 같은 상황극(통장 잔고, 빈 상가 시멘트 먼지, 목수 반장님 대사)이나 소비자가 확인 불가능한 공장 내부 자재 타령(동파이프, 스텐 304)을 쓰지 마라. "
+        "오직 소비자가 실제로 고민하는 선택지, 일상 비유로 풀어낸 작동 원리, 정확한 규격·비용 수치, 양쪽 장단점, 매장 조건별 선택 공식만 꽉 차게 설계한다."
     )
     skill_block = SK.build_skill_prompt_block(["research"], include_raw_excerpts=True, max_skills_per_feature=4, excerpt_chars=220)
     prompt = f"""주제 키워드: {keyword}
@@ -821,16 +943,14 @@ def _stage1_doctor_research(ep, keyword, notes, research_brief, model=None):
 {skill_block}
 
 [출력 형식 — 고밀도 실전 가이드 설계안 (2,200~2,900자 이내)]
-### 1. 초반 30초 손실회피·확실한 이득 + 끝까지 보게 만드는 오픈루프(1번 문제 공감 & 2번 얻는 것) 설계
-- 1번(문제 공감) 첫 두 문장에서 제목이 던진 손실 상황(한여름 폐기·생돈 낭비·무거워서 교체 불가)을 즉시 받아 공감하고, 본론 세부 사양 스포일러 없이 현실 아픔을 생생히 짚어라.
-- 2번(얻는 것)에서는 영상을 **끝까지** 보면 아끼는 구체적 돈·시간 이득과 함께, "특히 마지막 네 번째 기준을 모르고 도장 찍었다가 가장 크게 손해 본다"는 오픈루프를 걸어 끝까지 시청하게 설계하라.
-### 2. 본론 4개 챕터 구성 (`### 챕터 1` ~ `### 챕터 4`) — 매 챕터 재후킹(Re-Hook) & 징검다리 필수!
+### 1. 초반 오픈루프(1번 문제 공감 & 2번 얻는 것) 설계
+- 본론 정답 사양을 미리 다 스포일러하지 말고, 구매자/운영자가 현실에서 겪는 답답함에 적당히 공감한 뒤 이 영상을 끝까지 보면 얻는 확실한 금전적·실질적 이득과 궁금증("대체 그 핵심 기준 4가지가 뭔지")만 열도록 설계하라.
+### 2. 본론 4개 챕터 구성 (`### 챕터 1` ~ `### 챕터 4`)
 각 챕터마다 아래 내용을 담백하고 빽빽하게 정리하라:
-- 소제목 초안 (`## 3. ① ...` ~ `## 6. ④ ...`, 딱딱한 한자어 대신 쉬운 표현 사용)
-- **첫 문장 손실회피/이득 재후킹**: 교과서 정의로 시작하지 말고, 이 기준을 모르면 얼마를 날리는지 / 챙기면 무엇을 아끼는지부터 짚기
-- **초등학생 5학년도 1초 만에 그림이 그려지는 생활 비유 + 핵심 구조·수치** (30cm 초등학교 자, 집 현관문 열어놓고 에어컨 켜기, 방 안에 둔 에어컨 실외기, 아파트 이중창, 자동차 뒷유리 열선, 냉장고 심장 모터 등 · `facts_bank` 검증 팩트 100% 반영)
-- 방식별 명확한 장점 vs 단점(추가 비용 포함) 및 매장 조건별 한 줄 선택 공식
-- **다음 챕터로 넘기는 리텐션 징검다리(챕터 1~3 끝문장)**: 방금 기준만 알면 끝인 줄 알았는데 다음 기준을 놓치면 어떤 큰 손실이 터지는지 1문장 예고
+- 소제목 초안 (`## 3. ① ...` ~ `## 6. ④ ...`)
+- 초보자도 1초 만에 그림이 그려지는 원리·일상 비유 + 핵심 구조·수치 (`facts_bank` 검증 팩트 100% 반영, 물리적 사실 오류 0%)
+- 방식별 명확한 장점 vs 단점(주의할 점·추가 비용 포함) 비교
+- 매장 평수·판매 방식별 한 줄 선택 공식 ("이런 매장이면 A, 저런 매장이면 B")
 ### 3. 단독 이해 가능한 '내용 정리' 4줄 요약 설계 & 감동 '마무리' 메시지 방향
 ### 4. 근거 목록 (3~5개) 및 확인이 필요한 사실 (1~2개)
 
@@ -880,20 +1000,17 @@ def _stage2_write_draft(ep, keyword, notes, doctor_notes, ep01_hook="", model=No
 
 {skill_block}
 
-[집필 핵심 원칙 — 초등학생 눈높이 직관성 & 끝까지 보게 만드는 이득·손실회피 6대 법칙]
-1. **초등학생 5학년이 귀로만 들어도 1초 만에 머릿속에 그림이 그려지게 써라 (어려운 한자어·긴 문장 절대 금지!)**:
-   - 한 문장에는 한 가지 생각만 짧고 또렷하게 담아라 (110자 넘는 만연체 문장 금지).
-   - 업자 한자어(`안착 총액`, `안착비`, `하차비`, `통풍 격자`, `다보 구멍`, `제상수`, `사양서`, `익일`, `하절기`)는 절대 그대로 쓰지 말고 **`배달과 설치까지 다 합친 최종 금액`, `기계 아래 바람 구멍`, `선반 받침 구멍`, `얼음이 녹아서 생기는 물`, `견적서`, `다음 날`, `한여름`**처럼 초등학생도 바로 아는 쉬운 일상어로 바꿔 써라!
-   - 꼭 알려 줘야 하는 장비 용어(`앞문형`, `오픈형`, `내치형`, `외치형`, `페어유리`, `열선`, `콤프레셔`, `직냉식`, `간냉식`, `1자`)가 나올 때는 반드시 같은 문장 안에서 **초등학교 30센티미터 자, 편의점 음료수 냉장고, 현관문 열어 놓고 에어컨 켜기, 방 안에 둔 에어컨 실외기, 아파트 베란다 이중창, 자동차 뒷유리 열선, 냉장고 심장 모터, 김치냉장고** 같은 생활 그림으로 즉시 풀어 줘라.
+[집필 핵심 원칙 — 컨펌 원고 6대 불변 법칙]
+1. **초반(1번 문제 공감 · 2번 얻는 것)에는 모두 오픈하지 말고 '적당한 공감 + 확실한 이득 + 궁금증(오픈루프)'만 열어라**:
+   - 초반부터 본론 정답 사양을 줄줄이 스포일러하지 마라!
+   - 1번(문제 공감)에서는 현실에서 겪는 답답함에 자연스럽게 공감하고, 2번(이 영상을 보면 얻는 것)에서는 끝까지 봤을 때 얻는 확실한 금전적·실질적 이득과 "대체 그 핵심 기준 네 가지가 뭔지" 궁금증만 당긴 뒤 `"바로 시작하겠습니다."`로 끝내라.
+2. **대본만 들어도 1초 만에 직관적으로 이해되게 인과관계를 풀어라 ('뭔 소리야?' 절대 금지!)**:
+   - `"고기 끝이 마르고 가게 안이 후끈거려서"`처럼 원인을 생략한 불친절한 표현을 절대 쓰지 마라.
+   - 반드시 `"김치냉장고처럼 안쪽 벽면이 차가워지면서 식히는 방식이라 찬 바람이 직접 안 불어 표면이 말라 검게 변하지 않는다"`, `"냉장고는 안을 차갑게 만드는 대신 밖으로 뜨거운 열기를 뿜어내는데 그 더운 바람이 가게 안으로 퍼진다"`처럼 **원리 → 현상 → 내 가게에 미치는 영향**을 쉬운 일상 언어로 풀어라.
    - 물리·설비 사실을 정확히 지켜라 (예: **직냉식에는 자동 제상 기능이 없음** — 주기적 수동 성에 해동 필요, 자동 제상은 간냉식 특징).
-2. **초반(1번 문제 공감 · 2번 얻는 것)에서 손실회피와 확실한 이득을 강하게 걸어 끝까지 보게 만들어라**:
-   - 초반부터 본론 세부 정답을 다 까발리지 마라!
-   - 1번(문제 공감)에서는 제목이 짚은 손실 상황(한여름 폐기·생돈 깨짐·200kg 넘어 바꿀 수도 없음)을 첫 두 문장에서 바로 받아 현실 아픔에 깊이 공감하라.
-   - 2번(이 영상을 보면 얻는 것)에서는 **끝까지** 다 봤을 때 아끼는 확실한 돈·시간 이득과 함께, **"특히 맨 마지막 네 번째 기준을 모르고 도장 찍었다가 돈을 더 날리는 분들이 가장 많다"**는 오픈루프를 걸고 `"바로 시작하겠습니다."`로 끝내라.
-3. **본론(3~6번) 모든 파트마다 '손실회피/이득 재후킹(Re-Hook)'으로 시작하고 '다음 파트 징검다리'로 끝내라**:
-   - `"첫 번째는 ~입니다"` 같은 따분한 교과서 설명으로 시작하면 시청자가 바로 나간다! 무조건 각 본론 첫 문장부터 **"이 기준 하나만 미리 챙기셔도 백만 원을 아낍니다"** 또는 **"이걸 모르고 골랐다가 여름 내내 에어컨 틀어도 가게가 찜통이 됩니다"**처럼 이득이나 손실회피를 먼저 꽂아라.
-   - 본론 3, 4, 5번 파트의 맨 마지막 문장에는 다음 파트를 안 보면 터지는 손실을 한 줄로 예고하는 **리텐션 징검다리**를 넣어 6번 마지막 파트와 내용 정리까지 한 번에 보게 만들어라.
-   - 각 본론 파트는 화제가 바뀔 때 2~3문단으로 줄바꿈하고, 호칭은 **'대표님'**만 쓰며, 특정 제조사명·공장 위치·전화번호·상담 유도·`"~가 아니라"` 대조 구문은 절대 쓰지 않는다.
+3. **본론 각 파트는 화제가 바뀔 때 2~3문단으로 줄바꿈하고 진짜 실전 기준만 꽉 채워라**:
+   - 호칭은 **'대표님'**만 쓰며, 특정 제조사명·공장 위치·전화번호·상담 유도는 넣지 않는다.
+   - `"~가 아니라"` 대조 구문 대신 담백한 일상 어미(`~입니다`, `~거든요`, `~있어요`, `~보시면 됩니다`, `~차이가 납니다`)를 자연스럽게 섞어 쓴다.
    {chr(10).join(boundary_notes)}
 
 [전체 6단 흐름 및 분량 (순수 대사 합계 3,600~4,250자 엄수)]
@@ -1094,9 +1211,8 @@ def _evaluate_script_with_critic(ep, keyword, notes, md, research_brief):
 2. `zero_fluff_and_focus` (25점 만점, 과락 21점 미만):
    - 초반 0·1번 섹션(`문제 공감`·`얻는 것`)에서 본론 정답 사양을 미리 다 까발리지 않고 '적당한 공감 + 확실한 이득 + 궁금증(오픈루프)'만 열었는가?
    - 소비자가 확인 불가능한 공장 자재 타령(동파이프, 스텐304), 오글거리는 상황극, 어색한 댓글 숙제('가게 평수를 남겨라' 등), 주제 이탈({'중고 언급 포함 시 즉시 10점 이하 과락!' if route.forbid_used_market else '주제 외 혼입'})이 0%인가?
-3. `consumer_empathy` (20점 만점, 과락 17점 미만 — **초등학생 눈높이 직관성 + 끝까지 보게 만드는 리텐션**):
-   - **초등학생 5학년이 귀로만 들어도 1초 만에 머릿속에 그림이 그려지는 쉬운 일상어와 생활 비유**로 풀어냈는가? ('안착 총액', '통풍 격자', '다보 구멍', '사양서', '익일' 같은 딱딱한 업자 한자어나 115자 넘는 긴 문장이 있으면 즉시 감점!)
-   - 초반 1·2번과 본론 각 파트 첫머리에 **영상을 끝까지 보면 얻는 확실한 이득 또는 모르면 당하는 손실회피 후킹**이 살아 있고, 본론 파트 끝에 다음 파트로 이어지는 궁금증 징검다리가 있어 중간 이탈 없이 끝까지 보게 만드는가?
+3. `consumer_empathy` (20점 만점, 과락 17점 미만):
+   - 대본만 읽어도 초보자가 1초 만에 직관적으로 이해되게 원리·인과관계를 일상 언어로 풀었는가? ('고기 끝이 마른다', '후끈거린다' 같은 맥락 없는 표현 시 감점!)
    - 맨 마지막 `마무리` 섹션에서 창업·장사 준비로 밤잠 설치는 대표님 마음에 진심으로 공감하고 첫 오픈 날을 따뜻하게 응원해 감동을 주는가?
 4. `natural_spoken_korean` (15점 만점, 과락 12점 미만): EP01 컨펌 원고처럼 편안한 구어체 호흡과 본론 2~3문단 줄바꿈이 자연스러운가?
 5. `factual_grounding` (10점 만점, 과락 9점 미만): 아래 검증된 도메인 팩트와 충돌하는 오류(예: 직냉식에 자동 제상 기능이 있다고 쓰는 오류 등)나 창작 간이 실험이 전혀 없는가?
@@ -1250,8 +1366,8 @@ def _run_chief_editor_gate_loop(ep, keyword="", notes="", research_brief="", max
         critic_ok = bool(hard_cnt == 0 and _is_critic_passing(last_critic, min_total=88))
         meta["quality_audit"] = {
             "updated_at": C.now_ko(),
-            "writer_model": PRIMARY_WRITER_MODEL,
-            "critic_model": STRUCTURED_CRITIC_MODEL,
+            "writer_model": _LAST_ACTUAL_MODELS.get("writer") or get_active_writer_model_label(),
+            "critic_model": _LAST_ACTUAL_MODELS.get("structured") or get_active_writer_model_label(),
             "intent_mode": route.intent_mode,
             "category": route.category,
             "hard_issue_count": hard_cnt,
@@ -1763,7 +1879,7 @@ def regenerate_titles_with_skills(ep, angle_hint=""):
 [이번 영상 도입부 고민 맥락 참고]
 {rich_material}
 """
-    res = _call_claude_structured(prompt, TITLE_REGEN_SCHEMA, model=CLAUDE_FALLBACK_MODEL, timeout=135, sys_msg=sys_msg, fast_thinking=False)
+    res = _call_claude_structured(prompt, TITLE_REGEN_SCHEMA, model=PRIMARY_WRITER_MODEL, timeout=135, sys_msg=sys_msg, fast_thinking=False)
     raw_items = res.get("candidates") or []
     raw_titles = [str(it.get("title") or "") for it in raw_items if isinstance(it, dict) and it.get("title")]
     raw_mech_map = {
@@ -1796,7 +1912,7 @@ def regenerate_titles_with_skills(ep, angle_hint=""):
             + "\n위 결함(자문자답 `? ...`, 가운뎃점 `·`, 따옴표 대사, 세부 부품명 스포일러, 37자 초과 장문)을 완전히 빼고, "
             f"22~35자 한 호흡 일상 구어체 손실회피 문장 10개로 다시 작성하라!"
         )
-        res2 = _call_claude_structured(repair_prompt, TITLE_REGEN_SCHEMA, model=CLAUDE_FALLBACK_MODEL, timeout=135, sys_msg=sys_msg, fast_thinking=False)
+        res2 = _call_claude_structured(repair_prompt, TITLE_REGEN_SCHEMA, model=PRIMARY_WRITER_MODEL, timeout=135, sys_msg=sys_msg, fast_thinking=False)
         for it in (res2.get("candidates") or []):
             if isinstance(it, dict) and it.get("title"):
                 t_str = str(it.get("title") or "")
@@ -1987,8 +2103,6 @@ def partial_rewrite_section(ep, section_idx, instruction, direct_text="", outlin
             f"[절대 수칙]\n"
             f"{budget_rule}"
             f"- 옆 섹션([전체 대본 아웃라인])과 내용이 중복되지 않게 이 섹션 고유 주제에만 집중하라.\n"
-            f"- **초등학생 5학년이 귀로만 들어도 1초 만에 그림이 그려지는 쉬운 일상어·짧은 문장**으로 써라 ('안착 총액', '통풍 격자', '다보 구멍', '사양서', '익일' 같은 딱딱한 한자어 금지!).\n"
-            f"- 본론 섹션이면 첫 문장부터 **이 파트를 챙기면 얻는 확실한 이득 또는 놓치면 겪는 손실회피**로 귀를 사로잡아 끝까지 보게 만들어라.\n"
             f"- 당연한 상식 나열·억지 비유·창작 소품 실험(종이컵, 자석, 휴지 등) 절대 금지! 오직 아래 [검증된 도메인 팩트] 안의 수치·규격·현장 확인 행동만 사용하라.\n"
             f"{para_rule}{used_rule}"
             f"- 호칭은 오직 '대표님' ('사장님'·'여러분' 금지). 자사 노출어('한성쇼케이스', '김포 공장') 및 판매 문구 금지.\n"
