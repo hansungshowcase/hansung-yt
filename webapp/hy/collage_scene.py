@@ -1499,6 +1499,21 @@ def _render_section_motion_30fps(plan, out_mp4):
             dst_f = assets_dir / dst_name
             if not dst_f.exists() or dst_f.stat().st_size != src.stat().st_size:
                 shutil.copy2(src, dst_f)
+    # 실사 투명 누끼 에셋 + 현장 스틸 + 전용 도해 카드를 assets/ 에 복사해 30fps 실사 모션그래픽에서 바로 사용
+    work_dir = out_mp4.parent.parent.parent  # episodes/<ep>/work
+    ep_dir = work_dir.parent
+    for folder in (ep_dir / "showcase", work_dir / "explain_cards"):
+        if folder.exists():
+            for fp in folder.glob("*.png"):
+                dst_f = assets_dir / fp.name
+                if not dst_f.exists() or dst_f.stat().st_size != fp.stat().st_size:
+                    shutil.copy2(fp, dst_f)
+    stills_dir = work_dir / "stills_sdr"
+    if stills_dir.exists():
+        for idx_s, sp in enumerate(sorted(stills_dir.glob("*.jpg"))[:4], start=1):
+            dst_f = assets_dir / f"still_{idx_s:02d}.jpg"
+            if not dst_f.exists() or dst_f.stat().st_size != sp.stat().st_size:
+                shutil.copy2(sp, dst_f)
     html = tpl_html.read_text(encoding="utf-8")
     html = html.replace("__COMP_ID__", comp_id)
     html = html.replace("__DUR__", f"{float(plan.get('seg_dur') or 10.0):.3f}")
