@@ -75,6 +75,53 @@ TYPO_BIG_BOX = (48, 108, 1872, 620)
 TYPO_SUB_SLOT = (960, 815, 1180, 128)
 
 
+# 일반 장면(전용 도해 외)에서도 자막 발화에 맞춰 즉각 설명을 돕는 핵심 키워드·수치 매칭 사전
+CALLOUT_RULES = [
+    (r"350만|550만", "350만 vs 550만", CORAL, PAPER_WHITE),
+    (r"백만\s*원|100만\s*원", "100만 원 이상 차이!", YELLOW, INK),
+    (r"자기\s*기계.*좋", '"우리 기계가 좋아요"', PAPER_WHITE, INK),
+    (r"네\s*가지|4가지", "계약 전 필수 기준 4가지", YELLOW, INK),
+    (r"장마철|한여름|폭염|7.*8월", "한여름 폭염 고장 주의!", CORAL, PAPER_WHITE),
+    (r"반찬.*버리|통째로\s*버리|전량\s*폐기", "진열 반찬 전량 손실!", CORAL, PAPER_WHITE),
+    (r"롤스크린|덮개", "마감 후 롤스크린 덮개", BLUE, PAPER_WHITE),
+    (r"차단기|전기\s*소모|전기요금", "전기요금·차단기 용량 ↑", CORAL, PAPER_WHITE),
+    (r"2도|5도|냉장\s*온도", "2°C ~ 5°C 신선 유지 ✓", TEAL, PAPER_WHITE),
+    (r"목공|인테리어\s*벽", "목공 전 사이즈 확정 ✓", YELLOW, INK),
+    (r"주문\s*제작", "주문제작비 +100만 원!", CORAL, PAPER_WHITE),
+    (r"통유리|사다리차|반입", "통유리 분해·사다리차 주의!", CORAL, PAPER_WHITE),
+    (r"단별\s*LED|아랫단|그늘|선반\s*아래", "선반별 LED 필수 (그늘 X)", YELLOW, INK),
+    (r"김치|나물|조림|무생채", "나물·김치 본연의 색감 ✓", TEAL, PAPER_WHITE),
+    (r"밀키트|샐러드|포장", "밀키트·샐러드 → 시원한 빛", BLUE, PAPER_WHITE),
+    (r"전[·,\s]|튀김|구이|족발", "전·튀김·구이 → 노릇한 빛", CORAL, PAPER_WHITE),
+    (r"배수|증발\s*접시|물\s*빠지", "배수관 vs 자동 증발접시", BLUE, PAPER_WHITE),
+    (r"30.*70만|70만\s*원", "배관 공사비 30~70만 원", YELLOW, INK),
+    (r"1년\s*무상|콤프레셔|보증", "1년 무상 · 콤프레셔 보증", TEAL, PAPER_WHITE),
+    (r"당일|다음\s*날|수리|출동|A/S", "폭염 시 당일 A/S 필수 ✓", YELLOW, INK),
+    (r"구독|댓글|질문", "구독 · 궁금한 점 댓글로!", YELLOW, INK),
+    (r"첫\s*오픈|성공|응원", "성공적인 반찬가게 오픈 ✓", TEAL, PAPER_WHITE),
+    (r"견적|가격|비용|돈", "실제 안착 총액 기준 확인", YELLOW, INK),
+    (r"조명|불빛|색온도|색감|빛", "반찬 색감 = 매출 직결!", YELLOW, INK),
+    (r"온도|신선|냉기|식히", "신선도 지키는 냉각 설계", BLUE, PAPER_WHITE),
+    (r"매장|가게|공간|자리|동선", "내 매장 환경에 딱 맞게 ✓", TEAL, PAPER_WHITE),
+    (r"계약|기준|체크|확인|정리", "계약 전 필수 체크 ✓", YELLOW, INK),
+]
+
+
+def _extract_scene_callouts(lines, max_items=3):
+    """장면 내 자막 줄들에서 발화 시각(j)에 딱 맞는 핵심 설명 키워드 콜아웃을 추출한다."""
+    out, seen = [], set()
+    for j, ln in enumerate(lines):
+        txt = ln.get("text", "")
+        for rx, lbl, fill_c, txt_c in CALLOUT_RULES:
+            if lbl not in seen and re.search(rx, txt):
+                seen.add(lbl)
+                out.append({"j": j, "label": lbl, "fill": list(fill_c), "fg": list(txt_c)})
+                break
+        if len(out) >= max_items:
+            break
+    return out
+
+
 def _detect_explain_mode(text):
     """자막 1줄의 문맥에 정확히 일치하는 손그림 설명 모션만 반환한다 (오발동 차단)."""
     t = text or ""
@@ -387,11 +434,20 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
                 events[ei_exp]["mode"] = exp_mode
                 if small is not None:
                     events[ei_exp]["extra_target"] = small
-            elif n > 2:
-                k = pick(lines[2]["text"], used)
-                if k and main is not None:
-                    add(2, "swap", HERO_SLOTS[0], k, target=main)
-            if n > 3 and not exp_mode:
+            else:
+                # 전용 도해가 없는 장면에도 자막 발화 시각에 맞춰 핵심 설명 콜아웃(수치·키워드·화살표)을 쌓아 빈 장면을 없앤다
+                c_items = _extract_scene_callouts(lines, max_items=3)
+                if c_items:
+                    ei_c = add(c_items[0]["j"], "callout", target=main)
+                    events[ei_c]["chips"] = [
+                        {"t": ev_t(ci["j"]), "label": ci["label"], "fill": ci["fill"], "fg": ci["fg"]}
+                        for ci in c_items
+                    ]
+                elif n > 2:
+                    k = pick(lines[2]["text"], used)
+                    if k and main is not None:
+                        add(2, "swap", HERO_SLOTS[0], k, target=main)
+            if n > 3 and not exp_mode and not any(e["kind"] == "callout" for e in events):
                 add(3, "circle", target=small if small is not None else main)
         elif kind == "row3":
             ids = []
@@ -409,9 +465,17 @@ def build_scene_plan(ep, sec, st_item, captions, assets, seg_dur=None, scene_off
                 events[ei_exp]["mode"] = exp_mode
                 if len(ids) > 1:
                     events[ei_exp]["extra_target"] = ids[1]
+            else:
+                c_items = _extract_scene_callouts(lines, max_items=2)
+                if c_items and ids:
+                    ei_c = add(c_items[0]["j"], "callout", target=ids[0])
+                    events[ei_c]["chips"] = [
+                        {"t": ev_t(ci["j"]), "label": ci["label"], "fill": ci["fill"], "fg": ci["fg"]}
+                        for ci in c_items
+                    ]
             if n > 3:
                 add(3, "linedots")
-            if n > 4 and ids and not exp_mode:
+            if n > 4 and ids and not exp_mode and not any(e["kind"] == "callout" for e in events):
                 want = lex_match(lines[4]["text"])
                 tgt = next((i for i in ids if events[i].get("key") == "lex:" + str(want)), ids[0])
                 add(4, "circle", target=tgt)
@@ -577,143 +641,195 @@ def _dashed_curve(draw, pts, color, width=9, dash=2, gap=1, phase=0):
             draw.line([pts[i], pts[i + 1]], fill=color, width=width)
 
 
-def _hand_tag(canvas, cx, cy, label, fill_col, text_col=INK, angle=0):
-    """손그림 콜라주 스타일 뱃지 (투박한 웹 UI 카드 없이 거친 종이 스티커 감성)."""
-    f = _font(32)
+def _hand_tag(canvas, cx, cy, label, fill_col, text_col=INK, angle=0, font_size=40):
+    """손그림 콜라주 스타일 뱃지 (큼직하고 한눈에 읽히는 종이 스티커 감성)."""
+    f = _font(font_size)
     bb = f.getbbox(label)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    pw, ph = tw + 40, th + 24
-    tag = Image.new("RGBA", (pw + 12, ph + 12), (0, 0, 0, 0))
+    pw, ph = tw + 48, th + 28
+    tag = Image.new("RGBA", (pw + 14, ph + 14), (0, 0, 0, 0))
     d = ImageDraw.Draw(tag)
-    d.rounded_rectangle((6, 6, pw + 6, ph + 6), radius=14, fill=INK + (255,))
-    d.rounded_rectangle((2, 2, pw + 2, ph + 2), radius=14, fill=fill_col + (248,), outline=INK + (255,), width=4)
-    d.text((22 - bb[0], 14 - bb[1]), label, font=f, fill=text_col + (255,))
+    d.rounded_rectangle((8, 8, pw + 8, ph + 8), radius=16, fill=INK + (255,))
+    d.rounded_rectangle((2, 2, pw + 2, ph + 2), radius=16, fill=tuple(fill_col) + (252,), outline=INK + (255,), width=5)
+    d.text((26 - bb[0], 16 - bb[1]), label, font=f, fill=tuple(text_col) + (255,))
     if angle:
         tag = tag.rotate(angle, resample=Image.BICUBIC, expand=True)
-    canvas.paste(tag, (int(cx - tag.width / 2), int(cy - tag.height / 2)), tag)
+    px = max(16, min(W - tag.width - 16, int(cx - tag.width / 2)))
+    py = max(16, min(H - 170 - tag.height, int(cy - tag.height / 2)))
+    canvas.paste(tag, (px, py), tag)
+
+
+def draw_callout_overlay(canvas, chips, t, bg, phase):
+    """일반 장면에서 자막 발화 시각에 맞춰 큼직한 콜라주 핵심 키워드·수치·화살표를 순차 누적한다."""
+    active = [c for c in chips if t >= c["t"] - 1e-6]
+    if not active:
+        return
+    ov = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    ink_a = (250, 247, 240, 230) if bg == "olive" else (21, 21, 21, 225)
+    # 1~2개면 상단 중앙·우측에 큼직하게, 3개면 우측 세로 스텝(화살표 연결)으로 배치
+    if len(chips) >= 3:
+        xs, y0, dy = 1480, 210, 155
+        for idx, c in enumerate(active):
+            cy = y0 + idx * dy
+            if idx > 0:
+                py = y0 + (idx - 1) * dy + 52
+                d.line([(xs, py), (xs, cy - 52)], fill=ink_a, width=7)
+                _arrow_head(d, (xs, py), (xs, cy - 52), ink_a, size=18, width=6)
+            _hand_tag(ov, xs, cy, c["label"], c["fill"], c["fg"], angle=(-2 if idx % 2 == 0 else 2), font_size=38)
+    else:
+        slots = [(960, 128), (1460, 255)]
+        for idx, c in enumerate(active):
+            sx, sy = slots[idx % len(slots)]
+            _hand_tag(ov, sx, sy, c["label"], c["fill"], c["fg"], angle=(-2 if idx == 0 else 2), font_size=44)
+    canvas.paste(ov, (0, 0), ov)
 
 
 def draw_explain_overlay(canvas, mode, box, bg, phase, elapsed, extra_box=None, seed=3):
-    """종이 콜라주 오브젝트 바로 위에 얹는 움직이는 손그림 설명 애니메이션 6종."""
+    """종이 콜라주 오브젝트 바로 위에 얹는 큼직하고 직관적인 손그림 설명 도식 6종."""
     x0, y0, x1, y1 = box
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     bw, bh = max(80.0, x1 - x0), max(80.0, y1 - y0)
     ov = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
-    ice = (95, 205, 255, 245) if bg == "olive" else (32, 132, 205, 245)
-    warm = (242, 86, 56, 245)
+    ice = (95, 210, 255, 250) if bg == "olive" else (24, 128, 210, 250)
+    warm = (242, 78, 48, 250)
     ink_a = (250, 247, 240, 240) if bg == "olive" else (21, 21, 21, 235)
     ph = int(phase)
 
     if mode == "air_open":
-        # 오픈형 에어커튼: 상단에서 파란 냉기가 커튼처럼 수직 낙하하다 바닥 앞쪽으로 새어 나감
-        for idx_a, fx in enumerate((-0.26, -0.06, 0.14, 0.32)):
+        # 오픈형 에어커튼: 굵은 파란 냉기 폭포 5줄이 수직 낙하하다 바닥 앞쪽으로 새어 나감
+        for idx_a, fx in enumerate((-0.30, -0.15, 0.0, 0.15, 0.30)):
             sx = cx + bw * fx
             pts = []
             for k in range(16):
                 u = k / 15.0
-                px = sx + (bw * 0.24 * (u ** 2.1)) + 5 * math.sin(u * 8 + idx_a + ph * 0.6)
-                py = y0 + bh * 0.08 + bh * 0.94 * u
+                px = sx + (bw * 0.28 * (u ** 2.0)) + 6 * math.sin(u * 8 + idx_a + ph * 0.6)
+                py = y0 + bh * 0.06 + bh * 0.96 * u
                 pts.append((px, py))
-            _dashed_curve(d, pts, ice, width=9, dash=2, gap=1, phase=(ph + idx_a) % 3)
-            _arrow_head(d, pts[-3], pts[-1], ice, size=24, width=8)
-        # 앞쪽에서 뜨거운 외기가 유입되는 코랄 파동 화살표 2개
-        for idx_w, fy in enumerate((0.32, 0.62)):
+            _dashed_curve(d, pts, ice, width=11, dash=2, gap=1, phase=(ph + idx_a) % 3)
+            _arrow_head(d, pts[-3], pts[-1], ice, size=26, width=9)
+        for idx_w, fy in enumerate((0.26, 0.50, 0.72)):
             sy = y0 + bh * fy
-            pts = [(x1 + 115 - k * 14, sy + 9 * math.sin(k * 0.9 + ph * 0.7 + idx_w)) for k in range(10)]
-            _dashed_curve(d, pts, warm, width=8, dash=2, gap=1, phase=ph % 3)
-            _arrow_head(d, pts[-2], pts[-1], warm, size=20, width=7)
-        _hand_tag(ov, cx, max(125, y0 - 26), "냉기 커튼 유출 ↓", CORAL, PAPER_WHITE, angle=-2)
+            pts = [(x1 + 140 - k * 16, sy + 10 * math.sin(k * 0.9 + ph * 0.7 + idx_w)) for k in range(10)]
+            _dashed_curve(d, pts, warm, width=10, dash=2, gap=1, phase=ph % 3)
+            _arrow_head(d, pts[-2], pts[-1], warm, size=22, width=8)
+        _hand_tag(ov, cx, max(108, y0 - 30), "에어커튼 냉기 유출 ↓", CORAL, PAPER_WHITE, angle=-2, font_size=42)
+        if elapsed > 0.6:
+            _hand_tag(ov, min(W - 260, x1 + 230), cy - 90, "맞바람 → 전기요금 ↑", YELLOW, INK, angle=2, font_size=36)
 
     elif mode == "air_closed":
-        # 앞문 미닫이: 유리문 방패선 + 내부 냉기 순환 루프
-        d.line([(x1 - bw * 0.08, y0 + bh * 0.08), (x1 - bw * 0.08, y1 - bh * 0.12)], fill=ice, width=10)
-        rx, ry = bw * 0.26, bh * 0.24
+        # 앞문 미닫이: 굵은 유리문 방패선 + 내부 냉기 순환 루프 + 밀폐 효과 뱃지
+        d.line([(x1 - bw * 0.07, y0 + bh * 0.06), (x1 - bw * 0.07, y1 - bh * 0.10)], fill=ice, width=14)
+        rx, ry = bw * 0.28, bh * 0.25
         pts = []
-        for k in range(22):
-            ang = (k / 22.0) * math.pi * 2 + ph * 0.35
+        for k in range(24):
+            ang = (k / 24.0) * math.pi * 2 + ph * 0.35
             pts.append((cx - bw * 0.05 + rx * math.cos(ang), cy - bh * 0.04 + ry * math.sin(ang)))
-        _dashed_curve(d, pts, ice, width=9, dash=3, gap=1, phase=ph % 4)
-        _arrow_head(d, pts[4], pts[5], ice, size=22, width=8)
-        _arrow_head(d, pts[15], pts[16], ice, size=22, width=8)
-        _hand_tag(ov, cx, max(125, y0 - 26), "앞유리 냉기 차단 ✓", TEAL, PAPER_WHITE, angle=2)
+        _dashed_curve(d, pts, ice, width=11, dash=3, gap=1, phase=ph % 4)
+        _arrow_head(d, pts[4], pts[5], ice, size=24, width=9)
+        _arrow_head(d, pts[16], pts[17], ice, size=24, width=9)
+        _hand_tag(ov, cx, max(108, y0 - 30), "앞유리 냉기 밀폐 ✓", TEAL, PAPER_WHITE, angle=2, font_size=42)
+        if elapsed > 0.6:
+            _hand_tag(ov, min(W - 260, x1 + 220), cy - 80, "2°C~5°C · 전기 절약", YELLOW, INK, angle=-2, font_size=36)
 
     elif mode in ("light_6500", "light_4000", "light_3000"):
         cfg = {
-            "light_6500": ((170, 225, 255, 105), (90, 195, 255, 240), "6500K 주광색 (시원)", BLUE, PAPER_WHITE),
-            "light_4000": ((255, 246, 212, 110), (242, 210, 31, 240), "4000K 주백색 (표준)", YELLOW, INK),
-            "light_3000": ((255, 190, 88, 120), (242, 145, 45, 245), "3000K 전구색 (노릇)", CORAL, PAPER_WHITE),
+            "light_6500": ((165, 222, 255, 118), (80, 190, 255, 245), 0),
+            "light_4000": ((255, 246, 210, 122), (242, 210, 31, 245), 1),
+            "light_3000": ((255, 184, 76, 132), (242, 138, 38, 250), 2),
         }[mode]
-        cone_c, ray_c, lbl, bfill, btxt = cfg
-        # 상단에서 쇼케이스 내부로 퍼지는 반투명 빛 원뿔
-        poly = [(cx - bw * 0.34, y0 + bh * 0.06), (cx + bw * 0.34, y0 + bh * 0.06),
-                (x1 + 30, y1 - bh * 0.08), (x0 - 30, y1 - bh * 0.08)]
+        cone_c, ray_c, active_i = cfg
+        poly = [(cx - bw * 0.36, y0 + bh * 0.05), (cx + bw * 0.36, y0 + bh * 0.05),
+                (x1 + 36, y1 - bh * 0.06), (x0 - 36, y1 - bh * 0.06)]
         d.polygon(poly, fill=cone_c)
-        for rx_i in (-0.28, 0.0, 0.28):
+        for rx_i in (-0.30, 0.0, 0.30):
             p0 = (cx + bw * rx_i * 0.6, y0 + bh * 0.04)
-            p1 = (cx + bw * rx_i * 1.25, y1 - bh * 0.16)
+            p1 = (cx + bw * rx_i * 1.25, y1 - bh * 0.14)
             pts = [(p0[0] + (p1[0] - p0[0]) * k / 10, p0[1] + (p1[1] - p0[1]) * k / 10) for k in range(11)]
-            _dashed_curve(d, pts, ray_c, width=7, dash=2, gap=1, phase=ph % 3)
-        _hand_tag(ov, cx, max(125, y0 - 26), lbl, bfill, btxt, angle=-1)
+            _dashed_curve(d, pts, ray_c, width=8, dash=2, gap=1, phase=ph % 3)
+        # 우측 3단 색온도 비교 스와치 바 (현재 설명 중인 색온도 강조!)
+        tiers = [
+            ("6500K 주광색 · 밀키트/샐러드", BLUE, PAPER_WHITE),
+            ("4000K 주백색 · 종합 반찬 표준", YELLOW, INK),
+            ("3000K 전구색 · 전/튀김/구이", CORAL, PAPER_WHITE),
+        ]
+        sx = 1480 if cx < 1100 else 440
+        for ti, (tlbl, tfill, tfg) in enumerate(tiers):
+            ty = 230 + ti * 135
+            is_act = (ti == active_i)
+            _hand_tag(ov, sx, ty, ("▶ " + tlbl) if is_act else tlbl,
+                      tfill if is_act else PAPER_WHITE, tfg if is_act else INK,
+                      angle=(-1 if is_act else 0), font_size=(38 if is_act else 30))
 
     elif mode == "heat_in":
-        # 내치형: 쇼케이스 하단에서 뜨거운 빨간 열기 파동이 매장 실내로 뿜어져 나옴
         base_y = y1 - bh * 0.14
-        for idx_h, ang_deg in enumerate((-15, 5, 25, 165, 195)):
+        for idx_h, ang_deg in enumerate((-20, 0, 22, 160, 180, 200)):
             ang = math.radians(ang_deg)
-            sx = x1 - 15 if abs(ang_deg) < 90 else x0 + 15
+            sx = x1 - 12 if abs(ang_deg) < 90 else x0 + 12
             pts = []
-            for k in range(12):
-                dist = k * 15
-                wob = 10 * math.sin(k * 1.1 - ph * 0.8 + idx_h)
+            for k in range(13):
+                dist = k * 16
+                wob = 11 * math.sin(k * 1.1 - ph * 0.8 + idx_h)
                 px = sx + dist * math.cos(ang) - wob * math.sin(ang)
                 py = base_y + dist * math.sin(ang) + wob * math.cos(ang)
                 pts.append((px, py))
-            _dashed_curve(d, pts, warm, width=9, dash=2, gap=1, phase=ph % 3)
-            _arrow_head(d, pts[-2], pts[-1], warm, size=22, width=8)
-        _hand_tag(ov, cx, max(125, y0 - 26), "하단 열기 실내 방출!", CORAL, PAPER_WHITE, angle=-2)
+            _dashed_curve(d, pts, warm, width=10, dash=2, gap=1, phase=ph % 3)
+            _arrow_head(d, pts[-2], pts[-1], warm, size=24, width=9)
+        _hand_tag(ov, cx, max(108, y0 - 30), "하단 열기·소음 실내 방출!", CORAL, PAPER_WHITE, angle=-2, font_size=42)
+        if elapsed > 0.6:
+            _hand_tag(ov, min(W - 260, x1 + 220), cy - 90, "한여름 38°C↑ 에어컨 무력화", YELLOW, INK, angle=2, font_size=34)
 
     elif mode == "heat_out":
-        # 외치형: 구리 배관 선으로 실외기와 연결 + 바깥으로 열기 배출
         if extra_box:
             ex0, ey0, ex1, ey1 = extra_box
             ecx, ecy = (ex0 + ex1) / 2, (ey0 + ey1) / 2
             wall_x = (x1 + ex0) / 2
-            # 점선 벽 경계
-            for wy in range(int(min(y0, ey0)), int(max(y1, ey1)), 32):
-                d.line([(wall_x, wy), (wall_x, wy + 18)], fill=ink_a, width=7)
-            # 구리 배관 연결선
+            for wy in range(int(min(y0, ey0)) - 20, int(max(y1, ey1)) + 20, 30):
+                d.line([(wall_x, wy), (wall_x, wy + 18)], fill=ink_a, width=8)
             pipe = [(x1 - 20, y1 - bh * 0.18), (wall_x, y1 - bh * 0.18), (wall_x, ecy), (ex0 + 20, ecy)]
-            d.line(pipe, fill=(198, 118, 62, 250), width=12, joint="curve")
-            # 실외기 바깥쪽 열기 배출 화살표
-            for idx_e, dy_e in enumerate((-65, 0, 65)):
-                pts = [(ex1 + 10 + k * 14, ecy + dy_e + 8 * math.sin(k * 0.9 - ph * 0.8 + idx_e)) for k in range(9)]
-                _dashed_curve(d, pts, warm, width=8, dash=2, gap=1, phase=ph % 3)
-                _arrow_head(d, pts[-2], pts[-1], warm, size=20, width=7)
-        _hand_tag(ov, cx, max(125, y0 - 26), "열기·소음 외부 배출 →", TEAL, PAPER_WHITE, angle=1)
+            d.line(pipe, fill=(198, 118, 62, 255), width=14, joint="curve")
+            for idx_e, dy_e in enumerate((-75, -25, 25, 75)):
+                pts = [(ex1 + 10 + k * 15, ecy + dy_e + 9 * math.sin(k * 0.9 - ph * 0.8 + idx_e)) for k in range(9)]
+                _dashed_curve(d, pts, warm, width=9, dash=2, gap=1, phase=ph % 3)
+                _arrow_head(d, pts[-2], pts[-1], warm, size=22, width=8)
+            _hand_tag(ov, ecx, max(108, ey0 - 30), "열기 외부 배출 →", CORAL, PAPER_WHITE, angle=2, font_size=36)
+        _hand_tag(ov, cx, max(108, y0 - 30), "외치형 · 실내 쾌적 ✓", TEAL, PAPER_WHITE, angle=-1, font_size=42)
 
     elif mode == "ruler_dim":
-        # 기성 규격 치수 화살표 (좌->우로 그려짐)
-        frac = min(1.0, max(0.2, elapsed / 0.55))
-        ly = max(140, y0 - 22)
+        frac = min(1.0, max(0.25, elapsed / 0.50))
+        ly = max(136, y0 - 24)
         rx1 = x0 + (x1 - x0) * frac
-        d.line([(x0, ly - 18), (x0, ly + 18)], fill=ink_a, width=7)
-        d.line([(x0, ly), (rx1, ly)], fill=ink_a, width=8)
-        if frac > 0.85:
-            d.line([(x1, ly - 18), (x1, ly + 18)], fill=ink_a, width=7)
-            _arrow_head(d, (x0 + 30, ly), (x0, ly), ink_a, size=20, width=7)
-            _arrow_head(d, (x1 - 30, ly), (x1, ly), ink_a, size=20, width=7)
-        _hand_tag(ov, cx, max(122, ly - 38), "← 6자 · 1800mm →", YELLOW, INK, angle=0)
+        d.line([(x0, ly - 20), (x0, ly + 20)], fill=ink_a, width=8)
+        d.line([(x0, ly), (rx1, ly)], fill=ink_a, width=9)
+        if frac > 0.82:
+            d.line([(x1, ly - 20), (x1, ly + 20)], fill=ink_a, width=8)
+            _arrow_head(d, (x0 + 34, ly), (x0, ly), ink_a, size=22, width=8)
+            _arrow_head(d, (x1 - 34, ly), (x1, ly), ink_a, size=22, width=8)
+        _hand_tag(ov, cx, max(104, ly - 44), "← 주력 6자 · 1800mm →", YELLOW, INK, angle=0, font_size=40)
+        # 우측 기성 규격 4종 비교 바
+        if elapsed > 0.45:
+            sx = 1510 if cx < 1100 else 410
+            bars = [("4자 · 1200mm (소형)", PAPER_WHITE, INK),
+                    ("5자 · 1500mm (중소형)", PAPER_WHITE, INK),
+                    ("★ 6자 · 1800mm (주력)", YELLOW, INK),
+                    ("8자 · 2400mm (대형)", BLUE, PAPER_WHITE)]
+            for bi, (blbl, bf, bt) in enumerate(bars):
+                _hand_tag(ov, sx, 200 + bi * 105, blbl, bf, bt, angle=0, font_size=(34 if bi == 2 else 28))
 
     elif mode == "quote_stamps":
-        stamps = [("+ 부가세 10%", CORAL, PAPER_WHITE, -4),
-                  ("+ 화물 운송비", YELLOW, INK, 3),
-                  ("+ 안착·배관비", NAVY, PAPER_WHITE, -2)]
-        cnt = min(len(stamps), 1 + int(elapsed / 0.55))
-        sx = min(W - 220, x1 + 150) if x1 < W - 320 else max(220, x0 - 150)
+        stamps = [
+            ("본체 최저가?", PAPER_WHITE, INK, -2),
+            ("+ 부가세 10%", CORAL, PAPER_WHITE, 2),
+            ("+ 화물 운송비", YELLOW, INK, -2),
+            ("+ 안착·배관비", BLUE, PAPER_WHITE, 2),
+            ("= 최종 총액 비교!", TEAL, PAPER_WHITE, 0),
+        ]
+        cnt = min(len(stamps), 2 + int(elapsed / 0.50))
+        sx = 1480 if cx < 1100 else 440
         for i_s in range(cnt):
             lbl, bf, bt, ang = stamps[i_s]
-            _hand_tag(ov, sx, y0 + 75 + i_s * 105, lbl, bf, bt, angle=ang)
+            _hand_tag(ov, sx, 165 + i_s * 118, lbl, bf, bt, angle=ang, font_size=(40 if i_s == 4 else 35))
 
     canvas.paste(ov, (0, 0), ov)
 
@@ -1176,7 +1292,7 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
         built.append((items, win, ld))
 
     total = max(1, int(math.ceil(plan["seg_dur"] * STATE_FPS - 1e-6)))
-    order = {"linedots": 0, "typo_big": 1, "cutout": 3, "swap": 3, "typo_sub": 4, "explain": 5, "circle": 6}
+    order = {"linedots": 0, "typo_big": 1, "cutout": 3, "swap": 3, "typo_sub": 4, "explain": 5, "callout": 5, "circle": 6}
 
     def state(n):
         """(서명, 그리기 함수)"""
@@ -1204,7 +1320,7 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
             step = int(round((t - i["t"]) * STATE_FPS))
             if i["t"] <= sc["t0"] + 1e-6 or i["kind"] == "swap":
                 step = 99  # 장면 첫 요소와 하드 스왑은 바로 놓인다
-            if i["kind"] == "explain":
+            if i["kind"] in ("explain", "callout"):
                 step = int(t * BOIL_FPS + 1e-6)  # 6fps 애니메이션 위상
             else:
                 step = min(step, 4 if i["kind"] == "circle" else 3)
@@ -1248,6 +1364,8 @@ def render_section(plan, assets, out_mp4=None, only_states=None, boom_paths=None
                                         ecx + eim.width / 2, ecy + eim.height / 2)
                         draw_explain_overlay(cv, i.get("mode"), box, sc["bg"], step, max(0.0, t - i["t"]),
                                              extra_box=ebox, seed=plan["section_idx"] * 13 + sn)
+                elif i["kind"] == "callout":
+                    draw_callout_overlay(cv, i.get("chips") or [], t, sc["bg"], step)
                 elif i["kind"] == "circle":
                     tgt = next((d for d in draw if d[0]["ei"] == i["target"]), None) or \
                         next((d for d in draw if d[0]["kind"] == "swap" and d[0]["target"] == i["target"]), None)
