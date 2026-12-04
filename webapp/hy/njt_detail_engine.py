@@ -134,13 +134,13 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "rollscreen_breaker"
     if any(k in t for k in ("앞문형", "미닫이", "보온병", "유리문이", "냉기를가둬", "2도에서5도", "2도~5도", "앞문미닫이")):
         return "air_closed"
-    if any(k in t for k in ("오픈형", "앞유리가없는", "바람막", "찬공기가밖으로", "에어컨바람이닿")):
+    if any(k in t for k in ("출입문맞바람", "에어컨바람", "오픈형", "앞유리가없는", "바람막", "찬공기가밖으로", "손님이바로")):
         return "air_open"
     if any(k in t for k in ("출입문폭", "850", "900밀리", "앞뒤깊이", "유리를분해", "사다리차", "문폭을미리")):
         return "door_fit"
     if any(k in t for k in ("목공전", "벽세우기전", "주문제작보다")):
         return "woodwork_measure"
-    if any(k in t for k in ("네다섯자", "여섯자에서", "여덟자", "1200", "1500", "2100", "2400", "기본규격", "기본치수", "기성규격", "한자가약")):
+    if any(k in t for k in ("네다섯자", "여섯자에서", "여덟자", "1200", "1500", "1800", "2100", "2400", "기본규격", "기본치수", "기성규격", "한자가약")):
         return "size_guide"
     if any(k in t for k in ("투명용기", "실링팩", "샐러드", "해물", "젓갈", "셀프픽업")):
         return "mealkit_6500k"
@@ -158,9 +158,9 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "led_shadow"
     if any(k in t for k in ("배수방식", "살얼음", "증발접시", "바닥배수", "바닥을다시깨", "물빠지는")):
         return "drain_compare"
-    if any(k in t for k in ("외치형", "벽밖으로", "벽을뚫", "배관을잇", "실외기놓을", "밖으로내보내", "건물밖으로")):
+    if any(k in t for k in ("에어컨실외기", "외치형", "벽밖으로", "벽을뚫", "배관을잇", "실외기놓을", "밖으로내보내", "건물밖으로")):
         return "heat_out"
-    if any(k in t for k in ("내치형", "본체위나", "코드만꽂", "뜨거운바람", "모터소리", "에어컨을틀어도", "15에서20", "통풍구", "과열을막", "뜨거운열기")):
+    if any(k in t for k in ("내치형", "본체위나", "코드만꽂", "뜨거운바람", "모터소리", "에어컨을틀어도", "여름에에어컨", "안시원해", "열기까지겹치", "15에서20", "통풍구", "과열을막", "뜨거운열기")):
         return "heat_in"
     if any(k in t for k in ("콤프레셔", "무상보증", "국산호환", "냉동기사", "보증끝난")):
         return "compressor_warranty"
@@ -168,14 +168,14 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "summer_as"
     if any(k in t for k in ("트럭운송비", "운송비와", "인건비", "배관비가현장", "줄줄이붙어")):
         return "hidden_fees_truck"
-    if any(k in t for k in ("부가세", "운송비", "안착비", "배관비", "최종총액", "총액으로", "총액계산", "견적서", "본체기계값", "본체값")):
+    if any(k in t for k in ("부가세", "운송비", "안착비", "배관비", "최종총액", "총액으로", "총액계산", "총액비교", "견적서", "본체기계값", "본체값")):
         return "quote_check"
     if any(k in t for k in ("350만원", "550만원", "백만원이상", "전기세와수리비", "돈새는구멍", "돈아껴")):
         return "cost_trap"
     if any(k in t for k in ("네가지기준", "네가지만", "한번에정리", "첫째,", "둘째,", "셋째,", "넷째,", "구독과좋아요")):
         return "checklist_final"
-    if any(k in t for k in ("열평에서", "열다섯평", "매장동선", "손님이바로")):
-        return "rear_service"
+    if any(k in t for k in ("열평에서", "열다섯평")):
+        return "heat_in" if sec_idx == 4 else "air_closed"
     if prev_mode:
         return prev_mode
     defaults = {
@@ -285,7 +285,7 @@ def build_section_plan(
         c["mode"] = m
         prev_m = m
 
-    # 자막 큐 경계에 맞춰 1.8~3.4초 단위 비트로 쪼개기 (주제/문장종결/핵심숫자/번호 전환 시 즉시 컷!)
+    # 자막 큐 경계에 맞춰 1.5~3.2초 단위 비트로 쪼개기 (주제/문장종결/핵심숫자/번호/챕터 전환 시 즉시 컷!)
     beats_raw = []
     cur = [cues[0]]
     for c in cues[1:]:
@@ -295,13 +295,20 @@ def build_section_plan(
         is_ordinal = any(c["text"].strip().startswith(p) for p in ("첫째", "둘째", "셋째", "넷째"))
         mode_changed = (c["mode"] != cur[0]["mode"])
         has_big_num = _extract_kinetic_payload([c], c["t0"]) is not None
-        if is_ordinal and cur_dur >= 0.8:
+        # 챕터 첫 비트(beats_raw 비어있고 CHAPTER_CARDS 섹션)는 최대 2.1초 이내로 깔끔하게 끊기!
+        if not beats_raw and sec_idx in CHAPTER_CARDS and cur_dur >= 1.35:
             beats_raw.append(cur)
             cur = [c]
-        elif (mode_changed or has_big_num) and cur_dur >= 1.15:
+        elif is_ordinal and cur_dur >= 0.7:
             beats_raw.append(cur)
             cur = [c]
-        elif sent_ended and cur_dur >= 1.6:
+        elif mode_changed and cur_dur >= 0.7:
+            beats_raw.append(cur)
+            cur = [c]
+        elif has_big_num and cur_dur >= 1.0:
+            beats_raw.append(cur)
+            cur = [c]
+        elif sent_ended and cur_dur >= 1.5:
             beats_raw.append(cur)
             cur = [c]
         elif cur_dur >= 2.45:
@@ -413,7 +420,8 @@ def build_section_plan(
             for cand in pool:
                 if cand == last_fmt:
                     continue
-                if cand == "stock_broll" and (not stock_avail or mode not in STOCK_ALLOWED_MODES):
+                if cand == "stock_broll":
+                    # 어두운/이질적 외부 사진 전면 제외 -> 100% 통일된 밝은 그래픽 톤 유지!
                     continue
                 if cand == "kinetic_num" and not kin:
                     continue
@@ -476,20 +484,16 @@ def build_section_plan(
             bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
             offs = b["cue_offsets"]
             b["hero_tags"] = [
-                {"t": offs[k] if k < len(offs) else round(k * 0.45, 3), "txt": bullets[k]}
-                for k in range(min(3, len(bullets)))
+                {"t": round(k * 0.24, 3), "txt": bullets[k]}
+                for k in range(min(2, len(bullets)))
             ]
         elif fmt == "split_vs":
-            # 좌측: 중복 스텐 실사 대신 주제별 전용 에디토리얼 일러스트 / 우측: 깔끔한 3줄 핵심 카드!
+            # 좌측: 주제별 전용 에디토리얼 일러스트 / 우측: 정보 과부하 없이 핵심 2줄만 42px 큰 글씨로 0.00/0.24s 팝인!
             b["split_title"] = b["label"].split("·")[0].strip()
             bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
-            n_items = min(3, len(bullets))
-            offs = b["cue_offsets"]
+            n_items = min(2, len(bullets))
             b["split_items"] = [
-                {
-                    "t": offs[k] if k < len(offs) else round(k * (b["dur"] / max(1, n_items)) * 0.72, 3),
-                    "txt": bullets[k],
-                }
+                {"t": round(k * 0.24, 3), "txt": bullets[k]}
                 for k in range(n_items)
             ]
 
@@ -681,9 +685,9 @@ function drawCheckBadge(cx, cy, r, sc, color) {{
   ctx.restore();
 }}
 
-// ─────── FORMAT A: BRIGHT EDITORIAL CHAPTER WIPE (밝은 파스텔 크림 챕터 카드) ───────
+// ─────── FORMAT A: BRIGHT EDITORIAL CHAPTER WIPE (밝은 파스텔 민트/크림 챕터 카드) ───────
 function renderChapterWipe(b, lt) {{
-  drawGridBg('#FAF7F0', 'rgba(15,23,42,0.045)');
+  drawGridBg('#F0FDF9', 'rgba(13,148,136,0.06)');
   const accent = b.accent || '#0D9488';
   const wp = easeOutCubic(lt / 0.36);
   ctx.save();
@@ -719,9 +723,9 @@ function renderChapterWipe(b, lt) {{
   ctx.restore(); ctx.textAlign = 'left';
 }}
 
-// ─────── FORMAT B: BRIGHT KINETIC NUMBER COUNTER (밝은 아이보리 그리드 + 고대비 대형 숫자) ───────
+// ─────── FORMAT B: BRIGHT KINETIC NUMBER COUNTER (밝은 스카이화이트 그리드 + 고대비 대형 숫자) ───────
 function renderKineticNum(b, lt) {{
-  drawGridBg('#F8FAFC', 'rgba(15,23,42,0.05)');
+  drawGridBg('#F0F9FF', 'rgba(2,132,199,0.055)');
   const kin = b.kinetic || {{ big: b.label, sub: '', color: '#0D9488', pill: '', trig_t: 0 }};
   // 밝은 배경에서 가독성 최상으로 보이는 딥 포인트 컬러 보정
   const rawCol = kin.color || '#0D9488';
@@ -803,18 +807,27 @@ function renderDataChart(b, lt) {{
   else if (ck === 'bar_door_850_1100') {{
     ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
     ctx.fillText('상가 출입문 폭 vs 쇼케이스 앞뒤 깊이', W/2, 175);
-    const w1 = 760 * easeOutCubic(lt / 0.45);
-    const w2 = 1020 * easeOutCubic((lt - 0.2) / 0.5);
+    const p1 = easeOutCubic(lt / 0.45);
+    const p2 = easeOutCubic((lt - 0.18) / 0.48);
+    const w1 = 760 * p1, w2 = 1020 * p2;
     ctx.textAlign = 'left';
     ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#334155';
     ctx.fillText('상가 출입문 폭', 280, 345);
     ctx.fillStyle = '#0D9488'; ctx.beginPath(); ctx.roundRect(280, 370, w1, 90, 18); ctx.fill();
-    ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('850 ~ 900mm', 310, 430);
+    if (p1 > 0.42) {{
+      ctx.save(); ctx.globalAlpha = easeOutCubic((p1 - 0.42) / 0.45);
+      ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('850 ~ 900mm', 310, 430);
+      ctx.restore();
+    }}
 
     ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#334155';
     ctx.fillText('쇼케이스 앞뒤 깊이', 280, 555);
     ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(280, 580, w2, 90, 18); ctx.fill();
-    ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('900 ~ 1100mm (진입 불가!)', 310, 640);
+    if (p2 > 0.42) {{
+      ctx.save(); ctx.globalAlpha = easeOutCubic((p2 - 0.42) / 0.45);
+      ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('900 ~ 1100mm (진입 불가!)', 310, 640);
+      ctx.restore();
+    }}
 
     ctx.strokeStyle = '#D97706'; ctx.lineWidth = 6; ctx.setLineDash([14,10]);
     ctx.beginPath(); ctx.moveTo(280+760, 315); ctx.lineTo(280+760, 725); ctx.stroke(); ctx.setLineDash([]);
@@ -858,32 +871,34 @@ function renderDataChart(b, lt) {{
   }}
   else if (ck === 'stack_total_cost') {{
     ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
-    ctx.fillText('본체값에 현장에서 붙는 숨은 추가비용', W/2, 175);
+    ctx.fillText('본체 350만 원에 현장에서 붙는 숨은 추가비용', W/2, 170);
     const items = [
-      {{ lbl: '본체값', w: 540, col: '#0284C7', t: 0.0 }},
-      {{ lbl: '부가세 10%', w: 200, col: '#F59E0B', t: 0.25 }},
-      {{ lbl: '운송·안착', w: 210, col: '#F97316', t: 0.50 }},
-      {{ lbl: '배관비', w: 250, col: '#EF4444', t: 0.75 }},
+      {{ lbl: '본체값', amt: '350만', w: 500, col: '#0284C7', t: 0.0 }},
+      {{ lbl: '부가세 10%', amt: '+35만', w: 230, col: '#F59E0B', t: 0.22 }},
+      {{ lbl: '운송·안착', amt: '+25만', w: 230, col: '#F97316', t: 0.44 }},
+      {{ lbl: '배관비', amt: '+50만', w: 260, col: '#EF4444', t: 0.66 }},
     ];
-    let curX = 360;
+    let curX = 350;
     for (const it of items) {{
-      const p = easeOutCubic((lt - it.t) / 0.35);
+      const p = easeOutCubic((lt - it.t) / 0.34);
       const ww = it.w * p;
       if (ww > 2) {{
         ctx.fillStyle = it.col;
-        ctx.beginPath(); ctx.roundRect(curX, 410, ww - 8, 150, 16); ctx.fill();
-        if (p > 0.6) {{
-          ctx.font = '900 32px "PT", sans-serif'; ctx.fillStyle = '#FFF';
-          ctx.fillText(it.lbl, curX + ww/2 - 4, 497);
+        ctx.beginPath(); ctx.roundRect(curX, 375, ww - 10, 175, 18); ctx.fill();
+        if (p > 0.55) {{
+          ctx.font = '800 30px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(it.lbl, curX + ww/2 - 5, 445);
+          ctx.font = '900 40px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(it.amt, curX + ww/2 - 5, 505);
         }}
       }}
       curX += it.w;
     }}
-    const bp = easeOutBack((lt - 0.85) / 0.35);
-    ctx.save(); ctx.translate(W/2, 700); ctx.scale(bp, bp);
-    ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-340, -48, 680, 96, 20); ctx.fill();
+    const bp = easeOutBack((lt - 0.78) / 0.32);
+    ctx.save(); ctx.translate(W/2, 695); ctx.scale(bp, bp);
+    ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-410, -52, 820, 104, 22); ctx.fill();
     ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF';
-    ctx.fillText('반드시 최종 안착 총액으로 비교!', 0, 16);
+    ctx.fillText('실제 최종 안착 총액 460만 원 (+110만 원 역전!)', 0, 16);
     ctx.restore();
   }}
   else if (ck === 'bar_sizes_4_8') {{
@@ -897,25 +912,41 @@ function renderDataChart(b, lt) {{
     ctx.textAlign = 'left';
     for (let i = 0; i < rows.length; i++) {{
       const r = rows[i], y = 290 + i * 180;
-      const ww = r.w * easeOutCubic((lt - r.t) / 0.42);
+      const p = easeOutCubic((lt - r.t) / 0.42);
+      const ww = r.w * p;
       ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#334155'; ctx.fillText(r.lbl, 260, y);
       ctx.fillStyle = r.col; ctx.beginPath(); ctx.roundRect(260, y+20, ww, 80, 16); ctx.fill();
-      ctx.font = '900 42px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.fillText(r.mm, 290, y+75);
+      if (p > 0.45) {{
+        ctx.save(); ctx.globalAlpha = easeOutCubic((p - 0.45) / 0.4);
+        ctx.font = '900 42px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.fillText(r.mm, 290, y+75);
+        ctx.restore();
+      }}
     }}
   }}
   else {{
+    // 동일 지표(전기요금 · 모터 부하)로 통일 비교 + 상단 2~5℃ 안정 배지 분리!
     ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
-    ctx.fillText('냉장 온도 안정성 · 오픈형 vs 앞문형 미닫이', W/2, 170);
+    ctx.fillText('월 전기요금 · 모터 부하 비교 (오픈형 vs 앞문형)', W/2, 165);
     const baseY = 775;
     const h1 = 420 * easeOutCubic(lt / 0.45);
-    const h2 = 185 * easeOutCubic((lt - 0.2) / 0.45);
+    const h2 = 175 * easeOutCubic((lt - 0.18) / 0.45);
+    ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(340, baseY); ctx.lineTo(1580, baseY); ctx.stroke();
+
     ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(480, baseY-h1, 280, h1, [18,18,0,0]); ctx.fill();
-    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#DC2626'; ctx.fillText('전기소모 ↑', 620, baseY-h1-24);
+    ctx.font = '900 48px "PT", sans-serif'; ctx.fillStyle = '#DC2626'; ctx.fillText('전기·부하 높음 ↑', 620, baseY-h1-24);
     ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#475569'; ctx.fillText('오픈형 에어커튼', 620, baseY+50);
 
     ctx.fillStyle = '#0D9488'; ctx.beginPath(); ctx.roundRect(1160, baseY-h2, 280, h2, [18,18,0,0]); ctx.fill();
-    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#0D9488'; ctx.fillText('2~5℃ 안정', 1300, baseY-h2-24);
+    ctx.font = '900 48px "PT", sans-serif'; ctx.fillStyle = '#0D9488'; ctx.fillText('전기·부하 절감 ↓', 1300, baseY-h2-24);
     ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#475569'; ctx.fillText('앞문형 미닫이', 1300, baseY+50);
+
+    const bp = easeOutBack((lt - 0.35) / 0.32);
+    ctx.save(); ctx.translate(1300, 355); ctx.scale(bp, bp);
+    ctx.fillStyle = '#0D9488'; ctx.beginPath(); ctx.roundRect(-220, -44, 440, 88, 44); ctx.fill();
+    ctx.font = '900 38px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('2~5℃ 냉장온도 안정 ✓', 0, 14);
+    ctx.restore();
   }}
   ctx.textAlign = 'left';
 }}
@@ -957,16 +988,16 @@ function renderSplitRight(b, lt) {{
     const it = items[i];
     const sp = easeOutBack((lt - Math.max(0, it.t)) / 0.28);
     if (sp <= 0.01) continue;
-    const yy = 335 + i * 175;
+    const yy = items.length <= 2 ? (385 + i * 210) : (335 + i * 175);
     ctx.save(); ctx.translate(1415, yy); ctx.scale(sp, sp);
     ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
     ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath(); ctx.roundRect(-430, -56, 860, 112, 22); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-430, -64, 860, 128, 24); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.fillStyle = cols[i % cols.length];
-    ctx.beginPath(); ctx.roundRect(-430, -56, 14, 112, [22,0,0,22]); ctx.fill();
-    ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#0F172A'; ctx.textAlign = 'center';
-    ctx.fillText(it.txt, 10, 14);
+    ctx.beginPath(); ctx.roundRect(-430, -64, 16, 128, [24,0,0,24]); ctx.fill();
+    ctx.font = '900 41px "PT", sans-serif'; ctx.fillStyle = '#0F172A'; ctx.textAlign = 'center';
+    ctx.fillText(it.txt, 12, 15);
     ctx.restore();
   }}
   ctx.textAlign = 'left';
@@ -1243,19 +1274,18 @@ function renderShowcaseHero(b, lt, dur) {{
     const tg = tags[i];
     const tp = easeOutBack((lt - Math.max(0, tg.t)) / 0.28);
     if (tp <= 0.01) continue;
-    const yy = 335 + i * 172;
+    const yy = tags.length <= 2 ? (385 + i * 210) : (335 + i * 172);
     ctx.save(); ctx.translate(1405, yy); ctx.scale(tp, tp);
     ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
-    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(-430, -54, 860, 108, 22); ctx.fill();
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(-430, -64, 860, 128, 24); ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.roundRect(-430, -54, 14, 108, [22,0,0,22]); ctx.fill();
-    // Clean circular step badge inside each card
-    ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(-368, 0, 24, 0, Math.PI*2); ctx.fill();
-    ctx.font = '900 26px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
-    ctx.fillText(String(i + 1), -368, 9);
+    ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.roundRect(-430, -64, 16, 128, [24,0,0,24]); ctx.fill();
+    ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(-364, 0, 26, 0, Math.PI*2); ctx.fill();
+    ctx.font = '900 28px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
+    ctx.fillText(String(i + 1), -364, 10);
     ctx.textAlign = 'left';
-    ctx.font = '800 35px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
-    ctx.fillText(tg.txt, -322, 13);
+    ctx.font = '900 40px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText(tg.txt, -316, 15);
     ctx.restore();
   }}
 }}
