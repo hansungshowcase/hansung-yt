@@ -848,14 +848,14 @@ def validate_and_fix_thumbs_with_skills(
         ("길이만 보고 ", "사셨나요?"),
         ("도장 찍기 전 ", "멈추세요"),
     )
-    default_labels = ("박사", "박사", "박사")
+    default_labels = ("필독", "필독", "필독")
     fixed_list: list[dict[str, Any]] = []
 
     for i, raw_v in enumerate((variants or [])[:3]):
         vid = ("A", "B", "C")[i]
         v = dict(raw_v or {})
         v["id"] = vid
-        lbl = "박사"
+        lbl = "필독"
         qw = str(v.get("quote_white") or "").replace("사장님", "대표님").strip()
         qg = str(v.get("quote_green") or "").replace("사장님", "대표님").strip()
         l1 = str(v.get("line1") or "").replace("사장님", "대표님").strip()

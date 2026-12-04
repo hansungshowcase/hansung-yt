@@ -262,6 +262,7 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
                     {"id": "B", "label": "박사", "quote_white": "유리에 습기 ", "quote_green": "꽉 찹니다", "line1": "카페 쇼케이스 구매 전", "line2": "놓치면 손해 '4가지'", "line2_color": "GOLD"},
                     {"id": "C", "label": "박사", "quote_white": "견적서 도장 ", "quote_green": "찍기 전에", "line1": "제과 쇼케이스 고를 때", "line2": "사양서 보는 '기준'", "line2_color": "MINT"},
                 ], chosen_title=titles_ep03[0], forbid_used=True)
+                self.assertEqual([v["label"] for v in thumbs_ep03], ["필독", "필독", "필독"])
 
                 done_md = G._build_script_md(
                     "ep03",

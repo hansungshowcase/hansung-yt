@@ -81,7 +81,7 @@ class ThumbRenderTest(unittest.TestCase):
     ASSETS = {"A": {"left": "showcase/banchan_sliding.png", "left_body_frac": 0.61,
                     "right": "showcase/ep_case.png", "right_body_frac": 0.70,
                     "center": "showcase/banchan_sliding.png", "center_crop": [0.14, 0.12, 0.69, 0.635]}}
-    VARIANT = {"id": "A", "label": "박사", "quote_white": "가격만 보면 ", "quote_green": "후회합니다",
+    VARIANT = {"id": "A", "label": "필독", "quote_white": "가격만 보면 ", "quote_green": "후회합니다",
                "line1": "반찬쇼케이스 사기 전", "line2": "꼭 봐야 할 '4가지'", "line2_color": "MINT"}
 
     def _render(self, meta, tmp):

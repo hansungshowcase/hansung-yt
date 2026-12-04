@@ -1554,7 +1554,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
     t_vars = meta.get("thumb_variants") or []
     chosen_tid = str(meta.get("chosen_thumb") or "A").upper()
     cur_tv = next((v for v in t_vars if str(v.get("id")).upper() == chosen_tid), t_vars[0] if t_vars else {
-        "id": "A", "label": "박사", "quote_white": "모르고 사면 ", "quote_green": "돈 날립니다",
+        "id": "A", "label": "필독", "quote_white": "모르고 사면 ", "quote_green": "돈 날립니다",
         "line1": f"{(meta.get('keyword') or '쇼케이스')[:7]} 구매 전", "line2": "놓치면 후회 '4가지'", "line2_color": "MINT"
     })
     ts_now = int(time.time())
@@ -1581,7 +1581,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
         th_bdg = str(v.get("copy_badge") or SK.evaluate_loss_aversion_and_hook(f"{q_txt} {l1_txt} {l2_txt}")["badge"])
         thumb_vars_js_map[vid] = {
             "url": img_url,
-            "label": str(v.get("label") or "박사"),
+            "label": str(v.get("label") or "필독"),
             "quote_white": str(v.get("quote_white") or ""),
             "quote_green": str(v.get("quote_green") or ""),
             "line1": l1_txt,
@@ -2039,7 +2039,7 @@ def render_unified_episode(ep=None, open_create=False, preselect_rel="", focus_a
                 <div><label class="field-lbl">첫째 줄</label><input type="text" id="th_l1" value="{esc(cur_tv.get('line1',''), True)}"></div>
                 <div><label class="field-lbl">둘째 줄 핵심</label><input type="text" id="th_l2" value="{esc(cur_tv.get('line2',''), True)}"></div>
               </div>
-              <input type="hidden" id="th_lbl" value="{esc(cur_tv.get('label','박사'), True)}">
+              <input type="hidden" id="th_lbl" value="{esc(cur_tv.get('label','필독'), True)}">
               <input type="hidden" id="th_col" value="{esc(cur_tv.get('line2_color','MINT'), True)}">
               <div class="row" style="margin-top:8px;justify-content:flex-end">
                 <button type="button" id="btn_rerender_thumb" data-vid="{esc(chosen_tid)}" class="pri sm" onclick="rerenderThumbVariant('{esc(ep)}','{esc(chosen_tid)}')">문구 반영하기</button>

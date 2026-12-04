@@ -98,7 +98,7 @@ def collect_confirmed_golden_bank(persist: bool = False) -> dict[str, Any]:
                     "ep": ep,
                     "keyword": kw,
                     "variant_id": chosen_tid,
-                    "label": str(chosen_tv.get("label") or "박사"),
+                    "label": str(chosen_tv.get("label") or "필독"),
                     "quote_white": str(chosen_tv.get("quote_white") or ""),
                     "quote_green": str(chosen_tv.get("quote_green") or ""),
                     "line1": str(chosen_tv.get("line1") or ""),
@@ -239,11 +239,11 @@ def build_confirmed_thumbs_prompt_block(exclude_ep: str = "") -> str:
         return ""
     lines = [
         "[대표님 실제 최종 컨펌 완료 썸네일 기준본 — 이 문법·글자수·직관성을 100% 동일하게 재현하라!]",
-        "※ 공통 확정 공식: label='박사' 고정 / 상단 말풍선('~만 보면 ' + '손해 봅니다·후회합니다' 10~11자 손실회피) / line1('[장비명] 구매 전·사기 전' 0.3초 장비 식별) / line2(\"꼭 봐야 할 '4가지'\"·\"핵심 스펙 '4가지'\" 작은따옴표 강조):",
+        "※ 공통 확정 공식: label='필독' 고정 / 상단 말풍선('~만 보면 ' + '손해 봅니다·후회합니다' 10~11자 손실회피) / line1('[장비명] 구매 전·사기 전' 0.3초 장비 식별) / line2(\"꼭 봐야 할 '4가지'\"·\"핵심 스펙 '4가지'\" 작은따옴표 강조):",
     ]
     for it in items[-6:]:
         lines.append(
-            f"- ({it['ep'].upper()} 확정 {it['variant_id']}안) label=\"{it['label']}\" | "
+            f"- ({it['ep'].upper()} 확정 {it['variant_id']}안) "
             f"말풍선=\"{it['quote_white']}\"+\"{it['quote_green']}\" | "
             f"line1=\"{it['line1']}\" | line2=\"{it['line2']}\" ({it['line2_color']})"
         )
