@@ -48,6 +48,27 @@ OVERLAY_EXTRA_MODES = (
     "local_tech_van", "compressor_warranty", "happy_owner_closing",
 )
 
+# 도해 종류별로 캔버스에 깔 실물 누끼 (episodes/<ep>/showcase/ 의 파일 이름). 없으면 JS 가 벡터 대체 그림을 그린다.
+MOTION_ASSETS = {
+    "sliding_door": ("ep_case.png",),
+    "air_curtain": ("banchan_open.png",),
+    "outdoor_fan": ("ep_case.png", "outdoor_ac.png"),
+    "wall_pipe": ("ep_case.png", "outdoor_ac.png"),
+    "heat_exchange": ("ep_case.png",),
+    "clearance_gap": ("ep_case.png",),
+    "vent_flow": ("ep_case.png",),
+    "drain_evap": ("ep_case.png",),
+    "kelvin_switch_6500": ("banchan_sliding.png",),
+    "kelvin_switch_4000": ("banchan_sliding.png",),
+    "kelvin_switch_3000": ("banchan_sliding.png",),
+    "kelvin_cycle": ("banchan_sliding.png",),
+    "color_true": ("banchan_sliding.png",),
+    "color_cast_warn": ("banchan_sliding.png",),
+    "led_shelves": ("banchan_sliding.png",),
+    "twin_cases": ("banchan_sliding.png",),
+    "spec_options": ("banchan_sliding.png",),
+}
+
 MOTION_JS = r"""
 // ─────── 공용 도우미 5개 ───────
 function slideIn(lt, t0, dur, dx, dy) {
@@ -106,36 +127,230 @@ function mdCue(b, i, fallback) {
   const c = b.cue_offsets || [];
   return (c.length > i) ? c[i] : fallback;
 }
-function mdCaseBody(x, y, w, h) {
-  mdBox(x, y, w, h, 22, '#FFFFFF', '#334155', 6);
-  mdBox(x, y, w, 64, [22, 22, 0, 0], '#99D5CB', '#334155', 4);
-  mdBox(x, y + h - 90, w, 90, [0, 0, 22, 22], '#CBD5E1', '#334155', 4);
-  for (let i = 1; i <= 3; i++) mdLine(x + 24, y + 64 + i * (h - 154) / 3.4, x + w - 24, y + 64 + i * (h - 154) / 3.4, '#94A3B8', 5);
-}
-function mdTrays(x, y, w, cols) {
-  for (let i = 0; i < cols.length; i++) {
-    const tx = x + i * (w / cols.length) + 14, tw = w / cols.length - 28;
-    mdBox(tx, y + 44, tw, 70, [8, 8, 28, 28], '#E2E8F0', '#475569', 4);
-    for (let k = 0; k < 7; k++) drawParticle(tx + 26 + k * (tw - 52) / 6, y + 38 - (k % 2) * 16, 24, cols[i], 1);
+// 실물 누끼: 가로/세로 고정 상수 (naturalWidth 에 기대지 않아 컷 내내 같은 크기)
+const MD_ASPECT = { case: 0.6617, slide: 0.9401, open: 0.7661, ac: 1.1574 };
+const MD_FILE = { case: 'ep_case.png', slide: 'banchan_sliding.png', open: 'banchan_open.png', ac: 'outdoor_ac.png' };
+// 그림 안 부위의 정규화 좌표 (u=가로 0~1, v=세로 0~1). 원본 누끼 4장을 픽셀로 재서 확정한 값.
+const MD_R = {
+  case: {
+    clip:   [0.027, 0.005, 0.968, 0.992],
+    glass:  [[0.060, 0.050], [0.935, 0.050], [0.935, 0.692], [0.060, 0.692]],
+    doorL:  [0.060, 0.050, 0.497, 0.692],
+    doorR:  [0.497, 0.050, 0.935, 0.692],
+    shelfV: [0.228, 0.376, 0.524],
+    ledV:   0.072,
+    base:   [0.030, 0.703, 0.968, 0.990],
+    louver: [0.142, 0.838, 0.853, 0.975],
+  },
+  slide: {
+    glass:  [[0.062, 0.076], [0.832, 0.076], [0.832, 0.645], [0.062, 0.607]],
+    side:   [[0.845, 0.060], [0.975, 0.035], [0.975, 0.585], [0.845, 0.690]],
+    tiers:  [[0.085, 0.235], [0.262, 0.425], [0.452, 0.630]],
+    tierU:  [0.070, 0.825],
+    ledV:   0.083,
+    green:  [0.300, 0.360],
+    white:  [0.780, 0.390],
+    louver: [0.060, 0.750, 0.800, 0.920],
+  },
+  open: {
+    top:    [[0.295, 0.140], [0.980, 0.170]],
+    bottom: [[0.295, 0.768], [0.980, 0.706]],
+  },
+  ac: { fan: [0.259, 0.495], fanR: 0.19, port: [0.905, 0.600] },
+};
+// 그림 파일이 없을 때 그리는 벡터 대체 그림의 부위 표 (같은 이름의 부위를 채운다)
+const MD_VR = {
+  case: MD_R.case,
+  slide: Object.assign({}, MD_R.case, {
+    side: MD_R.case.glass, tiers: [[0.085, 0.228], [0.240, 0.376], [0.388, 0.524]], tierU: [0.075, 0.920],
+    ledV: 0.072, green: [0.220, 0.345], white: [0.775, 0.345],
+  }),
+  open: Object.assign({}, MD_R.case, { top: [[0.060, 0.115], [0.935, 0.115]], bottom: [[0.060, 0.690], [0.935, 0.690]] }),
+  ac: { fan: [0.340, 0.500], fanR: 0.23, port: [0.930, 0.600] },
+};
+function mdAsset(name, x, y, h) {
+  const w = h * MD_ASPECT[name];
+  ctx.save(); ctx.fillStyle = 'rgba(15,23,42,0.14)';
+  ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 4, w * 0.46, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  const im = IMGS[MD_FILE[name]];
+  let R;
+  if (im && im.naturalWidth) {
+    R = MD_R[name];
+    ctx.save();
+    if (R.clip) {
+      const c = R.clip;
+      ctx.beginPath(); ctx.roundRect(x + c[0] * w, y + c[1] * h, (c[2] - c[0]) * w, (c[3] - c[1]) * h, 6); ctx.clip();
+    }
+    ctx.drawImage(im, x, y, w, h);
+    ctx.restore();
+  } else {
+    R = MD_VR[name];
+    if (name === 'ac') mdAcVector(x, y, w, h);
+    else mdCaseVector(x, y, w, h, { doors: name !== 'open', trays: name !== 'case' });
   }
+  return { x: x, y: y, w: w, h: h, R: R, px: u => x + u * w, py: v => y + v * h };
 }
-function mdLightCone(col) {
-  const g = ctx.createLinearGradient(0, 230, 0, 800);
-  g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(870, 230); ctx.lineTo(1050, 230); ctx.lineTo(1370, 800); ctx.lineTo(550, 800); ctx.closePath(); ctx.fill();
-  mdBox(850, 190, 220, 46, 16, '#334155', null);
+function mdSteel(x0, y0, x1, y1) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#E5E7EB'); g.addColorStop(0.5, '#F8FAFC'); g.addColorStop(1, '#CBD5E1');
+  return g;
 }
-function mdKelvinScene(b, lt, col, caption) {
-  mdBox(520, 150, 880, 720, 28, '#475569', null);
-  mdLightCone(col);
-  mdTrays(600, 640, 720, ['#16A34A', '#DC2626', '#B45309']);
-  mdBox(560, 756, 800, 22, 8, '#CBD5E1', null);
-  const sx = 600 + 720 * ((lt * 0.5) % 1);
-  ctx.save(); ctx.globalAlpha = 0.45; mdLine(sx - 18, 735, sx + 38, 600, '#FFFFFF', 16); ctx.restore();
-  mdText(caption, 960, 928, 42, '#0F172A');
+function mdCircle(x, y, r, fill, stroke, lw) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 3; ctx.stroke(); }
+}
+function mdCaseVector(x, y, w, h, opt) {
+  const R = MD_R.case, px = u => x + u * w, py = v => y + v * h;
+  ctx.save();
+  // 1 조절발
+  for (const u of [0.14, 0.86]) {
+    mdBox(px(u) - 17, y + h - 14, 34, 12, 4, '#475569', null);
+    mdBox(px(u) - 23, y + h - 4, 46, 6, 3, '#1F2937', null);
+  }
+  // 2 스텐 외곽 몸체
+  mdBox(x, y, w, h - 12, 10, mdSteel(0, y, 0, y + h), '#475569', 4);
+  ctx.fillStyle = 'rgba(15,23,42,0.10)'; ctx.fillRect(px(0.955), py(0.008), w * 0.03, h - 24);
+  // 3 상단 캐노피
+  const cv = opt.doors ? 0.045 : 0.110;
+  const cg = ctx.createLinearGradient(0, py(0.005), 0, py(cv));
+  cg.addColorStop(0, '#94A3B8'); cg.addColorStop(1, '#CBD5E1');
+  mdBox(px(0.008), py(0.005), w * 0.984, h * (cv - 0.005), 6, cg, null);
+  mdLine(px(0.015), py(cv) - 1, px(0.985), py(cv) - 1, '#FFFFFF', 1);
+  // 4 진열실 안쪽
+  const gx = px(R.doorL[0]), gy = py(opt.doors ? 0.050 : cv), gw = w * (R.doorR[2] - R.doorL[0]), gh = py(0.692) - gy;
+  const bg = ctx.createLinearGradient(0, gy, 0, gy + gh);
+  bg.addColorStop(0, '#DDE3EA'); bg.addColorStop(1, '#F1F5F9');
+  mdBox(gx, gy, gw, gh, 4, bg, '#64748B', 3);
+  if (!opt.doors) for (let i = 0; i < 12; i++) mdLine(gx + 20 + i * (gw - 50) / 11, gy + 5, gx + 28 + i * (gw - 50) / 11, gy + 5, '#334155', 4);
+  ctx.save(); ctx.shadowColor = '#FEF9C3'; ctx.shadowBlur = 18;
+  mdLine(gx + 14, py(opt.doors ? R.ledV : cv + 0.016), gx + gw - 14, py(opt.doors ? R.ledV : cv + 0.016), '#FEF9C3', 8);
+  ctx.restore();
+  // 5 선반 3단
+  for (const v of R.shelfV) {
+    mdBox(gx + 6, py(v), gw - 12, 8, 2, 'rgba(148,163,184,0.9)', null);
+    mdLine(gx + 8, py(v) + 11, gx + gw - 8, py(v) + 11, 'rgba(71,85,105,0.45)', 2);
+    mdBox(gx + 2, py(v) - 4, 8, 22, 2, '#64748B', null);
+    mdBox(gx + gw - 10, py(v) - 4, 8, 22, 2, '#64748B', null);
+  }
+  // 6 반찬 용기 3개씩
+  if (opt.trays) {
+    const food = [['#DC2626', '#F97316'], ['#15803D', '#22C55E'], ['#92400E', '#B45309']];
+    const order = [[0, 1, 2], [1, 0, 2], [2, 1, 0]];
+    R.shelfV.forEach((v, i) => {
+      for (let j = 0; j < 3; j++) {
+        const cx = gx + gw * (0.19 + 0.31 * j), base = py(v), tw = gw * 0.25, th = h * 0.036;
+        const col = food[order[i][j]];
+        for (let k = 0; k < 7; k++) mdCircle(cx - tw * 0.33 + k * tw * 0.11, base - th - (k % 2) * h * 0.009, tw * 0.11, col[k % 2], null);
+        ctx.beginPath(); ctx.moveTo(cx - tw / 2, base - th); ctx.lineTo(cx + tw / 2, base - th);
+        ctx.lineTo(cx + tw * 0.4, base); ctx.lineTo(cx - tw * 0.4, base); ctx.closePath();
+        ctx.fillStyle = j === 2 ? '#FFFFFF' : 'rgba(255,255,255,0.45)'; ctx.fill();
+        ctx.strokeStyle = '#94A3B8'; ctx.lineWidth = 3; ctx.stroke();
+      }
+    });
+  }
+  // 7 미닫이 유리문 2짝 (오른쪽 먼저, 왼쪽이 위에 겹침) 또는 오픈형 토출구
+  if (opt.doors) {
+    for (const d of [[R.doorR[0], R.doorR[2], -3, 0], [R.doorL[0], R.doorL[2], 3, 1]]) {
+      const left = d[3] === 1;
+      const x0 = px(d[0]) - (left ? 0 : 3), x1 = px(d[1]) + (left ? 3 : 0), y0 = py(0.050), dh = h * 0.642, dw = x1 - x0;
+      mdBox(x0, y0, dw, dh, 4, 'rgba(186,230,253,0.16)', '#94A3B8', 5);
+      mdLine(x0 + dw * 0.18, y0 + dh * 0.42, x0 + dw * 0.55, y0 + dh * 0.08, 'rgba(255,255,255,0.45)', 14);
+      mdLine(x0 + dw * 0.30, y0 + dh * 0.52, x0 + dw * 0.76, y0 + dh * 0.12, 'rgba(255,255,255,0.45)', 6);
+      const hx = left ? x1 - 20 : x0 + 20;
+      mdLine(hx, y0 + dh * 0.45, hx, y0 + dh * 0.45 + h * 0.12, '#334155', 8);
+    }
+  } else {
+    mdLine(gx + 10, py(cv) - 8, gx + gw - 10, py(cv) - 8, '#334155', 4);
+  }
+  // 8 기계실 + 온도 표시창
+  const b = R.base;
+  mdBox(px(b[0]), py(b[1]), w * (b[2] - b[0]), h * (b[3] - b[1]) - 12, 6, mdSteel(px(b[0]), 0, px(b[2]), 0), '#64748B', 3);
+  mdLine(px(b[0]), py(0.810), px(b[2]), py(0.810), '#64748B', 3);
+  mdBox(px(0.700), py(0.735), w * 0.2, h * 0.035, 6, '#0F172A', null);
+  mdText('3℃', px(0.800), py(0.7625), h * 0.028, '#22D3EE');
+  // 9 루버
+  const l = R.louver;
+  mdBox(px(l[0]), py(l[1]), w * (l[2] - l[0]), h * (l[3] - l[1]), 8, '#1E293B', null);
+  for (let i = 0; i < 6; i++) {
+    const ly = py(l[1]) + h * (l[3] - l[1]) * (i + 0.5) / 6;
+    mdLine(px(l[0]) + 10, ly, px(l[2]) - 10, ly, '#CBD5E1', h * 0.011);
+  }
+  ctx.restore();
+}
+function mdAcVector(x, y, w, h) {
+  const R = MD_VR.ac, cx = x + R.fan[0] * w, cy = y + R.fan[1] * h, r = R.fanR * w * 1.25;
+  ctx.save();
+  mdBox(x + w * 0.12, y + h * 0.94, w * 0.12, h * 0.05, 4, '#8D7B5A', null);
+  mdBox(x + w * 0.68, y + h * 0.94, w * 0.12, h * 0.05, 4, '#8D7B5A', null);
+  mdBox(x, y + h * 0.04, w * 0.92, h * 0.91, 14, '#E7DCC3', '#8D7B5A', 4);
+  mdBox(x + 6, y + h * 0.05, w * 0.92 - 12, h * 0.07, 8, '#F2EBDA', '#8D7B5A', 2);
+  mdCircle(cx, cy, r, '#3F3A30', '#8D7B5A', 5);
+  for (let i = 1; i <= 6; i++) mdCircle(cx, cy, r * i / 6.4, null, '#E7DCC3', 3);
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    mdLine(cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r, '#E7DCC3', 3);
+  }
+  mdBox(x + w * 0.66, y + h * 0.18, w * 0.22, h * 0.70, 10, '#DDD0B2', '#8D7B5A', 3);
+  ctx.strokeStyle = '#B45309'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x + w * 0.90, y + h * 0.40);
+  ctx.bezierCurveTo(x + w * 1.02, y + h * 0.50, x + w * 0.86, y + h * 0.66, x + w * 0.99, y + h * 0.78); ctx.stroke();
+  ctx.restore();
+}
+// 그림 안 네 점으로 경로만 만든다. 칠하기·자르기는 부르는 쪽이 한다.
+function mdQuad(pts, a) {
+  ctx.beginPath(); ctx.moveTo(a.px(pts[0][0]), a.py(pts[0][1]));
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(a.px(pts[i][0]), a.py(pts[i][1]));
+  ctx.closePath();
+}
+// 앞유리와 옆유리를 한 번에 자르는 영역 (부르는 쪽이 save/restore)
+function mdClipGlass(a) {
+  ctx.beginPath();
+  for (const q of [a.R.glass, a.R.side]) {
+    ctx.moveTo(a.px(q[0][0]), a.py(q[0][1]));
+    for (let i = 1; i < q.length; i++) ctx.lineTo(a.px(q[i][0]), a.py(q[i][1]));
+    ctx.closePath();
+  }
+  ctx.clip();
+}
+function mdGlassLeaf(x, y, w, h) {
+  mdBox(x, y, w, h, 4, 'rgba(186,230,253,0.30)', null);
+  mdBox(x, y, w, h, 4, null, mdSteel(x, y, x + w, y + h), 7);
+  mdBox(x - 3, y - 3, w + 6, h + 6, 6, null, '#64748B', 2);
+  mdLine(x + w * 0.16, y + h * 0.40, x + w * 0.56, y + h * 0.10, 'rgba(255,255,255,0.55)', 14);
+  mdLine(x + w * 0.28, y + h * 0.50, x + w * 0.78, y + h * 0.13, 'rgba(255,255,255,0.55)', 6);
+  mdLine(x + w - 22, y + h * 0.40, x + w - 22, y + h * 0.64, '#0F172A', 10);
+}
+// 사진 위 글자: 흰 둥근 판을 깔고 올린다 (cy = 글자 기준선)
+function mdLabelPlate(txt, cx, cy, size, col) {
+  ctx.save(); ctx.font = '900 ' + size + 'px "PT", sans-serif';
+  const w = ctx.measureText(txt).width + 56;
+  mdBox(cx - w / 2, cy - size * 1.08, w, size * 1.52, size * 0.76, 'rgba(255,255,255,0.92)', col, 3);
+  ctx.restore();
+  mdText(txt, cx, cy, size, col);
+}
+function mdKelvinScene(b, lt, tint, caption, dimK) {
+  const a = mdAsset('slide', 659, 190, 640), R = a.R;
+  const gx0 = a.px(R.glass[0][0]), gw = a.px(R.glass[1][0]) - gx0, gy0 = a.py(R.glass[0][1]), gh = a.py(R.glass[2][1]) - gy0;
+  ctx.save(); mdClipGlass(a);
+  ctx.fillStyle = 'rgba(15,23,42,' + (0.30 * dimK).toFixed(3) + ')'; ctx.fillRect(a.x, a.y, a.w, a.h);
+  ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = tint; ctx.fillRect(a.x, a.y, a.w, a.h);
+  ctx.globalCompositeOperation = 'source-over';
+  const g = ctx.createLinearGradient(0, gy0, 0, gy0 + gh * 0.45);
+  g.addColorStop(0, tint); g.addColorStop(1, tint.replace(/[\d.]+\)$/, '0)'));
+  ctx.globalAlpha = 0.45 * (1 - dimK); ctx.fillStyle = g; ctx.fillRect(a.x, gy0, a.w, gh * 0.45);
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha = clamp(1 - dimK, 0, 1); ctx.shadowColor = tint; ctx.shadowBlur = 24;
+  mdLine(a.px(R.tierU[0]), a.py(R.ledV), a.px(R.tierU[1]), a.py(R.ledV), tint, 10);
+  ctx.restore();
+  ctx.save(); mdQuad(R.glass, a); ctx.clip();
+  const sx = gx0 + gw * ((lt * 0.5) % 1);
+  ctx.globalAlpha = 0.35; mdLine(sx - 60, gy0 + gh * 0.92, sx + 60, gy0 + gh * 0.08, '#FFFFFF', 16);
+  ctx.restore();
+  mdText(caption, 960, 915, 42, '#0F172A');
 }
 const KELVIN_COL = { k6500: '#DCEBFF', k4000: '#FFF4DC', k3000: '#FFD9A0' };
+const KELVIN_TINT = { k6500: '#BFD9FF', k4000: '#FFEFC8', k3000: '#FFC070' };
 
 // ─────── 모션 도해 24종 ───────
 function drawMotionKind(kind, b, lt) {
@@ -143,70 +358,69 @@ function drawMotionKind(kind, b, lt) {
   const c1 = mdCue(b, 1, Math.min(0.9, dur * 0.45));
 
   if (kind === 'sliding_door') {
-    mdCaseBody(660, 220, 600, 640);
-    const u = lt / 2.4, tri = 1 - Math.abs(2 * (u % 1) - 1), g = 270 * tri;
-    const n = Math.round(g / 45);
-    if (g < 20) {
+    const a = mdAsset('case', 728, 175, 700), d = a.R.doorL;
+    const u = lt / 2.4, tri = 1 - Math.abs(2 * (u % 1) - 1), g = 182 * tri;
+    const x0 = a.px(d[0]), y0 = a.py(d[1]), dw = a.px(d[2]) - x0, dh = a.py(d[3]) - y0, fx = x0 + g;
+    const n = Math.round(g / 30);
+    if (g < 14) {
       for (let k = 0; k < 8; k++) {
-        const a = lt * 2.3 + k * Math.PI / 4;
-        drawParticle(960 + Math.cos(a) * 210, 540 + Math.sin(a) * 180, 13, '#38BDF8', 0.9);
-      }
-    } else {
-      for (let k = 0; k < n; k++) {
-        const v = (lt * 0.9 + k / n) % 1;
-        drawParticle(1230 + 140 * v, 340 + (k % 4) * 110, 13, '#38BDF8', Math.sin(v * Math.PI));
+        const q = lt * 2.3 + k * Math.PI / 4;
+        drawParticle(a.px(0.497) + Math.cos(q) * 150, a.py(0.37) + Math.sin(q) * 170, 13, '#38BDF8', 0.9);
       }
     }
-    mdBox(960, 292, 292, 470, 8, 'rgba(186,230,253,0.35)', '#0F766E', 7);
-    const fx = 668 + 270 * tri;
-    mdBox(fx, 296, 292, 470, 8, 'rgba(186,230,253,0.45)', '#0D9488', 7);
-    mdLine(fx + 260, 480, fx + 260, 590, '#0F172A', 10);
-    mdText(g < 20 ? '닫힘 · 냉기 보존' : '열림 · 냉기 유출', 960, 900, 40, g < 20 ? '#0D9488' : '#DC2626');
+    mdGlassLeaf(fx, y0, dw, dh);
+    if (g >= 14) {
+      ctx.save(); ctx.strokeStyle = '#DC2626'; ctx.lineWidth = 5; ctx.setLineDash([16, 10]);
+      ctx.strokeRect(x0, y0, g, dh); ctx.restore();
+      for (let k = 0; k < n; k++) {
+        const v = (lt * 0.9 + k / n) % 1;
+        drawParticle(x0 + g * 0.5 - 260 * v, 260 + (k % 4) * 100 + 60 * v, 13, '#38BDF8', Math.sin(v * Math.PI));
+      }
+    }
+    mdText(g < 14 ? '닫힘 · 냉기 보존' : '열림 · 냉기 유출', 960, 918, 40, g < 14 ? '#0D9488' : '#DC2626');
   }
   else if (kind === 'air_curtain') {
-    mdBox(660, 220, 600, 640, 22, '#FFFFFF', '#334155', 6);
-    mdBox(700, 220, 520, 56, 10, '#94A3B8', '#334155', 4);
-    for (let i = 1; i <= 3; i++) mdLine(700, 330 + i * 130, 1160, 330 + i * 130, '#94A3B8', 6);
+    const a = mdAsset('open', 692, 175, 700);
+    const at = (q, t) => ({ x: a.px(q[0][0] + (q[1][0] - q[0][0]) * t), y: a.py(q[0][1] + (q[1][1] - q[0][1]) * t) });
     const w = easeOutCubic((lt - c1) / 0.5);
     for (let k = 0; k < 12; k++) {
-      const u = (lt * 0.9 + k / 12) % 1;
-      drawParticle(1195 + (k % 3) * 18 + 180 * u * u * w, 280 + 520 * u, 14, '#38BDF8', Math.sin(u * Math.PI) * 0.95);
+      const u = (lt * 0.9 + k / 12) % 1, t = (k % 6) / 5, p = at(a.R.top, t), z = at(a.R.bottom, t);
+      drawParticle(p.x + (z.x - p.x) * u - 170 * u * u * w, p.y + (z.y - p.y) * u + 30 * u * w, 14, '#38BDF8', Math.sin(u * Math.PI) * 0.95);
     }
     if (w > 0) {
       const ax = 1500 - 260 * w;
       for (let i = 0; i < 3; i++) drawChevron(ax + 90, 420 + i * 120, Math.PI, 26, '#DC2626', w);
       mdText('옆바람 → 찬 공기 유출', 1500, 320, 36, '#DC2626');
     }
-    mdText('위에서 아래로 찬 바람막', 960, 900, 40, '#0369A1');
+    mdText('위에서 아래로 찬 바람막', 960, 918, 40, '#0369A1');
   }
   else if (kind === 'outdoor_fan') {
+    mdLine(1071, 760, 1380, 700, '#B45309', 10);
     mdBox(1300, 150, 46, 740, 6, '#D6D3D1', '#57534E', 4);
-    mdCaseBody(660, 300, 420, 540);
-    mdBox(1380, 430, 220, 320, 18, '#F1F5F9', '#334155', 6);
-    ctx.save(); ctx.translate(1490, 590); ctx.rotate(lt * 2 * Math.PI * 1.2);
+    mdAsset('case', 712, 290, 560);
+    const o = mdAsset('ac', 1372, 440, 285), fx = o.px(o.R.fan[0]), fy = o.py(o.R.fan[1]);
+    ctx.save(); ctx.translate(fx, fy); ctx.rotate(lt * 2 * Math.PI * 1.2);
     for (let i = 0; i < 4; i++) {
-      ctx.rotate(Math.PI / 2); ctx.fillStyle = '#64748B';
-      ctx.beginPath(); ctx.ellipse(42, 14, 46, 20, 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(Math.PI / 2); ctx.fillStyle = 'rgba(51,65,85,0.78)';
+      ctx.beginPath(); ctx.ellipse(30, 10, 34, 15, 0.5, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
-    drawParticle(1490, 590, 18, '#0F172A', 1);
+    drawParticle(fx, fy, 14, '#0F172A', 1);
     for (let k = 0; k < 6; k++) {
       const u = (lt * 0.9 + k / 6) % 1;
-      drawChevron(1560 + 220 * u, 480 + (k % 3) * 100, 0, 20, '#DC2626', Math.sin(Math.PI * u));
+      drawChevron(1715 + 150 * u, 480 + (k % 3) * 100, 0, 20, '#DC2626', Math.sin(Math.PI * u));
     }
-    mdLine(1080, 760, 1380, 700, '#B45309', 10);
     const t = 31 - 6 * easeOutCubic(lt / 1.6);
     mdText('실내 ' + Math.round(t) + '℃ ↓', 870, 230, 52, '#0D9488');
   }
   else if (kind === 'wall_pipe') {
     mdBox(1120, 150, 90, 740, 6, '#D6D3D1', '#57534E', 4);
-    mdCaseBody(540, 330, 400, 520);
-    mdBox(1420, 560, 270, 230, 18, '#F1F5F9', '#334155', 6);
-    drawParticle(1530, 675, 70, '#94A3B8', 1);
+    mdAsset('case', 581, 320, 540);
+    mdAsset('ac', 1410, 545, 251);
     if (lt < 1.4) drawPulseRing(1165, 620, 24, lt, '#DC2626');
     const p = easeOutCubic((lt - 0.4) / 1.2);
-    const path = [[940, 620], [1165, 620], [1320, 620], [1320, 700], [1420, 700]];
-    const lens = [225, 155, 80, 100], L = 560;
+    const path = [[927, 620], [1165, 620], [1320, 620], [1320, 700], [1410, 700]];
+    const lens = [238, 155, 80, 90], L = 563;
     let left = L * p;
     for (let i = 0; i < 4 && left > 0; i++) {
       const f = Math.min(1, left / lens[i]), a = path[i], z = path[i + 1];
@@ -226,26 +440,28 @@ function drawMotionKind(kind, b, lt) {
     mdText('배관 거리 ' + countUp(0, 5, p) + 'm', 1470, 910, 46, '#B45309');
   }
   else if (kind === 'heat_exchange') {
-    mdBox(660, 220, 600, 640, 22, '#FFFFFF', '#334155', 6);
-    mdBox(690, 250, 540, 400, 14, '#E0F2FE', '#0284C7', 4);
-    mdBox(690, 670, 540, 160, 14, '#FEE2E2', '#DC2626', 4);
+    const a = mdAsset('case', 728, 175, 700), b0 = a.R.base;
+    ctx.save(); mdQuad(a.R.glass, a); ctx.clip();
+    ctx.fillStyle = 'rgba(56,189,248,0.22)'; ctx.fillRect(a.x, a.y, a.w, a.h); ctx.restore();
+    ctx.fillStyle = 'rgba(220,38,38,0.18)'; ctx.fillRect(a.px(b0[0]), a.py(b0[1]), a.px(b0[2]) - a.px(b0[0]), a.py(b0[3]) - a.py(b0[1]));
+    const cx = a.px(0.497), cy = a.py(0.37);
     for (let k = 0; k < 8; k++) {
-      const a = lt * 2.2 + k * Math.PI / 4;
-      drawChevron(960 + Math.cos(a) * 200, 450 + Math.sin(a) * 140, Math.atan2(Math.cos(a) * 140, -Math.sin(a) * 200), 20, '#0284C7', 0.95);
+      const q = lt * 2.2 + k * Math.PI / 4;
+      drawChevron(cx + Math.cos(q) * 150, cy + Math.sin(q) * 165, Math.atan2(Math.cos(q) * 165, -Math.sin(q) * 150), 20, '#0284C7', 0.95);
     }
     for (let k = 0; k < 4; k++) {
       const u = (lt * 0.9 + k / 4) % 1, fade = Math.sin(u * Math.PI);
-      drawChevron(590, 780 - 300 * u, -Math.PI / 2, 24, '#DC2626', fade);
-      drawChevron(1330, 780 - 300 * u, -Math.PI / 2, 24, '#DC2626', fade);
+      drawChevron(658, 860 - 300 * u, -Math.PI / 2, 24, '#DC2626', fade);
+      drawChevron(1261, 860 - 300 * u, -Math.PI / 2, 24, '#DC2626', fade);
     }
-    mdText('안쪽: 냉기', 960, 462, 40, '#0369A1');
-    mdText('기계실: 열기 배출', 960, 765, 40, '#B91C1C');
+    mdLabelPlate('안쪽: 냉기', 960, cy + 14, 40, '#0369A1');
+    mdLabelPlate('기계실: 열기 배출', 960, a.py(0.775), 36, '#B91C1C');
   }
   else if (kind === 'clearance_gap') {
     const k = easeOutCubic(lt / 1.0), d = 40 + 70 * k;
     mdBox(600, 130, 60, 750, 4, '#D6D3D1', '#57534E', 4);
     mdBox(600, 130, 780, 50, 4, '#D6D3D1', '#57534E', 4);
-    mdCaseBody(660 + d, 300, 500, 560);
+    mdAsset('case', 649 + d, 262, 600);   // 가장자리를 잘라낸 만큼 당겨 치수선 끝에 맞춘다
     mdLine(664, 560, 656 + d, 560, '#DC2626', 7);
     mdLine(664, 535, 664, 585, '#DC2626', 7); mdLine(656 + d, 535, 656 + d, 585, '#DC2626', 7);
     for (let i = 0; i < 4; i++) {
@@ -255,27 +471,32 @@ function drawMotionKind(kind, b, lt) {
     mdText('벽·천장 ' + countUp(0, 20, k) + 'cm 이격', 1480, 520, 48, '#B45309');
   }
   else if (kind === 'vent_flow') {
-    mdCaseBody(860, 220, 560, 640);
-    mdBox(880, 780, 520, 66, 8, '#334155', null);
-    for (let i = 0; i < 9; i++) mdLine(910 + i * 58, 794, 910 + i * 58, 832, '#94A3B8', 6);
-    const m = easeOutCubic((lt - c1) / 0.6);
-    mdBox(650 - 220 * m, 700, 200, 160, 12, '#D6A66B', '#78350F', 5);
-    mdText('상자', 750 - 220 * m, 792, 36, '#451A03');
+    const a = mdAsset('case', 930, 185, 680);
+    const m = easeOutCubic((lt - c1) / 0.6), bx = 1004 - 700 * m, by = 715;
+    mdBox(bx, by, 300, 150, 8, '#D6A66B', '#78350F', 5);
+    mdLine(bx + 6, by + 30, bx + 144, by + 30, '#A16207', 4); mdLine(bx + 156, by + 30, bx + 294, by + 30, '#A16207', 4);
+    mdLine(bx + 40, by + 6, bx + 62, by + 28, '#A16207', 3); mdLine(bx + 260, by + 6, bx + 238, by + 28, '#A16207', 3);
+    ctx.fillStyle = '#B45309'; ctx.fillRect(bx + 132, by + 3, 36, 144);
+    mdBox(bx + 90, by + 62, 120, 54, 8, '#F5E6C8', '#78350F', 3);
+    mdText('상자', bx + 150, by + 101, 36, '#451A03');
     if (m > 0.35) {
       for (let k = 0; k < 5; k++) {
         const u = (lt * 0.85 + k / 5) % 1;
-        drawChevron(520 + 500 * u, 813, 0, 20, '#38BDF8', Math.sin(u * Math.PI) * m);
+        drawChevron(640 + 340 * u, a.py(0.906), 0, 20, '#38BDF8', Math.sin(u * Math.PI) * m);
       }
     }
-    ctx.save(); ctx.globalAlpha = 1 - m; mdText('✕ 통풍구 막힘', 760, 650, 44, '#DC2626'); ctx.restore();
+    ctx.save(); ctx.globalAlpha = 1 - m; mdText('✕ 통풍구 막힘', 700, 660, 44, '#DC2626'); ctx.restore();
     mdSlide(lt, c1 + 0.45, 640, 600, 0, 18, () => mdPill('✓ 통풍 확보', '#0D9488', 340));
   }
   else if (kind === 'drain_evap') {
-    mdCaseBody(660, 160, 600, 470);
-    mdBox(780, 800, 360, 60, [8, 8, 30, 30], '#7DD3FC', '#334155', 6);
+    mdAsset('case', 782, 120, 540);
+    const tray = () => { ctx.beginPath(); ctx.moveTo(780, 800); ctx.lineTo(1140, 800); ctx.lineTo(1120, 860); ctx.lineTo(800, 860); ctx.closePath(); };
+    tray(); ctx.fillStyle = mdSteel(780, 0, 1140, 0); ctx.fill();
+    ctx.save(); tray(); ctx.clip(); ctx.fillStyle = '#7DD3FC'; ctx.fillRect(780, 800, 360, 22); ctx.restore();
+    tray(); ctx.strokeStyle = '#475569'; ctx.lineWidth = 5; ctx.stroke();
     for (let k = 0; k < 3; k++) {
       const u = (lt * 0.85 + k / 3) % 1;
-      drawParticle(960, 640 + 150 * u, 15, '#0284C7', 1 - Math.max(0, u - 0.9) * 8);
+      drawParticle(960, 668 + 124 * u, 15, '#0284C7', 1 - Math.max(0, u - 0.9) * 8);
       if (u > 0.9 || u < 0.35) {
         const v = u > 0.9 ? (u - 0.9) * 2.2 : 0.22 + u * 2.2;
         for (let j = 0; j < 3; j++) drawParticle(860 + j * 100, 790 - 120 * v, 20, '#94A3B8', 1 - v);
@@ -285,42 +506,48 @@ function drawMotionKind(kind, b, lt) {
   }
   else if (kind === 'kelvin_switch_6500' || kind === 'kelvin_switch_4000' || kind === 'kelvin_switch_3000') {
     const key = 'k' + kind.slice(-4), k = easeOutCubic(lt / 0.5);
-    mdKelvinScene(b, lt, lerpColor('#FFFFFF00', KELVIN_COL[key], k), kind.slice(-4) + 'K 조명');
+    mdKelvinScene(b, lt, lerpColor('#FFFFFF', KELVIN_TINT[key], k), kind.slice(-4) + 'K 조명', 1 - k);
   }
   else if (kind === 'kelvin_cycle') {
     const cues = b.cue_offsets || [0];
     let n = 0, t0 = 0;
     for (let i = 0; i < cues.length; i++) if (lt >= cues[i]) { n = i; t0 = cues[i]; }
     if (cues.length < 3) { n = Math.floor(lt / 0.9); t0 = n * 0.9; }
-    const seq = [KELVIN_COL.k6500, KELVIN_COL.k4000, KELVIN_COL.k3000], names = ['6500K 주광색', '4000K 주백색', '3000K 전구색'];
-    const i = n % 3, prev = n === 0 ? '#FFFFFF00' : seq[(n - 1) % 3];
-    mdKelvinScene(b, lt, lerpColor(prev, seq[i], easeOutCubic((lt - t0) / 0.4)), names[i]);
+    const seq = [KELVIN_TINT.k6500, KELVIN_TINT.k4000, KELVIN_TINT.k3000], names = ['6500K 주광색', '4000K 주백색', '3000K 전구색'];
+    const i = n % 3, prev = n === 0 ? '#FFFFFF' : seq[(n - 1) % 3], k = easeOutCubic((lt - t0) / 0.4);
+    mdKelvinScene(b, lt, lerpColor(prev, seq[i], k), names[i], n === 0 ? 1 - k : 0);
   }
   else if (kind === 'color_true') {
-    mdBox(560, 340, 800, 460, 24, '#FFFFFF', '#334155', 6);
-    mdTrays(600, 520, 720, ['#16A34A', '#DC2626', '#B45309']);
-    const edge = 600 + 720 * (1 - easeOutCubic((lt - 0.3) / 0.9));
-    if (edge > 601) { ctx.fillStyle = 'rgba(214,199,140,0.78)'; ctx.fillRect(600, 420, edge - 600, 290); }
-    mdLine(edge, 405, edge, 725, '#0F172A', 6);
-    mdSlide(lt, 1.0, 960, 880, 0, 18, () => mdPill('✓ 원래 색 그대로', '#0D9488', 440));
+    const a = mdAsset('slide', 697, 270, 560), q = a.R.glass;
+    const gx0 = a.px(q[0][0]), gw = a.px(q[1][0]) - gx0, edge = gx0 + gw * (1 - easeOutCubic((lt - 0.3) / 0.9));
+    ctx.save(); mdQuad(q, a); ctx.clip();
+    if (edge > gx0 + 1) { ctx.fillStyle = 'rgba(214,199,140,0.60)'; ctx.fillRect(gx0, a.y, edge - gx0, a.h); }
+    ctx.restore();
+    mdLine(edge, a.py(q[0][1]), edge, a.py(q[3][1]), '#0F172A', 6);
+    mdSlide(lt, 1.0, 960, 885, 0, 18, () => mdPill('✓ 원래 색 그대로', '#0D9488', 440));
   }
   else if (kind === 'color_cast_warn') {
-    mdBox(560, 300, 800, 460, 24, '#FFFFFF', '#334155', 6);
-    mdTrays(600, 480, 720, ['#16A34A', '#F8FAFC', '#E7F0D8']);
-    ctx.save(); ctx.globalAlpha = 0.45 * easeOutCubic(lt / 0.8); ctx.fillStyle = '#EAB308'; ctx.fillRect(570, 310, 780, 440); ctx.restore();
+    const a = mdAsset('slide', 716, 290, 520);
+    ctx.save(); mdClipGlass(a); ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 0.75 * easeOutCubic(lt / 0.8); ctx.fillStyle = '#F5D76E'; ctx.fillRect(a.x, a.y, a.w, a.h);
+    ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+    if (lt >= c1) for (const s of [a.R.green, a.R.white]) drawPulseRing(a.px(s[0]), a.py(s[1]), 34, lt - c1, '#DC2626');
     mdText('초록 나물 · 백김치 · 연두부', 960, 250, 44, '#334155');
-    mdSlide(lt, c1, 960, 860, 0, 18, () => mdPill('! 누렇게 보일 수 있음', '#DC2626', 520));
+    mdSlide(lt, c1, 960, 870, 0, 18, () => mdPill('! 누렇게 보일 수 있음', '#DC2626', 520));
   }
   else if (kind === 'led_shelves') {
-    mdBox(630, 190, 660, 690, 22, '#FFFFFF', '#334155', 6);
+    const a = mdAsset('slide', 600, 200, 660), R = a.R, u0 = R.tierU[0], u1 = R.tierU[1];
     for (let i = 0; i < 3; i++) {
-      const y = 260 + i * 210, k = easeOutCubic((lt - 0.2 - 0.3 * i) / 0.4);
-      mdTrays(660, y + 24, 600, ['#16A34A', '#DC2626', '#B45309']);
-      mdBox(655, y + 150, 610, 16, 6, '#CBD5E1', null);
-      const g = ctx.createLinearGradient(0, y, 0, y + 150);
-      g.addColorStop(0, 'rgba(15,23,42,0.35)'); g.addColorStop(1, 'rgba(15,23,42,0.85)');
-      ctx.save(); ctx.globalAlpha = 0.55 * (1 - k) / 0.85; ctx.fillStyle = g; ctx.fillRect(655, y, 610, 150); ctx.restore();
-      if (k > 0) mdLine(660, y, 660 + 600 * k, y, '#F59E0B', 11);
+      const t = R.tiers[i], k = easeOutCubic((lt - 0.2 - 0.3 * i) / 0.4);
+      ctx.save(); mdQuad(R.glass, a); ctx.clip();
+      ctx.fillStyle = 'rgba(15,23,42,' + clamp(0.50 * (1 - k), 0, 1).toFixed(3) + ')';
+      ctx.fillRect(a.x, a.py(t[0]), a.w, a.py(t[1]) - a.py(t[0]));
+      ctx.restore();
+      if (k > 0) {
+        ctx.save(); ctx.shadowColor = '#F59E0B'; ctx.shadowBlur = 16;
+        mdLine(a.px(u0), a.py(t[0]), a.px(u0 + (u1 - u0) * k), a.py(t[0]), '#F59E0B', 10);
+        ctx.restore();
+      }
     }
     mdText('단별 LED 점등', 1540, 540, 46, '#B45309');
   }
@@ -337,8 +564,8 @@ function drawMotionKind(kind, b, lt) {
     mdText(countUp(1200, 2400, p) + 'mm', 960, 850, 92, '#B45309');
   }
   else if (kind === 'twin_cases') {
-    mdSlide(lt, 0.0, 360, 280, -120, 0, () => mdCaseBody(0, 0, 440, 560));
-    mdSlide(lt, 0.25, 1120, 280, 120, 0, () => mdCaseBody(0, 0, 440, 560));
+    mdSlide(lt, 0.0, 345, 300, -120, 0, () => mdAsset('slide', 0, 0, 500));
+    mdSlide(lt, 0.25, 1105, 300, 120, 0, () => mdAsset('slide', 0, 0, 500));
     mdSlide(lt, 0.50, 580, 190, 0, -40, () => mdPill('A 업체 견적', '#0284C7', 320));
     mdSlide(lt, 0.75, 1340, 190, 0, -40, () => mdPill('B 업체 견적', '#DC2626', 320));
     mdSlide(lt, c1, 960, 570, 0, 18, () => mdText('=', 0, 0, 120, '#334155'));
@@ -389,7 +616,7 @@ function drawMotionKind(kind, b, lt) {
     for (let k = 0; k < 3; k++) drawChevron(960 - 90 + k * 90, 860 + Math.sin(lt * 6 + k) * 9, Math.PI / 2, 18, '#0D9488', 0.9);
   }
   else if (kind === 'spec_options') {
-    mdCaseBody(460, 280, 420, 560);
+    mdAsset('slide', 410, 310, 500);
     const chips = ['열선 유리', '내치형 / 외치형', '크기 · 선반 구성'];
     let h = 120, p = 0;
     for (let i = 0; i < 3; i++) {

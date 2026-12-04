@@ -29,7 +29,7 @@ import subprocess
 from pathlib import Path
 
 from . import common as C
-from .njt_motion_lib import MOTION_JS, MOTION_TITLES
+from .njt_motion_lib import MOTION_ASSETS, MOTION_JS, MOTION_TITLES
 
 DIAGRAM_SPECS = {
     "banchan_shop_open": ("exp_banchan_shop_open.png", "반찬가게 · 밀키트 매장 창업 준비", "#0D9488"),
@@ -865,6 +865,10 @@ def _build_section_hf_html(
             for k in ("hero_img", "prop_img"):
                 fn = b.get(k, "")
                 if fn and fn not in img_map and (showcase_dir / fn).exists():
+                    img_map[fn] = _data_uri(showcase_dir / fn)
+        elif b["format"] == "motion_diagram" and showcase_dir:
+            for fn in MOTION_ASSETS.get(b.get("motion_kind", ""), ()):
+                if fn not in img_map and (showcase_dir / fn).is_file():
                     img_map[fn] = _data_uri(showcase_dir / fn)
         elif b["format"] == "real_photo":
             key = "real:" + b["real_id"]

@@ -320,6 +320,50 @@ class NjtPlanTest(_TempEpisode):
         self.assertGreaterEqual(stat["motion_diagram"], 20)
 
 
+class NjtMotionAssetTest(_TempEpisode):
+    """#6897: 모션 도해의 냉장고·실외기는 실물 누끼(없으면 정밀 벡터)로 그린다."""
+
+    FILES = ("ep_case.png", "banchan_sliding.png", "banchan_open.png", "outdoor_ac.png")
+
+    def _motion_html(self, kind):
+        beat = {"format": "motion_diagram", "mode": "checklist_final", "motion_kind": kind,
+                "motion_title": L.MOTION_TITLES[kind], "idx": 0, "dur": 2.4, "cue_offsets": [0.0, 0.8, 1.6]}
+        html = self.html([beat])
+        return json.loads(re.search(r"const IMG_SRC = (\{.*?\});\r?\n", html, re.S).group(1))
+
+    def test_motion_assets_table(self):
+        self.assertLessEqual(set(L.MOTION_ASSETS), set(L.MOTION_KINDS))
+        self.assertEqual(set(L.MOTION_ASSETS), {
+            "sliding_door", "air_curtain", "outdoor_fan", "wall_pipe", "heat_exchange", "clearance_gap",
+            "vent_flow", "drain_evap", "kelvin_switch_6500", "kelvin_switch_4000", "kelvin_switch_3000",
+            "kelvin_cycle", "color_true", "color_cast_warn", "led_shelves", "twin_cases", "spec_options"})
+        for files in L.MOTION_ASSETS.values():
+            self.assertLessEqual(set(files), set(self.FILES))
+
+    def test_motion_asset_injected(self):
+        self.assertIn("ep_case.png", self._motion_html("sliding_door"))
+        self.assertNotIn("ep_case.png", self._motion_html("quote_sheets"))
+
+    def test_motion_asset_missing_is_safe(self):
+        self.assertFalse((C.ep_dir(EP) / "showcase" / "banchan_sliding.png").exists())
+        self.assertNotIn("banchan_sliding.png", self._motion_html("kelvin_cycle"))
+
+    def test_no_box_fridge_helpers(self):
+        body = ENGINE_FILES[1].read_text(encoding="utf-8")
+        for gone in ("mdCaseBody", "mdLightCone"):
+            self.assertNotIn(gone, body)
+        for need in ("mdAsset(", "mdCaseVector(", "mdAcVector("):
+            self.assertIn(need, body)
+        self.assertGreaterEqual(body.count("mdAsset("), 17)
+
+    def test_ep02_motion_assets_exist(self):
+        folder = ROOT / "episodes" / "ep02" / "showcase"
+        if not folder.is_dir():
+            self.skipTest("ep02 showcase 없음")
+        for fn in self.FILES:
+            self.assertTrue((folder / fn).is_file(), fn)
+
+
 class NjtStagesTest(_TempEpisode):
     def test_stage5_skips_stock_for_njt(self):
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("네트워크 호출")) as net:
