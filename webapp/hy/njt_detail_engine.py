@@ -5,19 +5,22 @@
 1. 0ms 자막↔그래픽 밀리초 싱크: 모든 컷 경계(t0, t1)는 narration.srt 자막 큐 시작 시각에 하드컷 스냅.
    비트 내부의 강조 애니메이션(숫자 카운터, 막대그래프, 말풍선, 손그림 원, 체크마크)도
    해당 키워드가 나오는 정확한 자막 큐 오프셋(cue_offsets)에 트리거됨.
-2. 8가지 이질적 화면 포맷 순환 (절대 같은 포맷·같은 배경색 연속 금지):
-   - chapter_wipe : 다크 틸/앰버 챕터 전환 카드 (섹션 시작 리셋)
-   - kinetic_num  : 딥 차콜(#11161D) 그리드 + 대형 카운터·키네틱 숫자 (색감 리셋)
-   - data_chart   : 딥 네이비(#0F172A) Vox 스타일 막대그래프·켈빈 스펙트럼·총액 누적 차트
-   - split_vs     : 50:50 좌우 분할 (좌: 움직이는 실사 영상 / 우: 자막 큐 싱크 핵심 카드·말풍선)
-   - diagram      : #FAF7F0 크림 단면 일러스트 + 30fps 흐르는 화살표·손그림 원
-   - diagram_zoom : 단면 일러스트 특정 핵심 부위 1.6x 매크로 줌 + 실시간 게이지/치수선
-   - real_showcase: 실제 촬영 SDR 쇼케이스 움직이는 영상 (8종 원본 중복 억제)
-   - stock_broll  : 생생한 실사 델리·밀키트·매장 푸드 B-roll (동적 줌인)
+2. 화면 포맷 (같은 포맷 연속 억제):
+   - chapter_wipe   : 챕터 전환 카드 (섹션 시작 리셋)
+   - kinetic_num    : 대형 카운터·키네틱 숫자
+   - data_chart     : Vox 스타일 막대그래프·켈빈 스펙트럼·총액 누적 차트
+   - split_vs       : 50:50 좌우 분할 (좌: 크기 고정 일러스트 / 우: 자막 큐 싱크 요약 카드)
+   - diagram        : 단면 일러스트(크기 고정) + 30fps 흐르는 화살표·손그림 원
+   - motion_diagram : 캔버스에 직접 그리는 내부 요소 모션 도해 (njt_motion_lib)
+   - real_clip      : 대사와 1:1로 검증된 실촬영 영상 (source/real_rig_vault/manifest_1to1.json)
+   - real_photo     : 대사와 1:1로 검증된 실물 정지 사진
+3. 대사와 관련 없는 이미지는 넣지 않는다. 관련 후보가 없으면 앞 컷을 이어 간다.
+4. 우리가 만든 그래픽은 확대하지 않는다. 컷 안에서 그림 크기는 변하지 않고 내부 요소만 움직인다.
 """
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -26,6 +29,7 @@ import subprocess
 from pathlib import Path
 
 from . import common as C
+from .njt_motion_lib import MOTION_JS, MOTION_TITLES
 
 DIAGRAM_SPECS = {
     "banchan_shop_open": ("exp_banchan_shop_open.png", "반찬가게 · 밀키트 매장 창업 준비", "#0D9488"),
@@ -65,14 +69,11 @@ DIAGRAM_SPECS = {
     "happy_owner_closing": ("exp_happy_owner_closing.png", "오래 사랑받는 든든한 반찬가게 응원", "#0D9488"),
 }
 
-# 같은 주제군 대체 일러스트 (주 이미지가 전체 3회 상한에 도달하면 자동으로 같은 주제군의 다른 일러스트로 분산!)
-MODE_FALLBACKS = {
-    "cost_trap": ["elec_bill_shock", "hidden_fees_truck", "heavy_move"],
-    "elec_bill_shock": ["cost_trap", "air_open"],
-    "summer_humidity": ["summer_as", "narrow_shop_ac"],
-    "heavy_move": ["cost_trap", "door_fit"],
+# 같은 주제군 대체 일러스트 (주제가 같은 그림만! 상한에 걸려도 다른 주제 그림은 꺼내지 않는다)
+TOPIC_GROUP = {
+    "cost_trap": ["quote_check"],
     "air_open": ["rollscreen_breaker", "elec_bill_shock"],
-    "air_closed": ["thermos_lid", "banchan_shop_open"],
+    "air_closed": ["thermos_lid"],
     "thermos_lid": ["air_closed"],
     "size_guide": ["woodwork_measure", "door_fit"],
     "woodwork_measure": ["size_guide"],
@@ -87,19 +88,74 @@ MODE_FALLBACKS = {
     "fried_3000k": ["light_3000"],
     "led_shadow": ["showroom_test"],
     "showroom_test": ["led_shadow"],
-    "heat_in": ["narrow_shop_ac", "summer_humidity"],
+    "heat_in": ["narrow_shop_ac"],
     "narrow_shop_ac": ["heat_in"],
-    "heat_out": ["hidden_fees_truck", "compressor_warranty"],
     "drain_compare": ["floor_break"],
     "floor_break": ["drain_compare"],
     "quote_check": ["hidden_fees_truck", "cost_trap"],
     "hidden_fees_truck": ["quote_check", "cost_trap"],
-    "summer_as": ["local_tech_van", "compressor_warranty", "summer_humidity"],
+    "summer_as": ["local_tech_van", "compressor_warranty"],
     "local_tech_van": ["compressor_warranty", "summer_as"],
     "compressor_warranty": ["local_tech_van", "summer_as"],
-    "checklist_final": ["banchan_shop_open", "happy_owner_closing"],
-    "happy_owner_closing": ["banchan_shop_open", "checklist_final"],
+    "happy_owner_closing": ["banchan_shop_open"],
 }
+
+# 주제별 모션 도해 기본 후보 (모두 그 주제를 직접 설명하는 것만)
+MOTION_BY_MODE = {
+    "banchan_shop_open": ["quote_sheets", "twin_cases"],
+    "cost_trap": ["quote_pick", "twin_cases", "quote_sheets"],
+    "air_open": ["air_curtain"],
+    "air_closed": ["sliding_door"],
+    "size_guide": ["size_ruler"],
+    "woodwork_measure": ["size_ruler"],
+    "light_6500": ["kelvin_switch_6500"],
+    "mealkit_6500k": ["kelvin_switch_6500"],
+    "light_4000": ["kelvin_switch_4000", "kelvin_cycle"],
+    "korean_banchan_4000k": ["color_true", "kelvin_switch_4000"],
+    "home_unbox_color": ["color_true"],
+    "light_3000": ["kelvin_switch_3000", "color_cast_warn"],
+    "fried_3000k": ["kelvin_switch_3000"],
+    "led_shadow": ["led_shelves"],
+    "showroom_test": ["led_shelves"],
+    "heat_in": ["clearance_gap", "heat_exchange", "vent_flow"],
+    "narrow_shop_ac": ["clearance_gap"],
+    "heat_out": ["outdoor_fan", "wall_pipe"],
+    "drain_compare": ["drain_evap"],
+    "floor_break": ["drain_evap"],
+    "quote_check": ["cost_stack_recap", "quote_pick"],
+    "hidden_fees_truck": ["cost_stack_recap"],
+    "summer_as": ["as_response"],
+    "local_tech_van": ["as_response"],
+    "checklist_final": ["checklist_cards", "three_questions"],
+}
+
+# 자막에 이 낱말이 직접 나오면 우선하는 모션 도해 (띄어쓰기 제거 후 비교, 위에서부터)
+MOTION_CUE_RULES = (
+    (("군데받아", "견적을두세"), "quote_sheets"),
+    (("똑같은여섯", "진열장인데"), "twin_cases"),
+    (("맞바람", "바람이닿으면", "바람막", "바깥더운공기"), "air_curtain"),
+    (("안쪽을차갑게", "뜨거운열기"), "heat_exchange"),
+    (("통풍구",), "vent_flow"),
+    (("15에서20", "20센티"), "clearance_gap"),
+    (("살얼음", "증발접시"), "drain_evap"),
+    (("벽을뚫", "배관을잇"), "wall_pipe"),
+    (("에어컨실외기", "밖으로내보내"), "outdoor_fan"),
+    (("여덟자", "여섯자에서", "한자가약"), "size_ruler"),
+    (("백김치", "누렇게"), "color_cast_warn"),
+    (("색감이왜곡", "원래색감"), "color_true"),
+    (("그늘없이", "아래칸"), "led_shelves"),
+    (("색온도",), "kelvin_cycle"),
+    (("열선유리", "사양에따라"), "spec_options"),
+    (("제일싼", "본체기계값만"), "quote_pick"),
+    (("총액", "안착비"), "cost_stack_recap"),
+    (("세가지만",), "three_questions"),
+    (("휘둘리지", "네가지기준"), "checklist_cards"),
+    (("수리망",), "as_response"),
+    (("젓갈", "셀프픽업"), "kelvin_switch_6500"),
+    (("주백색",), "kelvin_switch_4000"),
+    (("델리풍", "윤기를살려"), "kelvin_switch_3000"),
+    (("미닫이", "유리문이"), "sliding_door"),
+)
 
 MAX_ASSET_USES = 3  # 전체 7.2분 영상 기준 모든 이미지·누끼·차트 최대 3회 엄격 제한!
 
@@ -151,43 +207,18 @@ SPLIT_BULLETS = {
     "happy_owner_closing": ["소중한 창업 자금 헛되이 새지 않게", "오래 사랑받는 든든한 일터 응원!"],
 }
 
-# 시각 검수 통과한 밝은 Unsplash 실사 사진 17종 (어두운 사진·육류 사진 0%, 주제별 1:1 매칭, 전체 최대 2회 제한!)
-STOCK_BY_MODE = {
-    "banchan_shop_open": ["sb_shop_open.jpg", "sb_clean_cafe_morning.jpg"],
-    "happy_owner_closing": ["sb_clean_cafe_morning.jpg", "sb_shop_open.jpg"],
-    "cost_trap": ["sb_invoice_desk.jpg"],
-    "quote_check": ["sb_invoice_desk.jpg"],
-    "hidden_fees_truck": ["sb_invoice_desk.jpg"],
-    "rollscreen_breaker": ["sb_elec_panel.jpg"],
-    "elec_bill_shock": ["sb_elec_panel.jpg"],
-    "air_open": ["sb_open_fridge.jpg"],
-    "thermos_lid": ["sb_cold_ice.jpg"],
-    "air_closed": ["sb_cold_ice.jpg", "sb_deli_display.jpg"],
-    "summer_humidity": ["sb_cold_ice.jpg"],
-    "woodwork_measure": ["sb_wood_measure.jpg", "sb_tape_blueprint.jpg"],
-    "size_guide": ["sb_tape_blueprint.jpg", "sb_wood_measure.jpg"],
-    "door_fit": ["sb_tape_blueprint.jpg"],
-    "ladder_truck": ["sb_wood_measure.jpg"],
-    "mealkit_6500k": ["sb_salad_mealkit.jpg"],
-    "light_6500": ["sb_salad_mealkit.jpg"],
-    "korean_banchan_4000k": ["sb_korean_banchan.jpg", "sb_fresh_veg.jpg"],
-    "light_4000": ["sb_korean_banchan.jpg", "sb_fresh_veg.jpg"],
-    "home_unbox_color": ["sb_fresh_veg.jpg", "sb_korean_banchan.jpg"],
-    "fried_3000k": ["sb_fried_food.jpg"],
-    "light_3000": ["sb_fried_food.jpg"],
-    "led_shadow": ["sb_led_display.jpg"],
-    "showroom_test": ["sb_led_display.jpg"],
-    "heat_out": ["sb_outdoor_ac.jpg"],
-    "drain_compare": ["sb_kitchen_floor.jpg"],
-    "floor_break": ["sb_kitchen_floor.jpg"],
-    "heat_in": ["sb_kitchen_floor.jpg"],
-    "narrow_shop_ac": ["sb_kitchen_floor.jpg"],
-    "summer_as": ["sb_wrench_tools.jpg"],
-    "local_tech_van": ["sb_wrench_tools.jpg"],
-    "compressor_warranty": ["sb_wrench_tools.jpg"],
-    "checklist_final": ["sb_deli_display.jpg", "sb_clean_cafe_morning.jpg"],
-}
-MAX_STOCK_USES = 2  # 실사 사진은 최대 2회(엄격 <=3)만 사용!
+ALLOWED_FORMATS = (
+    "chapter_wipe", "kinetic_num", "data_chart", "split_vs", "diagram",
+    "motion_diagram", "real_clip", "real_photo",
+)
+TEXT_GRAPHIC_FORMATS = ("chapter_wipe", "kinetic_num", "data_chart")
+DIAGRAM_FIT = 0.85  # 좌상단 라벨·하단 자막 여백을 남기는 고정 배치 크기(시간에 따라 변하지 않음)
+MAX_MOTION_USES = 3
+MAX_REAL_SOURCE_USES = 2  # 실촬영 원본·실물 사진은 2회까지
+REAL_CLIP_MAX_RATIO = {"total": 0.08, "section": 0.15}
+ALLOWED_PROVENANCE = ("own_shoot", "own_mall", "approved_exception")
+PRODUCT_BY_CATEGORY = {"sliding_multideck": ("banchan_sliding", "common")}
+FORBIDDEN_REAL_DIRS = ("stock", "cutouts")
 
 
 def _parse_srt(srt_path: Path) -> list[dict]:
@@ -212,7 +243,21 @@ def _parse_srt(srt_path: Path) -> list[dict]:
     return out
 
 
-def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
+def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> tuple[str, str]:
+    """(주제, 근거) 를 돌려준다. 근거: keyword(낱말 직접) · inherit(직전 주제) · default(섹션 기본값)."""
+    hit = _keyword_mode(text, sec_idx)
+    if hit:
+        return hit, "keyword"
+    if prev_mode:
+        return prev_mode, "inherit"
+    defaults = {
+        0: "banchan_shop_open", 1: "checklist_final", 2: "air_open", 3: "light_4000",
+        4: "heat_in", 5: "quote_check", 6: "checklist_final", 7: "checklist_final", 8: "happy_owner_closing",
+    }
+    return defaults.get(sec_idx, "checklist_final"), "default"
+
+
+def _keyword_mode(text: str, sec_idx: int) -> str | None:
     t = text.replace(" ", "")
     if any(k in t for k in ("반찬가게나밀키트", "준비하면서쇼케이스")):
         return "banchan_shop_open"
@@ -284,13 +329,34 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "checklist_final"
     if any(k in t for k in ("열평에서", "열다섯평")):
         return "narrow_shop_ac" if sec_idx == 4 else "air_closed"
-    if prev_mode:
-        return prev_mode
-    defaults = {
-        0: "banchan_shop_open", 1: "checklist_final", 2: "air_open", 3: "light_4000",
-        4: "heat_in", 5: "quote_check", 6: "checklist_final", 7: "checklist_final", 8: "happy_owner_closing",
-    }
-    return defaults.get(sec_idx, "checklist_final")
+    return None
+
+
+def _assign_cue_modes(cues: list[dict], sec_idx: int) -> None:
+    """자막마다 주제를 붙인다. 새 문장의 앞머리처럼 낱말이 없는 자막은 앞 문장이 아니라
+    같은 문장 뒤쪽에서 처음 걸리는 주제를 따른다(근거는 여전히 inherit)."""
+    prev_m = None
+    for c in cues:
+        c["mode"], c["src"] = detect_cue_mode(c["text"], sec_idx, prev_m)
+        prev_m = c["mode"]
+    ends = (".", "?", "!")
+    new_sentence = True
+    ahead = None
+    for i, c in enumerate(cues):
+        if new_sentence:
+            ahead = None
+            if c["src"] != "keyword":
+                for nxt in cues[i:]:
+                    if nxt["src"] == "keyword":
+                        ahead = nxt["mode"]
+                        break
+                    if nxt["text"].strip().endswith(ends):
+                        break
+        if c["src"] == "keyword":
+            ahead = None
+        elif ahead:
+            c["mode"], c["src"] = ahead, "inherit"
+        new_sentence = c["text"].strip().endswith(ends)
 
 
 def _extract_kinetic_payload(cues: list[dict], beat_t0: float) -> dict | None:
@@ -357,27 +423,143 @@ def _pick_data_chart_kind(cues_text: str, mode: str) -> str | None:
     return None
 
 
-def _list_sdr_clips(w: Path) -> list[dict]:
-    sdrs = sorted((w / "sdr").glob("*.mp4"))
+def _vault_dir() -> Path:
+    return C.SOURCE / "real_rig_vault"
+
+
+def _manifest_path() -> Path:
+    return _vault_dir() / "manifest_1to1.json"
+
+
+def _resolve_real_path(ep: str, entry: dict) -> Path | None:
+    """alt_files(회차 폴더의 색보정본·정지 사진) 우선, 없으면 file(source/ 또는 vault 기준)."""
+    for pat in entry.get("alt_files") or []:
+        rel = pat.replace("{ep}", ep)
+        for prefix, base in ((f"episodes/{ep}/work/", C.work_dir(ep)), (f"episodes/{ep}/", C.ep_dir(ep))):
+            if rel.startswith(prefix):
+                hits = sorted(base.glob(rel[len(prefix):]))
+                break
+        else:
+            hits = sorted(C.ROOT.glob(rel))
+        if hits:
+            return hits[0]
+    fn = str(entry.get("file") or "").replace("{ep}", ep)
+    if fn:
+        for base in (C.SOURCE, _vault_dir()):
+            if (base / fn).is_file():
+                return base / fn
+    return None
+
+
+def _allowed_products(ep: str) -> tuple[str, ...]:
+    meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
+    cat = str((meta.get("quality_audit") or {}).get("category") or "")
+    return PRODUCT_BY_CATEGORY.get(cat, ("common",))
+
+
+def load_real_manifest(ep: str) -> list[dict]:
+    """사람이 검증(verified_by)했고 출처가 허용되며 이 회차 제품과 맞고 파일이 있는 실물만 돌려준다."""
+    f = _manifest_path()
+    if not f.is_file():
+        return []
+    products = _allowed_products(ep)
     out = []
-    for p in sdrs:
-        try:
-            dur = float(
-                subprocess.check_output(
-                    ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                     "-of", "default=nw=1:nk=1", str(p)],
-                    text=True,
-                ).strip()
-            )
-        except Exception:
-            dur = 5.0
-        m = re.match(r"sec(\d+)_", p.name)
-        sec_hint = int(m.group(1)) - 1 if m else -1
-        # 원본 촬영 번호(IMG_0472 등) 추출해 같은 원본 연속 반복 방지
-        m_img = re.search(r"IMG_\d+", p.name)
-        src_id = m_img.group(0) if m_img else p.name
-        out.append({"path": p, "name": p.name, "src_id": src_id, "dur": dur, "sec_hint": sec_hint})
+    for e in json.loads(f.read_text(encoding="utf-8")):
+        if not str(e.get("verified_by") or "").strip():
+            continue
+        if e.get("provenance") not in ALLOWED_PROVENANCE or e.get("product") not in products:
+            continue
+        path = _resolve_real_path(ep, e)
+        if not path:
+            continue
+        if any(bad in part.lower() for part in (path.parent.name, path.parent.parent.name) for bad in FORBIDDEN_REAL_DIRS):
+            continue
+        m = re.search(r"IMG_\d+", path.name)
+        out.append(dict(e, path=str(path), src_id=m.group(0) if m else e["id"]))
     return out
+
+
+def _need_hit(entry: dict, text: str) -> bool:
+    t = text.replace(" ", "")
+    if any(w.replace(" ", "") in t for w in entry.get("exclude_any") or []):
+        return False
+    return any(w.replace(" ", "") in t for w in entry.get("need_any") or [])
+
+
+def pick_real_asset(
+    mode: str,
+    mode_src: str,
+    cue_texts: list[str],
+    beat_dur: float,
+    manifest: list[dict],
+    global_uses: dict,
+) -> dict | None:
+    """대사에 낱말이 직접 나온 컷(cue_texts = 낱말이 걸린 자막)에만 실물을 고른다. 영상이 우선."""
+    if mode_src != "keyword":
+        return None
+    order = sorted(manifest, key=lambda x: (0 if x.get("kind") == "clip" else 1, global_uses.get("real:" + x["src_id"], 0)))
+    for e in order:
+        if mode not in (e.get("modes") or []):
+            continue
+        if not any(_need_hit(e, t) for t in cue_texts):
+            continue
+        if e.get("kind") == "clip" and float(e["out_sec"]) - float(e["in_sec"]) < beat_dur - 1e-3:
+            continue
+        if global_uses.get("real:" + e["src_id"], 0) >= MAX_REAL_SOURCE_USES:
+            continue
+        return e
+    return None
+
+
+def validate_plan_real_assets(plan: dict, manifest: list[dict]) -> list[str]:
+    """계획의 실물 컷을 다시 확인해 어긴 점을 문장으로 돌려준다."""
+    by_id = {e["id"]: e for e in manifest}
+    errs = []
+    for b in plan.get("beats") or []:
+        if b.get("format") not in ("real_clip", "real_photo"):
+            continue
+        where = f"섹션 {plan.get('sec_idx', 0) + 1} 컷 {b.get('idx')}"
+        e = by_id.get(b.get("real_id"))
+        if not e:
+            errs.append(f"{where}: 화이트리스트에 없는 실물({b.get('real_id')})입니다.")
+            continue
+        if not str(e.get("verified_by") or "").strip():
+            errs.append(f"{where}: 검증자가 비어 있는 실물입니다.")
+        if e.get("provenance") not in ALLOWED_PROVENANCE:
+            errs.append(f"{where}: 허용하지 않는 출처({e.get('provenance')})입니다.")
+        if b.get("mode_src") != "keyword" or b.get("mode") not in (e.get("modes") or []):
+            errs.append(f"{where}: 대사 주제와 실물 주제가 맞지 않습니다.")
+        if not any(_need_hit(e, t) for t in b.get("keyword_cues") or []):
+            errs.append(f"{where}: 대사에 실물을 가리키는 낱말이 없습니다.")
+        if (b.get("format") == "real_clip") != (e.get("kind") == "clip"):
+            errs.append(f"{where}: 실물 종류와 컷 포맷이 다릅니다.")
+        if e.get("kind") == "clip" and float(e["out_sec"]) - float(e["in_sec"]) < float(b["dur"]) - 1e-3:
+            errs.append(f"{where}: 실촬영 구간이 컷보다 짧습니다.")
+        if not Path(e.get("path") or "").is_file():
+            errs.append(f"{where}: 실물 파일이 없습니다.")
+    return errs
+
+
+def assert_no_banned_formats(plan: dict) -> None:
+    """허용 8종 밖의 포맷(폐지한 사진 B-roll·매크로 확대 포함)이 있으면 렌더 전에 멈춘다."""
+    bad = [(b.get("idx"), b.get("format")) for b in plan.get("beats") or []
+           if b.get("format") not in ALLOWED_FORMATS or b.get("stock_img")]
+    if bad:
+        raise ValueError(f"섹션 {plan.get('sec_idx', 0) + 1}: 금지된 화면 포맷이 있습니다 {bad}")
+
+
+def _img_key(mode: str, fn: str) -> str:
+    """내치형·외치형은 한 그림의 반쪽씩을 쓰므로 사용 횟수를 반쪽 단위로 센다."""
+    if mode in ("heat_in", "heat_out"):
+        return f"img:{fn}#{mode[5:]}"
+    return "img:" + fn
+
+
+def _motion_candidates(mode: str, text: str) -> tuple[list[str], list[str]]:
+    """(자막 낱말이 직접 가리키는 도해, 주제 기본 도해)."""
+    t = text.replace(" ", "")
+    direct = [kind for words, kind in MOTION_CUE_RULES if any(w in t for w in words)]
+    return direct, [k for k in MOTION_BY_MODE.get(mode, []) if k not in direct]
 
 
 def build_section_plan(
@@ -386,13 +568,17 @@ def build_section_plan(
     sec_start: float,
     seg_dur: float,
     all_cues: list[dict],
-    sdr_clips: list[dict],
     global_uses: dict | None = None,
+    total_dur: float | None = None,
+    manifest: list[dict] | None = None,
 ) -> dict:
-    """0ms 자막 스냅 + 전체 7.2분 기준 모든 이미지·그래픽 최대 3회 엄격 상한(MAX_ASSET_USES=3) 플랜 생성."""
+    """0ms 자막 스냅 + 전체 영상 기준 에셋 상한 플랜. 대사와 관련 있는 화면만 고른다."""
     if global_uses is None:
         global_uses = {}
-    w = C.work_dir(ep)
+    if manifest is None:
+        manifest = load_real_manifest(ep)
+    if total_dur is None:
+        total_dur = max([c["t1"] for c in all_cues] + [sec_start + seg_dur])
     sec_end = sec_start + seg_dur
     cues = []
     for c in all_cues:
@@ -406,11 +592,7 @@ def build_section_plan(
     if not cues:
         cues = [{"t0": 0.0, "t1": seg_dur, "text": ""}]
 
-    prev_m = None
-    for c in cues:
-        m = detect_cue_mode(c["text"], sec_idx, prev_m)
-        c["mode"] = m
-        prev_m = m
+    _assign_cue_modes(cues, sec_idx)
 
     # 자막 큐 경계에 맞춰 1.5~3.2초 단위 비트로 쪼개기 (주제/문장종결/핵심숫자/번호/챕터 전환 시 즉시 컷!)
     beats_raw = []
@@ -463,39 +645,25 @@ def build_section_plan(
         else:
             # 비트 내 새 주제 큐가 있으면 그 모드를 채택 (자막과 그래픽 100% 일치!)
             beat_mode = b_cues[-1]["mode"] if (len(b_cues) > 1 and b_cues[-1]["mode"] != b_cues[0]["mode"]) else b_cues[0]["mode"]
+        same = [c for c in b_cues if c["mode"] == beat_mode]
+        mode_src = "keyword" if any(c["src"] == "keyword" for c in same) else (same[0]["src"] if same else "inherit")
         beat_objs.append({
             "idx": len(beat_objs),
             "t0": round(t0, 3),
             "t1": round(t1, 3),
             "dur": round(t1 - t0, 3),
             "mode": beat_mode,
+            "mode_src": mode_src,
+            "keyword_cues": [c["text"] for c in b_cues if c["src"] == "keyword"],
             "cues": [c["text"] for c in b_cues],
             "cue_offsets": cue_offsets,
             "_raw_cues": b_cues,
         })
 
-    # 중복 억제 SDR 풀 (원본 IMG_ 번호 기준으로 다양하게 분산)
-    unique_by_src = []
-    seen_src = set()
-    for s in [x for x in sdr_clips if x["sec_hint"] == sec_idx] + sdr_clips:
-        if s["src_id"] not in seen_src:
-            seen_src.add(s["src_id"])
-            unique_by_src.append(s)
-    stock_bright_dir = w / "stock_bright"
-    sdr_pool = unique_by_src or sdr_clips
-    sdr_cursor = sec_idx * 2
     last_fmt = None
-    last_tone = None  # "graphic" | "cream" | "hero"
-    used_full_diagrams = set()
-    used_charts = set()
-    fmt_use_count = {}
-
-    def _tone_of(fmt: str) -> str:
-        if fmt in ("chapter_wipe", "kinetic_num", "data_chart", "split_vs", "quote_card"):
-            return "graphic"
-        if fmt in ("diagram", "diagram_zoom"):
-            return "cream"
-        return "hero"
+    fmt_use_count: dict[str, int] = {}
+    sec_real = 0.0
+    out_beats: list[dict] = []
 
     def _can_use(key: str, cap: int = MAX_ASSET_USES) -> bool:
         return global_uses.get(key, 0) < cap
@@ -503,46 +671,25 @@ def build_section_plan(
     def _mark_use(key: str) -> None:
         global_uses[key] = global_uses.get(key, 0) + 1
 
-    def _pick_stock_photo(mode_name: str) -> str | None:
-        cands = STOCK_BY_MODE.get(mode_name) or []
-        if isinstance(cands, str):
-            cands = [cands]
-        for fn in cands:
-            if (stock_bright_dir / fn).exists() and _can_use("stock:" + fn, MAX_STOCK_USES):
-                return fn
-        return None
-
-    def _can_use_quote(mode_name: str) -> bool:
-        bullets = SPLIT_BULLETS.get(mode_name, SPLIT_BULLETS["checklist_final"])
-        qkey = "quote:" + bullets[0]
-        # 텍스트 전용 카드는 전체 7.2분 중 최대 1회(중복 0%) & 총 5장 이하로 극소화!
-        return global_uses.get(qkey, 0) < 1 and global_uses.get("_total_quotes", 0) < 5
-
     def _pick_avail_mode_img(mode_name: str) -> tuple[str, str] | None:
-        """현재 모드 또는 같은 주제군 대체 모드 중 전체 3회 미만 남은 일러스트 반환."""
-        for cand_m in [mode_name] + MODE_FALLBACKS.get(mode_name, []):
+        """현재 주제 또는 같은 주제군 일러스트 중 상한이 남은 것."""
+        for cand_m in [mode_name] + TOPIC_GROUP.get(mode_name, []):
             sp = DIAGRAM_SPECS.get(cand_m)
-            if sp and _can_use("img:" + sp[0]):
+            if sp and _can_use(_img_key(cand_m, sp[0])):
                 return cand_m, sp[0]
         return None
 
-    def _pick_hero_asset(mode_name: str) -> tuple[str, str] | None:
-        hero_png = "banchan_open.png" if mode_name in ("air_open", "rollscreen_breaker") else "banchan_sliding.png"
-        if not _can_use("hero:" + hero_png):
-            return None
-        if mode_name in ("air_open", "rollscreen_breaker"):
-            prop_png = "thermometer_ice.png"
-        elif mode_name in ("heat_out", "heat_in", "narrow_shop_ac"):
-            prop_png = "outdoor_ac.png"
-        elif mode_name in ("size_guide", "door_fit", "woodwork_measure", "ladder_truck"):
-            prop_png = "tape_measure.png"
-        elif mode_name in ("quote_check", "cost_trap", "hidden_fees_truck", "elec_bill_shock"):
-            prop_png = "quotation_sheet.png"
-        elif mode_name in ("summer_as", "compressor_warranty", "local_tech_van"):
-            prop_png = "wrench_tools.png"
-        else:
-            prop_png = "thermometer_ice.png"
-        return hero_png, prop_png
+    def _split_title(mode_name: str) -> str:
+        return DIAGRAM_SPECS.get(mode_name, DIAGRAM_SPECS["checklist_final"])[1].split("·")[0].strip()
+
+    def _merge_into(prev: dict, b: dict) -> None:
+        """컷을 새로 만들지 않고 앞 컷 화면을 이어 간다(요소 모션은 다음 큐에 맞춰 계속)."""
+        shift = b["t0"] - prev["t0"]
+        prev["cue_offsets"] = prev["cue_offsets"] + [round(shift + o, 3) for o in b["cue_offsets"]]
+        prev["cues"] = prev["cues"] + b["cues"]
+        prev["keyword_cues"] = prev["keyword_cues"] + b["keyword_cues"]
+        prev["t1"] = b["t1"]
+        prev["dur"] = round(prev["t1"] - prev["t0"], 3)
 
     for i, b in enumerate(beat_objs):
         mode = b["mode"]
@@ -551,130 +698,119 @@ def build_section_plan(
         kin = _extract_kinetic_payload(raw_cues, b["t0"])
         chart_kind = _pick_data_chart_kind(joined_txt, mode)
         avail_diag = _pick_avail_mode_img(mode)
-        avail_hero = _pick_hero_asset(mode)
-        avail_stock = _pick_stock_photo(mode)
+        prev = out_beats[-1] if out_beats else None
 
-        # 전체 7.2분 기준:
-        # - 텍스트 포함 그래픽(차트·숫자·분할카드·인용카드·챕터)은 무조건 최대 1회(중복 0건!)
-        # - 순수 이미지/일러스트/실사/누끼는 최대 3회(MAX_ASSET_USES=3) 엄격 상한!
+        # - 텍스트 포함 그래픽(차트·숫자·분할카드·챕터)은 최대 1회
+        # - 일러스트·모션 도해는 최대 3회, 실물 원본은 최대 2회
         kin_key = ("kin:" + kin["big"]) if kin else None
         can_kin = bool(kin and _can_use(kin_key, 1))
-        can_chart = bool(chart_kind and _can_use("chart:" + chart_kind, 1))
-        split_title_cand = DIAGRAM_SPECS.get(avail_diag[0] if avail_diag else mode, DIAGRAM_SPECS["checklist_final"])[1].split("·")[0].strip()
-        can_split = bool(avail_diag and _can_use("split:" + split_title_cand, 1))
+        # 차트도 낱말이 직접 나온 컷에만 (직전 주제를 물려받은 컷에는 넣지 않음)
+        can_chart = bool(chart_kind and b["mode_src"] == "keyword" and _can_use("chart:" + chart_kind, 1))
         fmt = None
+        real = None
+        motion = None
 
-        # 1) 섹션 첫 컷: 주요 챕터는 밝은 챕터 전환 카드 (각 1회!)
+        # 1) 섹션 첫 컷: 주요 챕터는 챕터 전환 카드
         if i == 0 and sec_idx in CHAPTER_CARDS:
             fmt = "chapter_wipe"
             cc = CHAPTER_CARDS[sec_idx]
             b["chapter_tag"] = cc[0]
             b["chapter_title"] = cc[1]
             b["accent"] = cc[2]
-        # 2) 인트로 첫 컷: 반찬가게 오픈 전용 일러스트!
+        # 2) 인트로 첫 컷: 반찬가게 오픈 전용 일러스트
         elif i == 0 and sec_idx == 0 and avail_diag:
             fmt = "diagram"
-        # 3) 명확한 차트 데이터가 있고 아직 0회 사용(최대 1회!)이며 직전이 차트가 아니면 -> 밝은 Vox 데이터 차트!
+        # 3) 차트 데이터 (1회)
         elif can_chart and last_fmt != "data_chart":
             fmt = "data_chart"
             b["chart_kind"] = chart_kind
-        # 4) 강조 숫자가 있고 아직 0회 사용(최대 1회!)이며 직전이 숫자 카드가 아니면 -> 밝은 키네틱 숫자 카운터!
+        # 4) 강조 숫자 (1회)
         elif can_kin and last_fmt not in ("kinetic_num", "chapter_wipe"):
             fmt = "kinetic_num"
             b["kinetic"] = kin
-        # 5) 새 개념 도해가 처음 등장하고 이미지 3회 미만이면 -> 풀 단면 애니메이션 도해!
-        elif avail_diag and avail_diag[0] not in used_full_diagrams and last_tone != "cream":
-            fmt = "diagram"
-        # 6) 그 외: 텍스트 그래픽은 1회 엄격 제한, 시각 에셋(도해·줌인·실사·쇼케이스 히어로) 최우선!
         else:
-            if last_tone == "cream":
-                pool = ["stock_broll", "data_chart", "showcase_hero", "split_vs", "kinetic_num", "diagram_zoom"]
-            elif last_tone == "graphic":
-                pool = ["diagram", "stock_broll", "diagram_zoom", "showcase_hero", "data_chart"]
-            else:  # hero / stock
-                pool = ["diagram", "data_chart", "split_vs", "diagram_zoom", "kinetic_num"]
-
-            valid = []
-            for cand in pool:
-                if cand == last_fmt:
-                    continue
-                if cand == "stock_broll" and not avail_stock:
-                    continue
-                if cand in ("diagram", "diagram_zoom") and not avail_diag:
-                    continue
-                if cand == "split_vs" and not can_split:
-                    continue
-                if cand == "showcase_hero" and not avail_hero:
-                    continue
-                if cand == "kinetic_num" and not can_kin:
-                    continue
-                if cand == "data_chart" and not can_chart:
-                    continue
-                valid.append(cand)
-            if valid:
-                valid.sort(key=lambda c: (fmt_use_count.get(c, 0), (pool.index(c) + i + sec_idx) % len(pool)))
-                fmt = valid[0]
+            # 5) 이 컷 주제와 직접 관련된 후보만: 실촬영 → 실물 사진 → 모션 도해 → 도해 → 분할
+            real = pick_real_asset(mode, b["mode_src"], b["keyword_cues"], b["dur"], manifest, global_uses)
+            if real and real["kind"] == "clip":
+                over = (sec_real + b["dur"] > REAL_CLIP_MAX_RATIO["section"] * seg_dur
+                        or global_uses.get("_real_sec", 0.0) + b["dur"] > REAL_CLIP_MAX_RATIO["total"] * total_dur)
+                if over or last_fmt == "real_clip":
+                    real = pick_real_asset(mode, b["mode_src"], b["keyword_cues"], b["dur"],
+                                           [e for e in manifest if e["kind"] != "clip"], global_uses)
+            if real and real["kind"] != "clip" and last_fmt == "real_photo":
+                real = None
+            if real:
+                fmt = "real_clip" if real["kind"] == "clip" else "real_photo"
             else:
-                # 텍스트 중복 절대 금지! 가용한 실사 -> 미사용 1회 차트 -> 가용 도해/줌인 -> 전체 풀에서 3회 미만 남은 밝은 실사/도해 순!
-                if avail_stock:
-                    fmt = "stock_broll"
-                elif can_chart:
-                    fmt = "data_chart"
-                    b["chart_kind"] = chart_kind
-                elif avail_diag:
-                    fmt = "diagram_zoom" if last_fmt == "diagram" else "diagram"
-                else:
-                    # 1회 미사용 차트 탐색
-                    picked_fb = False
-                    for fb_c in ("roadmap_4steps", "flow_airflow_vs", "gauge_heat_38c", "bar_led_brightness", "gauge_as_downtime", "flow_drain_paths", "temp_stability", "bar_sizes_4_8", "bar_door_850_1100", "bar_price_350_550", "stack_total_cost"):
-                        if _can_use("chart:" + fb_c, 1):
-                            fmt = "data_chart"
-                            b["chart_kind"] = fb_c
-                            picked_fb = True
-                            break
-                    if not picked_fb:
-                        # 전체 밝은 실사 사진 중 3회 미만 남은 것 우선 (텍스트 중복 0%!)
-                        for fn_s in ("sb_clean_cafe_morning.jpg", "sb_shop_open.jpg", "sb_deli_display.jpg", "sb_korean_banchan.jpg", "sb_salad_mealkit.jpg", "sb_fried_food.jpg", "sb_fresh_veg.jpg", "sb_kitchen_floor.jpg", "sb_outdoor_ac.jpg", "sb_tape_blueprint.jpg", "sb_wrench_tools.jpg", "sb_invoice_desk.jpg", "sb_cold_ice.jpg", "sb_led_display.jpg"):
-                            if (stock_bright_dir / fn_s).exists() and _can_use("stock:" + fn_s, MAX_ASSET_USES):
-                                fmt = "stock_broll"
-                                avail_stock = fn_s
-                                picked_fb = True
-                                break
-                    if not picked_fb:
-                        # 전체 32종 일러스트 중 3회 미만 남은 가장 연관 높은 일러스트 사용
-                        for m_fb, sp_fb in DIAGRAM_SPECS.items():
-                            if _can_use("img:" + sp_fb[0], MAX_ASSET_USES):
-                                fmt = "diagram" if last_fmt != "diagram" else "diagram_zoom"
-                                avail_diag = (m_fb, sp_fb[0])
-                                picked_fb = True
-                                break
-                    if not picked_fb:
-                        fmt = "quote_card"
+                direct, by_mode = _motion_candidates(mode, joined_txt)
+                direct = [k for k in direct if _can_use("motion:" + k, MAX_MOTION_USES)]
+                by_mode = [k for k in by_mode if _can_use("motion:" + k, MAX_MOTION_USES)]
+                motions = direct + sorted(by_mode, key=lambda k: global_uses.get("motion:" + k, 0))
+                can_split = bool(avail_diag and _can_use("split:" + _split_title(avail_diag[0]), 1))
+                cands = []
+                if motions:
+                    cands.append("motion_diagram")
+                if avail_diag:
+                    cands.append("diagram")
+                if can_split:
+                    cands.append("split_vs")
+                valid = [c for c in cands if c != last_fmt]
+                if direct and "motion_diagram" in valid:
+                    fmt = "motion_diagram"
+                elif valid:
+                    fmt = min(valid, key=lambda c: (fmt_use_count.get(c, 0), cands.index(c)))
+                if not fmt:
+                    related = bool(prev) and (prev.get("topic") == mode or prev.get("topic") in TOPIC_GROUP.get(mode, []))
+                    mergeable = bool(prev) and prev["format"] not in TEXT_GRAPHIC_FORMATS + ("real_clip",) and (
+                        prev["format"] != "real_photo" or prev.get("topic") == mode)
+                    if cands and not (mergeable and related):
+                        # 같은 포맷이 이어지더라도 대사에 맞는 화면이 먼저다
+                        fmt = cands[0]
+                    elif mergeable:
+                        _merge_into(prev, b)
+                        continue
+                    elif MOTION_BY_MODE.get(mode):
+                        # 앞 컷이 글자 그래픽·실촬영이면 그 주제의 모션 도해를 새로 연다
+                        fmt, motions = "motion_diagram", MOTION_BY_MODE[mode]
+                    elif prev and prev["format"] != "real_clip":
+                        _merge_into(prev, b)
+                        continue
+                    else:
+                        fmt, motions = "motion_diagram", ["checklist_cards"]
+                if fmt == "motion_diagram":
+                    motion = motions[0]
 
         fmt_use_count[fmt] = fmt_use_count.get(fmt, 0) + 1
+        b["topic"] = mode
 
-        # 선택된 포맷에 맞춰 실제 에셋 확정 + 전역 카운터 차감 (텍스트류=1회, 이미지류<=3회 엄격 보장!)
-        if fmt in ("diagram", "diagram_zoom", "split_vs") and avail_diag:
+        # 선택된 포맷에 맞춰 실제 에셋 확정 + 전역 카운터 차감
+        if fmt in ("diagram", "split_vs") and avail_diag:
             mode, img_fn = avail_diag
             b["mode"] = mode
-            _mark_use("img:" + img_fn)
+            _mark_use(_img_key(mode, img_fn))
             if fmt == "split_vs":
-                _mark_use("split:" + DIAGRAM_SPECS.get(mode, DIAGRAM_SPECS["checklist_final"])[1].split("·")[0].strip())
-        elif fmt == "stock_broll" and avail_stock:
-            b["stock_img"] = avail_stock
-            _mark_use("stock:" + avail_stock)
-        elif fmt == "showcase_hero" and avail_hero:
-            _mark_use("hero:" + avail_hero[0])
+                _mark_use("split:" + _split_title(mode))
         elif fmt == "data_chart":
-            if "chart_kind" not in b:
-                b["chart_kind"] = chart_kind or "roadmap_4steps"
             _mark_use("chart:" + b["chart_kind"])
-        elif fmt == "kinetic_num" and kin_key:
+        elif fmt == "kinetic_num":
             _mark_use(kin_key)
-        elif fmt == "quote_card":
-            bullets_q = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
-            _mark_use("quote:" + bullets_q[0])
-            _mark_use("_total_quotes")
+        elif fmt == "motion_diagram":
+            b["motion_kind"] = motion
+            b["motion_title"] = MOTION_TITLES[motion]
+            _mark_use("motion:" + motion)
+        elif fmt in ("real_clip", "real_photo"):
+            b["real_id"] = real["id"]
+            b["real_src"] = real["src_id"]
+            b["real_path"] = real["path"]
+            b["real_label"] = real["label"]
+            b["real_provenance"] = real["provenance"]
+            _mark_use("real:" + real["src_id"])
+            if fmt == "real_clip":
+                b["real_in"] = float(real["in_sec"])
+                sec_real += b["dur"]
+                global_uses["_real_sec"] = global_uses.get("_real_sec", 0.0) + b["dur"]
+            else:
+                b["real_fit"] = real.get("fit") or "cover"
 
         b["format"] = fmt
         spec = DIAGRAM_SPECS.get(mode, DIAGRAM_SPECS["checklist_final"])
@@ -683,47 +819,20 @@ def build_section_plan(
         if "accent" not in b:
             b["accent"] = spec[2]
 
-        if fmt == "stock_broll":
-            b["stock_tag"] = b["label"].split("·")[0].strip()
-
-        if fmt == "kinetic_num" and "kinetic" not in b:
-            b["kinetic"] = kin or {
-                "big": b["label"].split("·")[0].strip(),
-                "sub": b["label"],
-                "color": b["accent"],
-                "pill": b["cues"][0][:18],
-                "trig_t": 0.0,
-            }
-        elif fmt == "quote_card":
-            # 이미지 0장 순수 밝은 에디토리얼 타이포 요약 카드 (중복 텍스트 절대 금지!)
+        if fmt == "split_vs":
+            b["split_title"] = _split_title(mode)
             bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
-            q_main = bullets[0]
-            if global_uses.get("quote:" + q_main, 0) > 1:
-                q_main = b["cues"][0][:24] if b.get("cues") else b["label"]
-            b["quote_tag"] = b["label"].split("·")[0].strip()
-            b["quote_main"] = q_main
-            b["quote_sub"] = bullets[1] if len(bullets) > 1 else b["label"]
-        elif fmt == "showcase_hero" and avail_hero:
-            b["hero_img"] = avail_hero[0]
-            b["prop_img"] = avail_hero[1]
-            bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
-            b["hero_tags"] = [
+            b["split_items"] = [
                 {"t": round(k * 0.24, 3), "txt": bullets[k]}
                 for k in range(min(2, len(bullets)))
             ]
-        elif fmt == "split_vs":
-            b["split_title"] = b["label"].split("·")[0].strip()
-            bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
-            n_items = min(2, len(bullets))
-            b["split_items"] = [
-                {"t": round(k * 0.24, 3), "txt": bullets[k]}
-                for k in range(n_items)
-            ]
 
-        if fmt == "diagram":
-            used_full_diagrams.add(mode)
+        out_beats.append(b)
         last_fmt = fmt
-        last_tone = _tone_of(fmt)
+
+    for n, b in enumerate(out_beats):
+        b["idx"] = n
+    beat_objs = out_beats
 
     return {
         "ep": ep,
@@ -743,13 +852,12 @@ def _build_section_hf_html(
     comp_id: str,
     hf_beats: list[dict],
     explain_dir: Path,
-    unsplash_dir: Path,
     showcase_dir: Path | None = None,
 ) -> str:
     """섹션 전체를 100% 순수 30fps HyperFrames HTML5 Canvas 컴포지션으로 일괄 컴파일한다 (0.000s 싱크 오차)."""
     img_map = {}
     for b in hf_beats:
-        if b["format"] in ("diagram", "diagram_zoom", "split_vs"):
+        if b["format"] in ("diagram", "split_vs"):
             fn = b["img"]
             if fn not in img_map and (explain_dir / fn).exists():
                 img_map[fn] = _data_uri(explain_dir / fn)
@@ -758,10 +866,10 @@ def _build_section_hf_html(
                 fn = b.get(k, "")
                 if fn and fn not in img_map and (showcase_dir / fn).exists():
                     img_map[fn] = _data_uri(showcase_dir / fn)
-        elif b["format"] == "stock_broll":
-            fn = b["stock_img"]
-            if fn not in img_map and (unsplash_dir / fn).exists():
-                img_map[fn] = _data_uri(unsplash_dir / fn)
+        elif b["format"] == "real_photo":
+            key = "real:" + b["real_id"]
+            if key not in img_map:
+                img_map[key] = _data_uri(Path(b["real_path"]))
 
     packed = []
     cur = 0.0
@@ -775,8 +883,11 @@ def _build_section_hf_html(
             "hero_img": b.get("hero_img", ""),
             "prop_img": b.get("prop_img", ""),
             "hero_tags": b.get("hero_tags", []),
-            "stock_img": b.get("stock_img", ""),
-            "stock_tag": b.get("stock_tag", ""),
+            "motion_kind": b.get("motion_kind", ""),
+            "motion_title": b.get("motion_title", ""),
+            "real_id": b.get("real_id", ""),
+            "real_label": b.get("real_label", ""),
+            "real_fit": b.get("real_fit", ""),
             "label": b.get("label", ""),
             "accent": b.get("accent", "#0D9488"),
             "chapter_tag": b.get("chapter_tag", ""),
@@ -797,6 +908,7 @@ def _build_section_hf_html(
         cur += d
     total_dur = max(0.5, round(cur, 4))
 
+    motion_js = MOTION_JS
     return f"""<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -834,7 +946,6 @@ const loadPromises = Object.keys(IMG_SRC).map(k => new Promise(res => {{
 
 function clamp(v, a, b) {{ return Math.max(a, Math.min(b, v)); }}
 function easeOutCubic(x) {{ return 1 - Math.pow(1 - clamp(x, 0, 1), 3); }}
-function easeOutBack(x) {{ const t = clamp(x, 0, 1) - 1; return 1 + t*t*(2.7*t + 1.7); }}
 
 function bezier(p0, p1, p2, p3, t) {{
   const u = 1 - t;
@@ -857,12 +968,15 @@ function drawGridBg(bg, lineCol) {{
   for (let y = 0; y < H; y += 80) {{ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }}
 }}
 
-function drawCover(im, zoom=1.0, panX=0, panY=0) {{
+const DIAGRAM_FIT = {DIAGRAM_FIT};
+
+// 실물 사진: 컷 내내 같은 크기·같은 위치 (cover = 화면 채우기, contain = 누끼 전체 보이기)
+function drawCoverStatic(im, fit) {{
   if (!im || !im.naturalWidth) return;
-  const ir = im.naturalWidth / im.naturalHeight, cr = W / H;
-  let dw, dh;
-  if (ir > cr) {{ dh = H * zoom; dw = dh * ir; }} else {{ dw = W * zoom; dh = dw / ir; }}
-  ctx.drawImage(im, (W - dw)/2 + panX, (H - dh)/2 + panY, dw, dh);
+  const iw = im.naturalWidth, ih = im.naturalHeight;
+  const k = (fit === 'contain') ? Math.min(1500 / iw, 800 / ih) : Math.max(W / iw, H / ih);
+  const dw = iw * k, dh = ih * k;
+  ctx.drawImage(im, (W - dw)/2, (H - dh)/2, dw, dh);
 }}
 
 function drawChevron(x, y, ang, size, color, alpha) {{
@@ -902,15 +1016,16 @@ function drawPulseRing(cx, cy, baseR, lt, color) {{
   }}
 }}
 
-function drawCheckBadge(cx, cy, r, sc, color) {{
-  if (sc <= 0.01) return;
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+function drawCheckBadge(cx, cy, r, sl, color) {{
+  if (sl.k <= 0.01) return;
+  ctx.save(); ctx.globalAlpha = sl.k; ctx.translate(cx + sl.x, cy + sl.y);
   ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = '#FFF'; ctx.lineWidth = 5.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(-r*0.42, 0); ctx.lineTo(-r*0.08, r*0.34); ctx.lineTo(r*0.44, -r*0.32); ctx.stroke();
   ctx.restore();
 }}
 
+{motion_js}
 // ─────── FORMAT A: BRIGHT EDITORIAL CHAPTER WIPE (밝은 파스텔 민트/크림 챕터 카드) ───────
 function renderChapterWipe(b, lt) {{
   drawGridBg('#F0FDF9', 'rgba(13,148,136,0.06)');
@@ -932,8 +1047,8 @@ function renderChapterWipe(b, lt) {{
   ctx.strokeStyle = accent; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.roundRect(240, 225, 1440, 520, 36); ctx.stroke();
 
-  const tagP = easeOutBack(lt / 0.30);
-  ctx.save(); ctx.translate(W/2, 345); ctx.scale(tagP, tagP);
+  const tagS = slideIn(lt, 0, 0.28, 0, 18);
+  ctx.save(); ctx.globalAlpha = tagS.k; ctx.translate(W/2 + tagS.x, 345 + tagS.y);
   ctx.fillStyle = accent; ctx.beginPath(); ctx.roundRect(-165, -40, 330, 80, 40); ctx.fill();
   ctx.font = '900 42px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
   ctx.fillText(b.chapter_tag || 'POINT', 0, 15);
@@ -968,20 +1083,27 @@ function renderKineticNum(b, lt) {{
   ctx.font = '800 44px "PT", sans-serif'; ctx.fillStyle = '#475569';
   ctx.fillText(kin.sub || '', W/2, 295);
 
-  const sc = 0.84 + 0.16 * easeOutBack(klt / 0.34);
-  ctx.save(); ctx.translate(W/2, 505); ctx.scale(sc, sc);
+  const bigS = slideIn(klt, 0, 0.28, 0, 28);
+  ctx.save(); ctx.globalAlpha = bigS.k; ctx.translate(W/2 + bigS.x, 505 + bigS.y);
   const bigStr = kin.big || '';
   const fsz = bigStr.length > 9 ? 130 : (bigStr.length > 6 ? 164 : 202);
   ctx.font = `900 ${{fsz}}px "PT", sans-serif`; ctx.fillStyle = col;
-  ctx.fillText(bigStr, 0, 40);
+  // 첫 숫자 덩어리 카운트업 (기간 표기 "7·8월" 같은 문구는 그대로)
+  let shown = bigStr;
+  const num = /\\d+/.exec(bigStr);
+  if (num && bigStr.charAt(num.index + num[0].length) !== '·') {{
+    const v = Number(num[0]);
+    shown = bigStr.slice(0, num.index) + countUp(0.6 * v, v, easeOutCubic(klt / 0.5)) + bigStr.slice(num.index + num[0].length);
+  }}
+  ctx.fillText(shown, 0, 40);
   ctx.restore();
 
   const bw = 600 * easeOutCubic(klt / 0.42);
   ctx.fillStyle = col; ctx.fillRect(W/2 - bw/2, 610, bw, 10);
 
   if (kin.pill) {{
-    const pp = easeOutBack((klt - 0.16) / 0.30);
-    ctx.save(); ctx.translate(W/2, 715); ctx.scale(pp, pp);
+    const pillS = slideIn(klt, 0.16, 0.28, 0, 18);
+    ctx.save(); ctx.globalAlpha = pillS.k; ctx.translate(W/2 + pillS.x, 715 + pillS.y);
     ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
     ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(-380, -42, 760, 84, 42); ctx.fill();
     ctx.shadowBlur = 0; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
@@ -1024,8 +1146,8 @@ function renderDataChart(b, lt) {{
     ctx.font = '900 64px "PT", sans-serif'; ctx.fillStyle = '#DC2626'; ctx.fillText('550만 원+', 1290, baseY-h2-24);
     ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#475569'; ctx.fillText('풀옵션·실외기', 1290, baseY+52);
 
-    const gp = easeOutBack((lt - Math.min(0.45, c2)) / 0.32);
-    ctx.save(); ctx.translate(960, 450); ctx.scale(gp, gp);
+    const gs = slideIn(lt, Math.min(0.45, c2), 0.28, 0, 18);
+    ctx.save(); ctx.globalAlpha = gs.k; ctx.translate(960 + gs.x, 450 + gs.y);
     ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-185, -52, 370, 104, 22); ctx.fill();
     ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('+200만 원 차이', 0, 16);
     ctx.restore();
@@ -1079,8 +1201,8 @@ function renderDataChart(b, lt) {{
       {{ x: barX + barW - 190, k: '6500K 주광색', desc: '밀키트·샐러드·해물', col: '#0284C7' }},
     ];
     const sel = labels[targetIdx];
-    const sp = easeOutBack(lt / 0.36);
-    ctx.save(); ctx.translate(sel.x, barY - 36); ctx.scale(sp, sp);
+    const ss = slideIn(lt, 0, 0.28, 0, -22);
+    ctx.save(); ctx.globalAlpha = ss.k; ctx.translate(sel.x + ss.x, barY - 36 + ss.y);
     ctx.fillStyle = sel.col; ctx.beginPath(); ctx.moveTo(0, 34); ctx.lineTo(-26, -14); ctx.lineTo(26, -14); ctx.closePath(); ctx.fill();
     ctx.restore();
 
@@ -1120,11 +1242,11 @@ function renderDataChart(b, lt) {{
       }}
       curX += it.w;
     }}
-    const bp = easeOutBack((lt - 0.78) / 0.32);
+    const bs = slideIn(lt, 0.78, 0.28, 0, 18);
     const pillTxt = '실제 최종 안착 총액 460만 원 (+110만 원 역전!)';
     ctx.font = '900 40px "PT", sans-serif';
     const pw = Math.max(880, ctx.measureText(pillTxt).width + 110);
-    ctx.save(); ctx.translate(W/2, 695); ctx.scale(bp, bp);
+    ctx.save(); ctx.globalAlpha = bs.k; ctx.translate(W/2 + bs.x, 695 + bs.y);
     ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-pw/2, -52, pw, 104, 22); ctx.fill();
     ctx.fillStyle = '#FFF';
     ctx.fillText(pillTxt, 0, 15);
@@ -1268,9 +1390,9 @@ function renderDataChart(b, lt) {{
     ctx.beginPath(); ctx.moveTo(310, 480); ctx.lineTo(310 + 1300 * lineP, 480); ctx.stroke();
     for (let i = 0; i < 4; i++) {{
       const st = steps[i], x = 310 + i * 433;
-      const sc = easeOutBack((lt - i * 0.16) / 0.32);
+      const sts = slideIn(lt, i * 0.16, 0.28, 0, 18);
       if (i < 3 && lineP > (i + 0.5) / 3) drawChevron(x + 216, 480, 0, 18, st.col, 0.95);
-      ctx.save(); ctx.translate(x, 480); ctx.scale(sc, sc);
+      ctx.save(); ctx.globalAlpha = sts.k; ctx.translate(x + sts.x, 480 + sts.y);
       ctx.fillStyle = st.col; ctx.beginPath(); ctx.arc(0, 0, 68, 0, Math.PI*2); ctx.fill();
       ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText(st.n, 0, 15);
       ctx.font = '900 36px "PT", sans-serif'; ctx.fillStyle = '#0F172A'; ctx.fillText(st.t, 0, 130);
@@ -1318,8 +1440,8 @@ function renderDataChart(b, lt) {{
     ctx.font = '900 48px "PT", sans-serif'; ctx.fillStyle = '#0D9488'; ctx.fillText('전기·부하 절감 ↓', 1300, baseY-h2-24);
     ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#475569'; ctx.fillText('앞문형 미닫이', 1300, baseY+50);
 
-    const bp = easeOutBack((lt - 0.35) / 0.32);
-    ctx.save(); ctx.translate(1300, 355); ctx.scale(bp, bp);
+    const bs = slideIn(lt, 0.35, 0.28, 0, 18);
+    ctx.save(); ctx.globalAlpha = bs.k; ctx.translate(1300 + bs.x, 355 + bs.y);
     ctx.fillStyle = '#0D9488'; ctx.beginPath(); ctx.roundRect(-220, -44, 440, 88, 44); ctx.fill();
     ctx.font = '900 38px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF';
     ctx.fillText('2~5℃ 냉장온도 안정 ✓', 0, 14);
@@ -1344,9 +1466,8 @@ function renderSplitRight(b, lt) {{
   ctx.beginPath(); ctx.roundRect(68, 130, 840, 740, 28); ctx.clip();
   ctx.fillStyle = '#FAF7F0'; ctx.fillRect(68, 130, 840, 740);
   if (im && im.naturalWidth) {{
-    const z = 1.02 + 0.06 * easeOutCubic(lt / Math.max(0.5, b.dur || 2.5));
     const iw = im.naturalWidth, ih = im.naturalHeight;
-    const scale = Math.min(820 / iw, 720 / ih) * z;
+    const scale = Math.min(820 / iw, 720 / ih);
     const dw = iw * scale, dh = ih * scale;
     ctx.drawImage(im, 68 + (840 - dw)/2, 130 + (740 - dh)/2, dw, dh);
   }}
@@ -1363,10 +1484,10 @@ function renderSplitRight(b, lt) {{
   const cols = [accent, '#0284C7', '#D97706'];
   for (let i = 0; i < items.length; i++) {{
     const it = items[i];
-    const sp = easeOutBack((lt - Math.max(0, it.t)) / 0.28);
-    if (sp <= 0.01) continue;
+    const cs = slideIn(lt, Math.max(0, it.t), 0.28, 40, 0);
+    if (cs.k <= 0.01) continue;
     const yy = items.length <= 2 ? (385 + i * 210) : (335 + i * 175);
-    ctx.save(); ctx.translate(1415, yy); ctx.scale(sp, sp);
+    ctx.save(); ctx.globalAlpha = cs.k; ctx.translate(1415 + cs.x, yy + cs.y);
     ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath(); ctx.roundRect(-430, -64, 860, 128, 24); ctx.fill();
@@ -1380,68 +1501,42 @@ function renderSplitRight(b, lt) {{
   ctx.textAlign = 'left';
 }}
 
-// ─────── FORMAT E: STOCK B-ROLL PHOTO (밝은 푸드·매장 사진 동적 줌 + 깔끔한 화이트 태그) ───────
-function renderStockBroll(b, lt, dur) {{
-  const p = dur > 0 ? lt / dur : 0;
-  drawCover(IMGS[b.stock_img], 1.04 + 0.09 * easeOutCubic(p), 0, -14 * p);
-  const lp = easeOutCubic(lt / 0.25);
-  ctx.save(); ctx.globalAlpha = lp; ctx.translate(64, 52 + (1-lp)*12);
+// ─────── FORMAT E: 1:1 실물 (사진은 정지·고정 크기, 라벨만 슬라이드 / 영상은 ffmpeg 가 위에 얹음) ───────
+function drawRealLabel(b, lt) {{
+  const s = slideIn(lt, 0, 0.28, 0, 12);
+  ctx.save(); ctx.globalAlpha = s.k; ctx.translate(64, 52 + s.y);
   ctx.font = '900 36px "PT", sans-serif';
-  const lbl = b.stock_tag || b.label || '';
+  const lbl = b.real_label || b.label || '';
   const tw = ctx.measureText(lbl).width;
-  ctx.shadowColor = 'rgba(15,23,42,0.18)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
   ctx.fillStyle = 'rgba(255,255,255,0.94)';
   ctx.beginPath(); ctx.roundRect(0, 0, tw + 68, 68, 16); ctx.fill();
-  ctx.shadowBlur = 0;
   ctx.fillStyle = b.accent || '#0D9488'; ctx.fillRect(16, 15, 8, 38);
   ctx.fillStyle = '#0F172A'; ctx.fillText(lbl, 38, 47);
   ctx.restore();
 }}
-
-// ─────── FORMAT F: CLEAN BRIGHT MACRO ZOOM (쓸데없는 중앙 원 완전 제거 + 텍스트 잘림 0%!) ───────
-function renderDiagramZoom(b, lt, dur) {{
-  ctx.fillStyle = '#FAF7F0'; ctx.fillRect(0, 0, W, H);
-  const p = dur > 0 ? lt / dur : 0;
-  const m = b.mode;
-  const focus = {{
-    light_6500: [350, 520, 1.48],
-    light_4000: [960, 520, 1.48],
-    light_3000: [1560, 520, 1.48],
-    heat_in:    [520, 540, 1.42],
-    heat_out:   [1420, 540, 1.42],
-    summer_as:  [540, 520, 1.38],
-    size_guide: [1080, 520, 1.42],
-    air_open:   [1060, 500, 1.36],
-    air_closed: [960, 520, 1.36],
-    door_fit:   [960, 520, 1.36],
-  }}[m] || [960, 520, 1.32];
-
-  const z = focus[2] + 0.10 * easeOutCubic(p);
-  ctx.save();
-  ctx.translate(W/2, H*0.54); ctx.scale(z, z); ctx.translate(-focus[0], -focus[1]);
-  const im = IMGS[b.img];
-  if (im && im.naturalWidth) ctx.drawImage(im, 0, 0, W, H);
-  ctx.restore();
-
-  // 상단 밝은 반투명 크림 헤더 바 + 자동 너비 측정 배지 (절대 짤리지 않음, 쓸데없는 중앙 동그라미 0!)
-  ctx.fillStyle = 'rgba(250, 247, 240, 0.94)';
-  ctx.fillRect(0, 0, W, 102);
-  ctx.strokeStyle = '#E5DFD3'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(0, 102); ctx.lineTo(W, 102); ctx.stroke();
-
-  const lp = easeOutCubic(lt / 0.25);
-  ctx.save(); ctx.globalAlpha = lp; ctx.translate(74, 28 + (1-lp)*8);
-  ctx.fillStyle = b.accent || '#0D9488'; ctx.fillRect(0, 6, 8, 40);
-  ctx.font = '900 36px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
-  ctx.fillText(b.label || '', 22, 39);
-  ctx.restore();
+function renderRealPhoto(b, lt) {{
+  drawCoverStatic(IMGS['real:' + b.real_id], b.real_fit);
+  drawRealLabel(b, lt);
+}}
+function renderRealClipBase(b, lt) {{
+  drawRealLabel(b, lt);
 }}
 
 // ─────── FORMAT G: FULL EDITORIAL DIAGRAM + PIXEL-VERIFIED OVERLAYS ───────
-function drawDiagramOverlay(mode, lt) {{
+function drawDiagramOverlay(mode, lt, ox, oy) {{
+  // 좌표는 그림을 1920x1080 에 놓고 잰 값. ox/oy 가 실제 배치 위치로 옮기고 크기는 k_ 를 곱한다.
+  const k_ = ox(1) - ox(0);
+  const P = p => ({{ x: ox(p.x), y: oy(p.y) }});
+  const chev = (x, y, ang, size, col, a) => drawChevron(ox(x), oy(y), ang, size * k_, col, a);
+  const glow = (x, y, r, col, a) => drawGlowingDot(ox(x), oy(y), r * k_, col, a);
+  const circle = (x, y, rx, ry, p, col, lw=7.5) => drawHandCircle(ox(x), oy(y), rx * k_, ry * k_, p, col, lw * k_);
+  const ring = (x, y, r, t, col) => drawPulseRing(ox(x), oy(y), r * k_, t, col);
+  const check = (x, y, r, t0, col) => drawCheckBadge(ox(x), oy(y), r * k_, slideIn(lt, t0, 0.28, 0, 18), col);
+  const rect = (x, y, w, h) => ctx.fillRect(ox(x), oy(y), w * k_, h * k_);
+  const seg = (x0, y0, x1, y1) => {{ ctx.beginPath(); ctx.moveTo(ox(x0), oy(y0)); ctx.lineTo(ox(x1), oy(y1)); ctx.stroke(); }};
   if (mode === 'cost_trap') {{
     // 좌측 금 간 저가 쇼케이스 + 수리비 청구서 더미만 정확히 빨간 원 강조 (우측 정상 제품엔 이미 그림 체크마크 존재)
-    drawHandCircle(485, 575, 290, 265, easeOutCubic((lt - 0.2)/0.65), '#DC2626', 8);
+    circle(485, 575, 290, 265, easeOutCubic((lt - 0.2)/0.65), '#DC2626', 8);
   }}
   else if (mode === 'air_open') {{
     const coldPaths = [
@@ -1450,12 +1545,12 @@ function drawDiagramOverlay(mode, lt) {{
       [{{x:1088,y:175}}, {{x:1095,y:370}}, {{x:1100,y:580}}, {{x:1145,y:765}}],
     ];
     for (let pIdx = 0; pIdx < coldPaths.length; pIdx++) {{
-      const [p0, p1, p2, p3] = coldPaths[pIdx];
+      const [p0, p1, p2, p3] = coldPaths[pIdx].map(P);
       for (let k = 0; k < 6; k++) {{
         const u = ((lt * 0.78 + k / 6 + pIdx * 0.11) % 1.0);
         const pt = bezier(p0, p1, p2, p3, u), ang = bezierTangent(p0, p1, p2, p3, u), fade = Math.sin(u*Math.PI);
-        drawGlowingDot(pt.x, pt.y, 13, 'rgba(56,189,248,0.65)', fade*0.85);
-        drawChevron(pt.x, pt.y, ang, 18, '#0284C7', fade*0.96);
+        drawGlowingDot(pt.x, pt.y, 13 * k_, 'rgba(56,189,248,0.65)', fade*0.85);
+        drawChevron(pt.x, pt.y, ang, 18 * k_, '#0284C7', fade*0.96);
       }}
     }}
     const warmPaths = [
@@ -1464,15 +1559,15 @@ function drawDiagramOverlay(mode, lt) {{
       [{{x:1415,y:630}}, {{x:1320,y:605}}, {{x:1235,y:645}}, {{x:1145,y:625}}],
     ];
     for (let wIdx = 0; wIdx < warmPaths.length; wIdx++) {{
-      const [p0, p1, p2, p3] = warmPaths[wIdx];
+      const [p0, p1, p2, p3] = warmPaths[wIdx].map(P);
       for (let k = 0; k < 4; k++) {{
         const u = ((lt * 0.9 + k / 4 + wIdx * 0.17) % 1.0);
         const pt = bezier(p0, p1, p2, p3, u), ang = bezierTangent(p0, p1, p2, p3, u), fade = Math.sin(u*Math.PI);
-        drawGlowingDot(pt.x, pt.y, 13, 'rgba(239,68,68,0.55)', fade*0.85);
-        drawChevron(pt.x, pt.y, ang, 18, '#DC2626', fade*0.96);
+        drawGlowingDot(pt.x, pt.y, 13 * k_, 'rgba(239,68,68,0.55)', fade*0.85);
+        drawChevron(pt.x, pt.y, ang, 18 * k_, '#DC2626', fade*0.96);
       }}
     }}
-    drawHandCircle(1065, 510, 145, 115, easeOutCubic((lt - 0.25)/0.65), '#DC2626');
+    circle(1065, 510, 145, 115, easeOutCubic((lt - 0.25)/0.65), '#DC2626');
   }}
   else if (mode === 'air_closed') {{
     const loops = [{{cx:885,cy:350,rx:165,ry:52}},{{cx:885,cy:550,rx:165,ry:52}},{{cx:885,cy:760,rx:165,ry:58}}];
@@ -1481,8 +1576,8 @@ function drawDiagramOverlay(mode, lt) {{
       for (let k = 0; k < 5; k++) {{
         const a = (lt * 2.3 + k*(Math.PI*2/5) + lIdx*0.6);
         const x = lp.cx + Math.cos(a)*lp.rx, y = lp.cy + Math.sin(a)*lp.ry;
-        drawGlowingDot(x, y, 12, 'rgba(14,165,233,0.6)', 0.82);
-        drawChevron(x, y, Math.atan2(Math.cos(a)*lp.ry, -Math.sin(a)*lp.rx), 16, '#0284C7', 0.95);
+        glow(x, y, 12, 'rgba(14,165,233,0.6)', 0.82);
+        chev(x, y, Math.atan2(Math.cos(a)*lp.ry, -Math.sin(a)*lp.rx), 16, '#0284C7', 0.95);
       }}
     }}
     const bounces = [[{{x:1525,y:375}},{{x:1165,y:375}},{{x:1355,y:265}}],[{{x:1525,y:545}},{{x:1165,y:545}},{{x:1345,y:445}}],[{{x:1525,y:705}},{{x:1165,y:705}},{{x:1345,y:815}}]];
@@ -1494,100 +1589,103 @@ function drawDiagramOverlay(mode, lt) {{
         if (u < 0.45) {{ const s = u/0.45; x = p0.x+(p2.x-p0.x)*s; y = p0.y+Math.sin(s*Math.PI*2)*10; ang = Math.PI; }}
         else {{ const s = (u-0.45)/0.55; x = p2.x+(p3.x-p2.x)*s; y = p2.y+(p3.y-p2.y)*s; ang = Math.atan2(p3.y-p2.y, p3.x-p2.x); }}
         const fade = Math.sin(u*Math.PI);
-        drawGlowingDot(x, y, 13, 'rgba(239,68,68,0.55)', fade*0.82);
-        drawChevron(x, y, ang, 16, '#DC2626', fade*0.95);
+        glow(x, y, 13, 'rgba(239,68,68,0.55)', fade*0.82);
+        chev(x, y, ang, 16, '#DC2626', fade*0.95);
       }}
     }}
     const barP = easeOutCubic((lt - 0.2)/0.6);
-    if (barP > 0) {{ ctx.save(); ctx.strokeStyle='#0D9488'; ctx.lineWidth=8; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(1128,220); ctx.lineTo(1128,220+685*barP); ctx.stroke(); ctx.restore(); }}
+    if (barP > 0) {{ ctx.save(); ctx.strokeStyle='#0D9488'; ctx.lineWidth=8; ctx.lineCap='round'; seg(1128, 220, 1128, 220+685*barP); ctx.restore(); }}
   }}
   else if (mode === 'rollscreen_breaker') {{
     // 정확히 그려진 롤스크린 하강 화살표(x=1225) 위로 파란 하강 쉐브론 + 우측 빨간 차단기 스위치(1535, 415) 펄스!
-    for (let k=0;k<4;k++) {{ const u=(lt*0.85+k*0.25)%1.0; drawChevron(1225, 255+u*280, Math.PI/2, 16, '#0284C7', Math.sin(u*Math.PI)*0.95); }}
-    drawPulseRing(1535, 415, 26, lt, '#DC2626');
+    for (let k=0;k<4;k++) {{ const u=(lt*0.85+k*0.25)%1.0; chev(1225, 255+u*280, Math.PI/2, 16, '#0284C7', Math.sin(u*Math.PI)*0.95); }}
+    ring(1535, 415, 26, lt, '#DC2626');
   }}
   else if (mode === 'rear_service') {{
     // 쓸데없는 중앙 원 제거 -> 좌측 손님 동선(녹색)과 우측 직원 보충(파란색) 방향에만 깔끔한 화살표 펄스!
     for (let k=0;k<3;k++) {{
       const u = (lt*0.8 + k/3)%1.0, fade = Math.sin(u*Math.PI);
-      drawChevron(390 + u*170, 540, 0, 15, '#0D9488', fade*0.92);
-      drawChevron(1660 - u*150, 540, Math.PI, 15, '#0284C7', fade*0.92);
+      chev(390 + u*170, 540, 0, 15, '#0D9488', fade*0.92);
+      chev(1660 - u*150, 540, Math.PI, 15, '#0284C7', fade*0.92);
     }}
   }}
   else if (mode === 'size_guide') {{
     // 3번째 주력 6자 쇼케이스(1090, 545)에만 정확히 강조 원!
-    drawHandCircle(1090, 545, 210, 275, easeOutCubic((lt-0.2)/0.65), '#0D9488', 7.5);
+    circle(1090, 545, 210, 275, easeOutCubic((lt-0.2)/0.65), '#0D9488', 7.5);
   }}
   else if (mode === 'door_fit') {{
     // 출입문 좌/우 실제 충돌 폭발 지점(580, 795 / 1045, 795)에만 빨간 펄스 링! (쇼케이스 중앙 가림 제거)
-    drawPulseRing(580, 795, 34, lt, '#DC2626');
-    drawPulseRing(1045, 795, 34, lt + 0.35, '#DC2626');
+    ring(580, 795, 34, lt, '#DC2626');
+    ring(1045, 795, 34, lt + 0.35, '#DC2626');
   }}
   else if (mode === 'light_6500' || mode === 'light_4000' || mode === 'light_3000') {{
     const activeCol = mode === 'light_6500' ? 0 : (mode === 'light_4000' ? 1 : 2);
     const colColors = ['#0284C7', '#0D9488', '#D97706'], colW = W/3;
-    for (let c=0;c<3;c++) if (c!==activeCol) {{ ctx.fillStyle='rgba(250,247,240,0.56)'; ctx.fillRect(c*colW, 40, colW, H-80); }}
+    for (let c=0;c<3;c++) if (c!==activeCol) {{ ctx.fillStyle='rgba(250,247,240,0.56)'; rect(c*colW, 40, colW, H-80); }}
     const ax = activeCol*colW + colW*0.5;
-    drawChevron(ax, 195 + Math.sin(lt*7.5)*10, Math.PI/2, 22, colColors[activeCol], 0.95);
+    chev(ax, 195 + Math.sin(lt*7.5)*10, Math.PI/2, 22, colColors[activeCol], 0.95);
     // 정확히 실제 반찬 트레이 영역(y=650)에 맞춰 강조 원!
-    drawHandCircle(ax, 660, 255, 235, easeOutCubic((lt-0.2)/0.65), colColors[activeCol], 7.5);
+    circle(ax, 660, 255, 235, easeOutCubic((lt-0.2)/0.65), colColors[activeCol], 7.5);
   }}
   else if (mode === 'led_shadow') {{
     // 좌측 어두운 아랫단 그늘(510, 755) 빨간 펄스 + 우측 3단 선반 LED 황금 빛줄기 (반찬통 위 체크마크 완전 제거!)
-    drawPulseRing(510, 755, 52, lt, '#DC2626');
+    ring(510, 755, 52, lt, '#DC2626');
     const shelfY = [135, 425, 695];
     for (let i=0;i<shelfY.length;i++) {{
       const p = easeOutCubic((lt - 0.15 - i*0.16)/0.4);
       if (p > 0) {{
         ctx.save(); ctx.strokeStyle='#F59E0B'; ctx.lineWidth=8; ctx.lineCap='round'; ctx.globalAlpha=0.88;
-        ctx.beginPath(); ctx.moveTo(1035, shelfY[i]); ctx.lineTo(1035 + 755*p, shelfY[i]); ctx.stroke(); ctx.restore();
+        seg(1035, shelfY[i], 1035 + 755*p, shelfY[i]); ctx.restore();
       }}
     }}
   }}
   else if (mode === 'heat_in' || mode === 'heat_out') {{
     const isOut = (mode === 'heat_out');
     ctx.fillStyle = 'rgba(250,247,240,0.50)';
-    ctx.fillRect(isOut ? 0 : W*0.51, 40, W*0.49, H-80);
+    rect(isOut ? 0 : W*0.51, 40, W*0.49, H-80);
     if (!isOut) {{
       for (let c=0;c<3;c++) for (let k=0;k<4;k++) {{
         const u = (lt*0.88 + k*0.25 + c*0.15)%1.0, fade = Math.sin(u*Math.PI);
-        drawChevron(350+c*160+Math.sin(u*9+c)*18, 760-u*420, -Math.PI/2, 16, '#DC2626', fade*0.94);
+        chev(350+c*160+Math.sin(u*9+c)*18, 760-u*420, -Math.PI/2, 16, '#DC2626', fade*0.94);
       }}
-      drawHandCircle(485, 585, 240, 225, easeOutCubic((lt-0.2)/0.65), '#DC2626', 7.5);
+      circle(485, 585, 240, 225, easeOutCubic((lt-0.2)/0.65), '#DC2626', 7.5);
     }} else {{
       // 구리 배관을 따라 실외기로 배출되는 청록 화살표 + 실외기 위 깔끔한 체크마크
       for (let k=0;k<5;k++) {{
         const u = (lt*0.92 + k/5)%1.0, fade = Math.sin(u*Math.PI);
-        drawChevron(1260+u*360, 745 - u*95, -0.25, 16, '#0D9488', fade*0.95);
+        chev(1260+u*360, 745 - u*95, -0.25, 16, '#0D9488', fade*0.95);
       }}
-      drawCheckBadge(1715, 445, 30, easeOutBack((lt-0.35)/0.3), '#0D9488');
+      check(1715, 445, 30, 0.35, '#0D9488');
     }}
   }}
   else if (mode === 'drain_compare') {{
     // 좌측 자동 증발 물받이(555, 735) 앰버 펄스 + 우측 실제 바닥 배수 호스 경로 따라 파란 물방울 화살표!
-    drawPulseRing(555, 735, 36, lt, '#D97706');
-    const hp0={{x:1285,y:665}}, hp1={{x:1290,y:760}}, hp2={{x:1430,y:770}}, hp3={{x:1445,y:890}};
+    ring(555, 735, 36, lt, '#D97706');
+    const hp0=P({{x:1285,y:665}}), hp1=P({{x:1290,y:760}}), hp2=P({{x:1430,y:770}}), hp3=P({{x:1445,y:890}});
     for (let k=0;k<5;k++) {{
       const u = (lt*0.95 + k/5)%1.0, fade = Math.sin(u*Math.PI);
       const pt = bezier(hp0, hp1, hp2, hp3, u), ang = bezierTangent(hp0, hp1, hp2, hp3, u);
-      drawGlowingDot(pt.x, pt.y, 11, 'rgba(2,132,199,0.58)', fade*0.85);
-      drawChevron(pt.x, pt.y, ang, 14, '#0284C7', fade*0.96);
+      drawGlowingDot(pt.x, pt.y, 11 * k_, 'rgba(2,132,199,0.58)', fade*0.85);
+      drawChevron(pt.x, pt.y, ang, 14 * k_, '#0284C7', fade*0.96);
     }}
   }}
   else if (mode === 'quote_check') {{
     // 정확히 클립보드 안의 실제 체크박스 5칸(x=745, y=360..760)에 순차적으로 초록 체크!
     const boxY = [360, 460, 560, 660, 760];
-    for (let i=0;i<boxY.length;i++) drawCheckBadge(745, boxY[i], 20, easeOutBack((lt-0.1-i*0.2)/0.25), '#0D9488');
+    for (let i=0;i<boxY.length;i++) check(745, boxY[i], 20, 0.1+i*0.2, '#0D9488');
   }}
   else if (mode === 'summer_as') {{
     // 좌측 폭염 태양·경고(455, 225) 빨간 펄스 + 우측 출장 AS 밴 위(1555, 215) 체크마크 (사람/쇼케이스 위 화살표 완전 제거!)
-    drawPulseRing(455, 225, 42, lt, '#DC2626');
-    drawCheckBadge(1555, 215, 28, easeOutBack((lt-0.35)/0.3), '#0D9488');
+    ring(455, 225, 42, lt, '#DC2626');
+    check(1555, 215, 28, 0.35, '#0D9488');
   }}
   else if (mode === 'checklist_final') {{
     // 정확히 5개 동그라미 아이콘 상단 중앙(x=295, 625, 960, 1295, 1625, y=375)에 정렬!
     const stepX = [295, 625, 960, 1295, 1625];
-    for (let i=0;i<5;i++) drawCheckBadge(stepX[i], 375, 24, easeOutBack((lt-0.1-i*0.18)/0.26), '#0D9488');
+    for (let i=0;i<5;i++) check(stepX[i], 375, 24, 0.1+i*0.18, '#0D9488');
+  }}
+  else {{
+    drawOverlayExtra(mode, lt, ox, oy);
   }}
 }}
 
@@ -1610,14 +1708,14 @@ function renderShowcaseHero(b, lt, dur) {{
   ctx.beginPath(); ctx.ellipse(500, 825, 260, 34, 0, 0, Math.PI*2); ctx.fill();
   ctx.restore();
 
-  // Main graphic showcase cutout (smooth spring pop-in + gentle living hover!)
+  // 실물 누끼: 크기 고정, 아래에서 위로 슬라이드
   const im = IMGS[b.hero_img];
   if (im && im.naturalWidth) {{
-    const scIn = 0.88 + 0.12 * easeOutBack(lt / 0.42);
-    const hoverY = Math.sin(lt * 3.0) * 7;
-    const scale = Math.min(640 / im.naturalWidth, 640 / im.naturalHeight) * scIn;
+    const heroS = slideIn(lt, 0, 0.28, 0, 24);
+    const hoverY = heroS.y;
+    const scale = Math.min(640 / im.naturalWidth, 640 / im.naturalHeight);
     const dw = im.naturalWidth * scale, dh = im.naturalHeight * scale;
-    ctx.save();
+    ctx.save(); ctx.globalAlpha = heroS.k;
     ctx.shadowColor = 'rgba(15,23,42,0.16)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 16;
     ctx.drawImage(im, 500 - dw/2, 490 - dh/2 + hoverY, dw, dh);
     ctx.restore();
@@ -1626,9 +1724,9 @@ function renderShowcaseHero(b, lt, dur) {{
   // Companion floating graphic prop badge (top-right of showcase arch)
   const propIm = IMGS[b.prop_img];
   if (propIm && propIm.naturalWidth) {{
-    const pp = easeOutBack((lt - 0.18) / 0.36);
-    ctx.save();
-    ctx.translate(790, 255 + Math.cos(lt * 3.4) * 6); ctx.scale(pp, pp);
+    const prS = slideIn(lt, 0.18, 0.28, 0, 18);
+    ctx.save(); ctx.globalAlpha = prS.k;
+    ctx.translate(790, 255 + prS.y + Math.cos(lt * 3.4) * 6);
     ctx.shadowColor = 'rgba(15,23,42,0.12)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
     ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 0, 92, 0, Math.PI*2); ctx.fill();
     ctx.shadowBlur = 0; ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.stroke();
@@ -1649,10 +1747,10 @@ function renderShowcaseHero(b, lt, dur) {{
   const cols = [accent, '#0284C7', '#D97706'];
   for (let i = 0; i < tags.length; i++) {{
     const tg = tags[i];
-    const tp = easeOutBack((lt - Math.max(0, tg.t)) / 0.28);
-    if (tp <= 0.01) continue;
+    const tgS = slideIn(lt, Math.max(0, tg.t), 0.28, 40, 0);
+    if (tgS.k <= 0.01) continue;
     const yy = tags.length <= 2 ? (385 + i * 210) : (335 + i * 172);
-    ctx.save(); ctx.translate(1405, yy); ctx.scale(tp, tp);
+    ctx.save(); ctx.globalAlpha = tgS.k; ctx.translate(1405 + tgS.x, yy + tgS.y);
     ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
     ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(-430, -64, 860, 128, 24); ctx.fill();
     ctx.shadowBlur = 0;
@@ -1679,8 +1777,8 @@ function renderQuoteCard(b, lt) {{
   ctx.fillStyle = accent; ctx.beginPath(); ctx.roundRect(190, 210, 22, 540, [36,0,0,36]); ctx.fill();
 
   // Top category pill
-  const tp = easeOutBack(lt / 0.3);
-  ctx.save(); ctx.translate(310, 315); ctx.scale(tp, tp);
+  const qs = slideIn(lt, 0, 0.28, 0, 18);
+  ctx.save(); ctx.globalAlpha = qs.k; ctx.translate(310 + qs.x, 315 + qs.y);
   ctx.font = '900 34px "PT", sans-serif';
   const tag = b.quote_tag || '핵심 포인트';
   const tw = ctx.measureText(tag).width;
@@ -1715,12 +1813,9 @@ function renderAt(t) {{
   const lt = clamp(t - b.t0, 0, b.dur);
   const f = b.format;
 
-  // Smooth crisp entrance motion on every beat boundary (0.18s silky scale-in, 0ms lag!)
-  const enterP = easeOutCubic(lt / 0.18);
+  // 컷 진입은 요소별 슬라이드·페이드가 맡는다 (화면 전체 크기는 고정)
   ctx.save();
   ctx.fillStyle = '#FAF7F0'; ctx.fillRect(0, 0, W, H);
-  const enterSc = 0.985 + 0.015 * enterP;
-  ctx.translate(W/2, H/2); ctx.scale(enterSc, enterSc); ctx.translate(-W/2, -H/2);
 
   if (f === 'chapter_wipe') renderChapterWipe(b, lt);
   else if (f === 'kinetic_num') renderKineticNum(b, lt);
@@ -1728,17 +1823,18 @@ function renderAt(t) {{
   else if (f === 'quote_card') renderQuoteCard(b, lt);
   else if (f === 'split_vs') renderSplitRight(b, lt);
   else if (f === 'showcase_hero') renderShowcaseHero(b, lt, b.dur);
-  else if (f === 'stock_broll') renderStockBroll(b, lt, b.dur);
-  else if (f === 'diagram_zoom') renderDiagramZoom(b, lt, b.dur);
+  else if (f === 'motion_diagram') renderMotionDiagram(b, lt);
+  else if (f === 'real_photo') renderRealPhoto(b, lt);
+  else if (f === 'real_clip') renderRealClipBase(b, lt);
   else {{
-    // 상단 110px 깔끔한 크림 헤더 여백 확보(scale 0.85, y=54%) -> 좌상단 라벨이 일러스트와 절대 겹치지 않음!
+    // 상단 110px 크림 헤더 여백을 남기는 고정 배치(0.85, y=54.5%) -> 라벨·자막이 그림과 겹치지 않음
     ctx.fillStyle = '#FAF7F0'; ctx.fillRect(0, 0, W, H);
-    const zoom = 0.85 + 0.038 * (b.dur > 0 ? lt / b.dur : 0);
-    ctx.save(); ctx.translate(W/2, H*0.545); ctx.scale(zoom, zoom); ctx.translate(-W/2, -H/2);
+    const dw = W * DIAGRAM_FIT, dh = H * DIAGRAM_FIT;
+    const dx = W/2 - dw/2, dy = H*0.545 - dh/2;
+    const ox = x => dx + x * DIAGRAM_FIT, oy = y => dy + y * DIAGRAM_FIT;
     const im = IMGS[b.img];
-    if (im && im.naturalWidth) ctx.drawImage(im, 0, 0, W, H);
-    drawDiagramOverlay(b.mode, lt);
-    ctx.restore();
+    if (im && im.naturalWidth) ctx.drawImage(im, dx, dy, dw, dh);
+    drawDiagramOverlay(b.mode, lt, ox, oy);
     const lp = easeOutCubic(lt / 0.25);
     ctx.save(); ctx.globalAlpha = lp; ctx.translate(74, 34 + (1-lp)*10);
     ctx.fillStyle = b.accent || '#0D9488'; ctx.fillRect(0, 6, 8, 40);
@@ -1770,6 +1866,104 @@ renderAt(0);
 """
 
 
+def _section_span(section_timings: list[dict], i: int) -> tuple[float, float]:
+    info = section_timings[i]
+    start = float(info.get("start_sec", 0.0))
+    if i + 1 < len(section_timings):
+        dur = float(section_timings[i + 1]["start_sec"]) - start
+    else:
+        dur = float(info.get("duration_sec", 20.0))
+    return start, max(1.0, round(dur, 3))
+
+
+def build_plans(ep: str, section_timings: list[dict], upto: int | None = None) -> list[dict]:
+    """0번 섹션부터 결정론적으로 쌓아 전역 에셋 카운터를 맞춘 계획 목록."""
+    all_cues = _parse_srt(C.work_dir(ep) / "narration.srt")
+    manifest = load_real_manifest(ep)
+    last = len(section_timings) - 1
+    total = sum(_section_span(section_timings, last))
+    uses: dict = {}
+    return [
+        build_section_plan(ep, i, *_section_span(section_timings, i), all_cues, global_uses=uses,
+                           total_dur=total, manifest=manifest)
+        for i in range((last if upto is None else upto) + 1)
+    ]
+
+
+def engine_rev() -> str:
+    h = hashlib.sha1()
+    for p in (Path(__file__), Path(__file__).with_name("njt_motion_lib.py"), _manifest_path()):
+        if p.is_file():
+            h.update(p.read_bytes())
+    return h.hexdigest()[:12]
+
+
+def srt_hash(ep: str) -> str:
+    p = C.work_dir(ep) / "narration.srt"
+    return hashlib.sha1(p.read_bytes()).hexdigest()[:12] if p.is_file() else ""
+
+
+def section_dir(ep: str, sec_idx: int) -> Path:
+    return C.work_dir(ep) / "njt_detail" / f"sec_{sec_idx+1:02d}"
+
+
+def cached_segment(ep: str, sec_idx: int) -> tuple[Path, dict] | None:
+    """지금 엔진·자막으로 만든 세그먼트가 있으면 (경로, 계획)."""
+    sc_dir = section_dir(ep, sec_idx)
+    seg, plan_f = sc_dir / "seg.mp4", sc_dir / "plan.json"
+    if not (seg.is_file() and plan_f.is_file()):
+        return None
+    plan = C.read_json(plan_f, {}) or {}
+    if plan.get("engine_rev") != engine_rev() or plan.get("srt_hash") != srt_hash(ep):
+        return None
+    return seg, plan
+
+
+def transition_times(plan: dict) -> list[float]:
+    return [float(b["t0"]) for b in (plan.get("beats") or [])[1:] if b.get("format") in ("chapter_wipe", "kinetic_num", "data_chart")]
+
+
+def _real_label_png(b: dict, out: Path) -> Path:
+    from PIL import Image, ImageDraw
+
+    from . import stages as S  # 순환 import 방지
+    font = S._pil_ko_font(36)
+    txt = b.get("real_label") or b.get("label") or ""
+    cv = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    d = ImageDraw.Draw(cv)
+    tw = int(d.textlength(txt, font=font))
+    d.rounded_rectangle([64, 52, 64 + tw + 68, 120], radius=16, fill=(255, 255, 255, 240))
+    accent = str(b.get("accent") or "#0D9488").lstrip("#")
+    d.rectangle([80, 67, 88, 105], fill=tuple(int(accent[i:i + 2], 16) for i in (0, 2, 4)) + (255,))
+    d.text((102, 86), txt, font=font, fill=(15, 23, 42, 255), anchor="lm")
+    cv.save(out)
+    return out
+
+
+def _compose_cmd(hf_master: Path, beats: list[dict], seg_dur: float, sc_dir: Path, out: Path) -> list[str]:
+    """HyperFrames 바탕 위에 실촬영 영상(원본 속도·고정 크기)과 라벨을 얹어 seg_dur 로 정규화하는 ffmpeg 명령."""
+    inputs = ["-i", str(hf_master)]
+    chain = [f"[0:v]trim=0:{seg_dur:.4f},setpts=PTS-STARTPTS,fps=30,setsar=1[v0]"]
+    last, n = "v0", 1
+    for k, b in enumerate([x for x in beats if x["format"] == "real_clip"]):
+        t0, d = float(b["t0"]), float(b["dur"])
+        a = float(b["real_in"])
+        png = _real_label_png(b, sc_dir / f"real_label_{k}.png")
+        inputs += ["-i", str(b["real_path"]), "-i", str(png)]
+        en = f"enable='gte(t,{t0:.4f})*lt(t,{t0 + d:.4f})'"
+        chain.append(
+            f"[{n}:v]trim={a:.3f}:{a + d + 0.04:.3f},setpts=PTS-STARTPTS+{t0:.4f}/TB,"
+            f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30,setsar=1[rk{k}]")
+        chain.append(f"[{last}][rk{k}]overlay=0:0:eof_action=pass:{en}[c{k}]")
+        chain.append(f"[c{k}][{n + 1}:v]overlay=0:0:{en}[v{k + 1}]")
+        last, n = f"v{k + 1}", n + 2
+    chain.append(f"[{last}]format=yuv420p[out]")
+    return ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(chain), "-map", "[out]",
+            "-an", "-t", f"{seg_dur:.4f}",
+            "-c:v", "libx264", "-profile:v", "main", "-level", "4.1", "-pix_fmt", "yuv420p",
+            "-preset", "veryfast", "-crf", "18", "-r", "30", str(out)]
+
+
 def render_section_njt(
     ep: str,
     sec_idx: int,
@@ -1777,39 +1971,26 @@ def render_section_njt(
     seg_out: Path,
     log=print,
 ) -> tuple[Path, list[float], float]:
-    """단일 섹션의 8-포맷 0ms 자막싱크 30fps 세그먼트를 정확히 seg_dur 길이로 렌더링한다."""
+    """단일 섹션의 0ms 자막싱크 30fps 세그먼트를 정확히 seg_dur 길이로 렌더링한다."""
     w = C.work_dir(ep)
     explain_dir = w / "explain_cards"
-    unsplash_dir = w / "stock_bright"
-    sc_dir = w / "njt_detail" / f"sec_{sec_idx+1:02d}"
+    sc_dir = section_dir(ep, sec_idx)
     sc_dir.mkdir(parents=True, exist_ok=True)
 
-    t_info = section_timings[sec_idx]
-    sec_start = float(t_info.get("start_sec", 0.0))
-    if sec_idx + 1 < len(section_timings):
-        seg_dur = float(section_timings[sec_idx + 1]["start_sec"]) - sec_start
-    else:
-        seg_dur = float(t_info.get("duration_sec", 20.0))
-    seg_dur = max(1.0, round(seg_dur, 3))
-
-    all_cues = _parse_srt(w / "narration.srt")
-    sdr_clips = _list_sdr_clips(w)
-    # 전체 9개 섹션(0..sec_idx)에 걸쳐 결정론적 전역 에셋 카운터를 누적해 모든 이미지·그래픽 최대 3회(MAX_ASSET_USES=3) 엄격 보장!
-    global_uses: dict[str, int] = {}
-    plan = None
-    for s_i in range(sec_idx + 1):
-        si_info = section_timings[s_i]
-        si_start = float(si_info.get("start_sec", 0.0))
-        if s_i + 1 < len(section_timings):
-            si_dur = float(section_timings[s_i + 1]["start_sec"]) - si_start
-        else:
-            si_dur = float(si_info.get("duration_sec", 20.0))
-        si_dur = max(1.0, round(si_dur, 3))
-        plan = build_section_plan(ep, s_i, si_start, si_dur, all_cues, sdr_clips, global_uses=global_uses)
+    _, seg_dur = _section_span(section_timings, sec_idx)
+    plan = build_plans(ep, section_timings, upto=sec_idx)[-1]
+    assert_no_banned_formats(plan)
+    errs = validate_plan_real_assets(plan, load_real_manifest(ep))
+    if errs:
+        raise ValueError("실물 검증 실패: " + " / ".join(errs))
+    plan["engine_rev"] = engine_rev()
+    plan["srt_hash"] = srt_hash(ep)
+    seg_cache = sc_dir / "seg.mp4"
+    seg_cache.unlink(missing_ok=True)  # 렌더가 실패해도 옛 세그먼트가 새 계획과 짝지어지지 않게
     (sc_dir / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
 
     beats = plan["beats"]
-    # 100% 순수 HyperFrames 30fps 단일 컴포지션 렌더링 (공장 실사 0%, 0.000s 프레임 정확 싱크!)
+    # HyperFrames 30fps 단일 컴포지션 렌더링
     hf_master = sc_dir / "hf_master.mp4"
     hf_proj = sc_dir / "hf_proj"
     if hf_proj.exists():
@@ -1822,7 +2003,7 @@ def render_section_njt(
 
     comp_id = f"purehf_sec{sec_idx+1:02d}"
     showcase_dir = C.ep_dir(ep) / "showcase"
-    html = _build_section_hf_html(comp_id, beats, explain_dir, unsplash_dir, showcase_dir=showcase_dir)
+    html = _build_section_hf_html(comp_id, beats, explain_dir, showcase_dir=showcase_dir)
     (hf_proj / "index.html").write_text(html, encoding="utf-8")
 
     hf_cli = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
@@ -1835,21 +2016,43 @@ def render_section_njt(
         creationflags=flags,
     )
 
-    # 정확한 seg_dur 길이·표준 H.264 Main yuv420p로 정규화 (멀티클립 concat 오차 0.000s!)
-    seg_out.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        "ffmpeg", "-y", "-v", "error",
-        "-i", str(hf_master),
-        "-vf", f"trim=0:{seg_dur:.4f},setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p",
-        "-c:v", "libx264", "-profile:v", "main", "-level", "4.1", "-pix_fmt", "yuv420p",
-        "-preset", "veryfast", "-crf", "18", "-r", "30",
-        str(seg_out),
-    ]
-    subprocess.run(cmd, check=True, creationflags=flags)
+    # 정확한 seg_dur 길이·표준 H.264 Main yuv420p로 정규화 (실촬영 컷은 여기서 얹음)
+    tmp_seg = sc_dir / "seg_tmp.mp4"
+    subprocess.run(_compose_cmd(hf_master, beats, seg_dur, sc_dir, tmp_seg), check=True, creationflags=flags)
+    tmp_seg.replace(seg_cache)
+    seg_out = Path(seg_out)
+    if seg_out.resolve() != seg_cache.resolve():
+        seg_out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(seg_cache, seg_out)
 
-    trans_sec = [float(b["t0"]) for b in beats[1:] if b["format"] in ("chapter_wipe", "kinetic_num", "data_chart")]
+    trans_sec = transition_times(plan)
     fmt_counts = {}
     for b in beats:
         fmt_counts[b["format"]] = fmt_counts.get(b["format"], 0) + 1
     log(f"[순수HF 섹션 {sec_idx+1}] 완료: {len(beats)}컷 ({fmt_counts}), {seg_dur:.2f}초")
     return seg_out, trans_sec, seg_dur
+
+
+def plan_stats(plans: list[dict]) -> dict:
+    beats = [b for p in plans for b in p.get("beats") or []]
+    fmts = [str(b.get("format") or "") for b in beats]
+    return {
+        "beats": len(beats),
+        "stock": sum(1 for b, f in zip(beats, fmts) if f.startswith("stock") or b.get("stock_img")),
+        "zoom": sum(1 for f in fmts if "zoom" in f),
+        "real_clip": fmts.count("real_clip"),
+        "real_photo": fmts.count("real_photo"),
+        "motion_diagram": fmts.count("motion_diagram"),
+        "real_assets": sorted({b["real_id"] for b in beats if b.get("real_id")}),
+    }
+
+
+def render_all(ep: str, section_timings: list[dict], log=print, on_progress=None) -> dict:
+    """모든 섹션을 차례로 렌더하고 실제 계획에서 센 집계를 돌려준다."""
+    plans = []
+    for i in range(len(section_timings)):
+        if on_progress:
+            on_progress(i + 1, len(section_timings))
+        render_section_njt(ep, i, section_timings, section_dir(ep, i) / "seg.mp4", log=log)
+        plans.append(C.read_json(section_dir(ep, i) / "plan.json", {}))
+    return plan_stats(plans)

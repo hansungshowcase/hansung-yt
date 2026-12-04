@@ -1,0 +1,217 @@
+[
+  {
+    "id": "clip_sliding_door_action",
+    "kind": "clip",
+    "file": "sdr_pool/IMG_0474_sdr.mp4",
+    "alt_files": [
+      "episodes/{ep}/work/sdr/*IMG_0474*_sdr.mp4"
+    ],
+    "in_sec": 0.8,
+    "out_sec": 5.8,
+    "subject": "sliding_door_action",
+    "product": "banchan_sliding",
+    "modes": [
+      "air_closed"
+    ],
+    "need_any": [
+      "미닫이",
+      "유리문"
+    ],
+    "label": "앞문형 미닫이 실물",
+    "provenance": "own_shoot",
+    "verified_by": "hermes_6876",
+    "verified_at": "2026-12-04"
+  },
+  {
+    "id": "clip_sliding_front_led",
+    "kind": "clip",
+    "file": "sdr_pool/IMG_0473_sdr.mp4",
+    "alt_files": [
+      "episodes/{ep}/work/sdr/*IMG_0473*_sdr.mp4"
+    ],
+    "in_sec": 4.5,
+    "out_sec": 7.8,
+    "subject": "sliding_front_led",
+    "product": "banchan_sliding",
+    "modes": [
+      "air_closed",
+      "happy_owner_closing"
+    ],
+    "need_any": [
+      "앞문형",
+      "미닫이",
+      "불 켜진 쇼케이스"
+    ],
+    "label": "앞문형 미닫이 실물 · 선반 조명 점등",
+    "provenance": "own_shoot",
+    "verified_by": "hermes_6876",
+    "verified_at": "2026-12-04"
+  },
+  {
+    "id": "clip_tape_height",
+    "kind": "clip",
+    "file": "sdr_pool/IMG_0475_sdr.mp4",
+    "alt_files": [
+      "episodes/{ep}/work/sdr/*IMG_0475*_sdr.mp4"
+    ],
+    "in_sec": 0.5,
+    "out_sec": 5.5,
+    "subject": "tape_height",
+    "product": "banchan_sliding",
+    "modes": [
+      "woodwork_measure",
+      "size_guide"
+    ],
+    "need_any": [
+      "줄자",
+      "재실"
+    ],
+    "label": "줄자로 높이 재기",
+    "provenance": "own_shoot",
+    "verified_by": "hermes_6876",
+    "verified_at": "2026-12-04"
+  },
+  {
+    "id": "clip_tape_depth",
+    "kind": "clip",
+    "file": "sdr_pool/IMG_0476_sdr.mp4",
+    "alt_files": [
+      "episodes/{ep}/work/sdr/*IMG_0476*_sdr.mp4"
+    ],
+    "in_sec": 3.8,
+    "out_sec": 7.2,
+    "subject": "tape_depth",
+    "product": "banchan_sliding",
+    "modes": [
+      "door_fit"
+    ],
+    "need_any": [
+      "앞뒤 깊이",
+      "깊이"
+    ],
+    "label": "앞뒤 깊이 재기",
+    "provenance": "own_shoot",
+    "verified_by": "hermes_6876",
+    "verified_at": "2026-12-04"
+  },
+  {
+    "id": "clip_tape_width",
+    "kind": "clip",
+    "file": "sdr_pool/IMG_0478_sdr.mp4",
+    "alt_files": [
+      "episodes/{ep}/work/sdr/*IMG_0478*_sdr.mp4"
+    ],
+    "in_sec": 2.0,
+    "out_sec": 6.2,
+    "subject": "tape_width",
+    "product": "banchan_sliding",
+    "modes": [
+      "woodwork_measure",
+      "door_fit"
+    ],
+    "need_any": [
+      "줄자",
+      "가로 길이"
+    ],
+    "label": "줄자로 가로 폭 재기",
+    "provenance": "own_shoot",
+    "verified_by": "hermes_6876",
+    "verified_at": "2026-12-04"
+  },
+  {
+    "id": "clip_plug_220v",
+    "kind": "clip",
+    "file": "sdr_pool/IMG_0480_sdr.mp4",
+    "alt_files": [
+      "episodes/{ep}/work/sdr/*IMG_0480*_sdr.mp4"
+    ],
+    "in_sec": 0.2,
+    "out_sec": 4.5,
+    "subject": "plug_220v",
+    "product": "banchan_sliding",
+    "modes": [
+      "heat_in"
+    ],
+    "need_any": [
+      "코드만 꽂",
+      "콘센트"
+    ],
+    "label": "220V 콘센트에 코드 꽂기",
+    "provenance": "own_shoot",
+    "verified_by": "hermes_6876",
+    "verified_at": "2026-12-04"
+  },
+  {
+    "id": "clip_shelf_led",
+    "kind": "clip",
+    "file": "sdr_pool/IMG_0483_sdr.mp4",
+    "alt_files": [
+      "episodes/{ep}/work/sdr/*IMG_0483*_sdr.mp4"
+    ],
+    "in_sec": 0.5,
+    "out_sec": 5.5,
+    "subject": "shelf_led",
+    "product": "banchan_sliding",
+    "modes": [
+      "led_shadow",
+      "showroom_test"
+    ],
+    "need_any": [
+      "선반 아래",
+      "엘이디",
+      "단별"
+    ],
+    "label": "선반 아래 LED 실물",
+    "provenance": "own_shoot",
+    "verified_by": "hermes_6876",
+    "verified_at": "2026-12-04"
+  },
+  {
+    "id": "photo_outdoor_unit_wall",
+    "kind": "photo",
+    "file": "approved/outdoor_unit_wall.jpg",
+    "alt_files": [],
+    "fit": "cover",
+    "subject": "outdoor_unit_wall",
+    "product": "common",
+    "modes": [
+      "heat_out"
+    ],
+    "need_any": [
+      "실외기",
+      "외치형",
+      "벽 밖"
+    ],
+    "label": "외치형 · 벽에 단 실외기",
+    "provenance": "approved_exception",
+    "credit": "- 실외기 사진(outdoor_unit_wall.jpg): Unsplash, Photo by Andrianto Cahyono Putro (https://unsplash.com/photos/an-air-conditioning-unit-mounted-on-a-wall-ItJsBJlf5Qw)",
+    "verified_by": "hermes_6876",
+    "verified_at": "2026-12-04",
+    "exclude_any": [
+      "사양에",
+      "배관비"
+    ]
+  },
+  {
+    "id": "photo_case_cutout",
+    "kind": "photo",
+    "file": "showcase/ep_case.png",
+    "alt_files": [
+      "episodes/{ep}/showcase/ep_case.png"
+    ],
+    "fit": "contain",
+    "subject": "case_cutout",
+    "product": "banchan_sliding",
+    "modes": [
+      "air_closed"
+    ],
+    "need_any": [
+      "앞문형",
+      "미닫이"
+    ],
+    "label": "앞문형 미닫이 실물",
+    "provenance": "own_shoot",
+    "verified_by": "hermes_6876",
+    "verified_at": "2026-12-04"
+  }
+]

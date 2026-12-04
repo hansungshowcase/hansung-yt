@@ -4,7 +4,7 @@
 - 2단계: 고른 핵심 구간대로 원본 영상을 깔끔하게 컷편집 (work/cuts/)
 - 3단계: 섹션별 분할 HeyGen TTS 요청(글자 한도 안전 + 섹션별 시간 측정 work/section_timing.json) + 무료 기간(2026-11-30) 이후 유료 모델 대표님 승인 게이트 + 대본 원문 글자 기준 SRT 자막 생성
 - 4단계: 아이폰 HDR(HLG, BT.2020 10비트) → SDR BT.709 색보정 + 정육 분홍 조명 과포화 미세 조정
-- 5단계: 대본 **화면** 메모에서 소재에 없는 보충 장면 검색어(work/unsplash.txt) 자동 추출 및 Unsplash 다운로드·출처 기록
+- 5단계: 대본 **화면** 메모에서 소재에 없는 보충 장면 검색어(work/unsplash.txt) 자동 추출 및 Unsplash 다운로드·출처 기록 (njt_detail 엔진은 건너뜀)
 - 6단계: 종이 콜라주 스톱모션(collage_scene.py). 자막 3~4줄이 한 장면, 크림·올리브 배경 교차, 실사 누끼 스티커 누적, 손그림 동그라미, 붓 와이프, 섹션 끝 대형 핵심어 (옛 다크 스튜디오는 meta 의 visual_engine="dalbee")
 - 7단계: 잔잔한 배경음 및 스티커·종이 효과음 준비 및 credits.txt 출처 기록
 - 8단계: 섹션별 내레이션 시간에 맞춘 전체 타임라인 합성(절대 72초로 잘리지 않고 6~8분 전체 길이 보장) + 세로 영상 좌우 검은 띠 없이 종이/스티커 배경 배치 + 배경음 믹싱 & loudnorm 음량 맞춤 + 한글 글씨체 하단 중앙 자막
@@ -1980,6 +1980,20 @@ def _ensure_bgm_and_sfx(ep, total_dur_sec, log):
     return bgm_p, sfx_p
 
 
+def _clean_njt_credits(ep, used_asset_ids):
+    """njt_detail 렌더 뒤 credits.txt 를 실제로 쓴 자산 기준으로 정리한다(음악·효과음·촬영 원본 줄은 유지)."""
+    cred_f = C.ep_dir(ep) / "credits.txt"
+    old = cred_f.read_text(encoding="utf-8", errors="replace") if cred_f.exists() else ""
+    manifest = {e["id"]: e for e in NJT.load_real_manifest(ep)}
+    add = [manifest[i]["credit"] for i in used_asset_ids if i in manifest and manifest[i].get("credit")]
+    managed = {e.get("credit") for e in manifest.values() if e.get("credit")}
+    keep = [ln for ln in old.splitlines()
+            if not ln.startswith(("- Unsplash 사진(", "- Pexels 사진(")) and ln not in managed]
+    new = ("\n".join(keep + add).strip() + "\n").lstrip()
+    if new != old:
+        C.atomic_write_text(cred_f, new)
+
+
 def _run_stage_impl(ep, num, log):
     w = C.work_dir(ep)
     ed = C.ep_dir(ep)
@@ -2260,6 +2274,9 @@ def _run_stage_impl(ep, num, log):
 
     # ---------------- 5단계: Pexels/Unsplash 이미지 보충 및 출처 기록 ----------------
     if num == 5:
+        if _visual_engine(ep) == "njt_detail":
+            log("njt_detail 엔진은 스톡 이미지를 쓰지 않습니다(대사와 1:1인 실물만 사용).")
+            return "스톡 이미지 미사용 — 건너뜀"
         uf = w / "unsplash.txt"
         out_dir = w / "unsplash"
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -2348,6 +2365,16 @@ def _run_stage_impl(ep, num, log):
             plan = _render_collage_section(ep, i, timings, sections, assets, log)
             scene_cnt += len(plan["scenes"])
         return f"종이 콜라주 스톱모션 장면 {scene_cnt}개 렌더 완료 (파트 {len(timings)}개 · 실물 누끼 {len(assets['show'])}종 · 사물 {len(assets['lex'])}종)"
+
+    if num == 6 and _visual_engine(ep) == "njt_detail":
+        timings = _load_or_estimate_section_timings(ep, sections)
+        stat = NJT.render_all(
+            ep, timings, log,
+            on_progress=lambda i, n: _update_stage(ep, 6, msg=f"모션 도해 렌더링 중 ({i}/{n} 파트)..."),
+        )
+        _clean_njt_credits(ep, stat.get("real_assets") or [])
+        return (f"모션 도해·실물 {stat['beats']}컷 렌더 완료 "
+                f"(스톡 {stat['stock']} · 확대 {stat['zoom']} · 실촬영 {stat['real_clip']}컷 · 실물 사진 {stat['real_photo']}컷)")
 
     if num == 6:
         stills, unsplash_imgs, hf_cli = _prepare_scene_render_context(ep)
@@ -2522,8 +2549,7 @@ def _render_single_section_assets(ep, sec, total_secs, stills, unsplash_imgs, hf
         sections = _parse_script_sections_full(E.read_script(ep))
         timings = _load_or_estimate_section_timings(ep, sections)
         idx = next((i for i, t in enumerate(timings) if int(t.get("section_idx", i)) == sidx), min(sidx, len(timings) - 1))
-        seg_out = w / "timeline" / f"seg_{idx+1:02d}_b1_njt.mp4"
-        NJT.render_section_njt(ep, idx, timings, seg_out, log=log)
+        NJT.render_section_njt(ep, idx, timings, NJT.section_dir(ep, idx) / "seg.mp4", log=log)
         return 0
     if _visual_engine(ep) == "collage":
         sections = _parse_script_sections_full(E.read_script(ep))
@@ -2681,12 +2707,13 @@ def _render_single_section_timeline_beats(ep, idx, st_item, section_timings, sec
     if _visual_engine(ep) == "njt_detail":
         seg_out = timeline_dir / f"seg_{idx+1:02d}_b1_njt.mp4"
         want = _section_seg_dur(idx, section_timings)
-        if not seg_out.exists() or abs(_probe_duration(seg_out) - want) > 0.15:
-            seg_out, sfx, want = NJT.render_section_njt(ep, idx, section_timings, seg_out, log=log)
+        cached = NJT.cached_segment(ep, idx)
+        if cached and abs(_probe_duration(cached[0]) - want) <= 0.15:
+            shutil.copy2(str(cached[0]), str(seg_out))
+            sfx = NJT.transition_times(cached[1])
+            log(f"[타임라인 {idx+1}/{len(section_timings)}] 6단계 세그먼트 재사용(엔진·자막 동일)")
         else:
-            plan_f = w / "njt_detail" / f"sec_{idx+1:02d}" / "plan.json"
-            plan = C.read_json(plan_f, {}) if plan_f.exists() else {}
-            sfx = [float(b["t0"]) for b in (plan.get("beats") or [])[1:] if b.get("kind") == "diagram"]
+            seg_out, sfx, want = NJT.render_section_njt(ep, idx, section_timings, seg_out, log=log)
         trans = [int(round((running_t + t) * 1000)) for t in sfx if running_t + t > 0.5]
         return [seg_out], trans, want
 
