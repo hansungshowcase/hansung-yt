@@ -147,6 +147,13 @@ const MD_R = {
     green:  [0.300, 0.360],
     white:  [0.780, 0.390],
     louver: [0.060, 0.750, 0.800, 0.920],
+    led: { ceil: [[0.072, 0.076], [0.817, 0.098]],      // 천장 1줄
+           s1:   [[0.110, 0.230], [0.813, 0.267]],      // 1단 선반 아래
+           s2:   [[0.107, 0.413], [0.813, 0.467]],      // 2단 선반 아래
+           pl:   [[0.064, 0.082], [0.064, 0.590]],      // 앞쪽 왼 기둥 세로
+           pr:   [[0.822, 0.104], [0.822, 0.640]] },    // 앞쪽 오른 기둥 세로
+    // 단 경계의 세로 위치 [u=0, u=앞유리 오른끝(0.832), u=1] — 0:천장 위, 1:1단 선반, 2:2단 선반, 3:바닥 아래
+    tierEdge: [[0, 0, 0], [0.222, 0.262, 0.222], [0.405, 0.468, 0.420], [1, 1, 1]],
   },
   open: {
     top:    [[0.295, 0.140], [0.980, 0.170]],
@@ -160,6 +167,9 @@ const MD_VR = {
   slide: Object.assign({}, MD_R.case, {
     side: MD_R.case.glass, tiers: [[0.085, 0.228], [0.240, 0.376], [0.388, 0.524]], tierU: [0.075, 0.920],
     ledV: 0.072, green: [0.220, 0.345], white: [0.775, 0.345],
+    led: { ceil: [[0.075, 0.072], [0.920, 0.072]], s1: [[0.075, 0.240], [0.920, 0.240]],
+           s2: [[0.075, 0.388], [0.920, 0.388]], pl: [[0.068, 0.060], [0.068, 0.685]], pr: [[0.927, 0.060], [0.927, 0.685]] },
+    tierEdge: [[0, 0, 0], [0.228, 0.228, 0.228], [0.376, 0.376, 0.376], [1, 1, 1]],
   }),
   open: Object.assign({}, MD_R.case, { top: [[0.060, 0.115], [0.935, 0.115]], bottom: [[0.060, 0.690], [0.935, 0.690]] }),
   ac: { fan: [0.340, 0.500], fanR: 0.23, port: [0.930, 0.600] },
@@ -355,6 +365,69 @@ const KELVIN_PANEL = {
 const KELVIN_COL = { k6500: '#DCEBFF', k4000: '#FFF4DC', k3000: '#FFD9A0' };
 const KELVIN_TINT = { k6500: '#BFD9FF', k4000: '#FFEFC8', k3000: '#FFC070' };
 
+// 큰 알약 배지: 글자 크기를 받아 높이를 맞춘다 (mdPill 은 34px 고정이라 따로 둔다)
+function mdPillBig(txt, col, w, size) {
+  const h = Math.round(size * 1.85);
+  mdBox(-w / 2, -h / 2, w, h, h / 2, col, null);
+  mdText(txt, 0, Math.round(size * 0.35), size, '#FFFFFF');
+}
+// 단 경계 i0 ~ i1 사이 영역의 경로만 만든다
+function mdTierBand(a, i0, i1) {
+  const E = a.R.tierEdge, t = E[i0], b = E[i1], ug = a.R.glass[1][0];
+  ctx.beginPath();
+  ctx.moveTo(a.px(0), a.py(t[0])); ctx.lineTo(a.px(ug), a.py(t[1])); ctx.lineTo(a.px(1), a.py(t[2]));
+  ctx.lineTo(a.px(1), a.py(b[2])); ctx.lineTo(a.px(ug), a.py(b[1])); ctx.lineTo(a.px(0), a.py(b[0]));
+  ctx.closePath();
+}
+// 유리 안쪽의 그 영역만 칠한다 (어두운 막·밝기 막 공용)
+function mdShade(a, i0, i1, rgb, alpha) {
+  if (alpha <= 0.001) return;
+  ctx.save(); mdClipGlass(a); mdTierBand(a, i0, i1);
+  ctx.fillStyle = 'rgba(' + rgb + ',' + clamp(alpha, 0, 1).toFixed(3) + ')'; ctx.fill(); ctx.restore();
+}
+// LED 한 줄: seg 의 첫 점에서 k(0~1)만큼 그린다. 굵은 호박색 빛 + 밝은 심
+function mdLedLine(a, seg, k) {
+  if (k <= 0.001) return;
+  const q = clamp(k, 0, 1), x0 = a.px(seg[0][0]), y0 = a.py(seg[0][1]);
+  const x1 = x0 + (a.px(seg[1][0]) - x0) * q, y1 = y0 + (a.py(seg[1][1]) - y0) * q;
+  ctx.save(); ctx.shadowColor = '#F59E0B'; ctx.shadowBlur = 22;
+  mdLine(x0, y0, x1, y1, 'rgba(251,191,36,0.60)', 16);
+  mdLine(x0, y0, x1, y1, '#FFF7C8', 9);
+  ctx.restore();
+}
+// 선반마다 + 양 기둥: 천장 → 1단 아래 → 2단 아래 → 양 기둥 순서로 step 초 간격 점등, 켜진 단부터 환해진다
+function mdLedAllOn(a, lt, t0, step) {
+  const L = a.R.led, keys = ['ceil', 's1', 's2'], ks = [];
+  for (let i = 0; i < 3; i++) {
+    ks[i] = easeOutCubic((lt - t0 - step * i) / 0.25);
+    mdShade(a, i, i + 1, '8,12,24', 0.45 * (1 - ks[i]));
+    mdShade(a, i, i + 1, '255,244,214', 0.16 * ks[i]);
+  }
+  for (let i = 0; i < 3; i++) mdLedLine(a, L[keys[i]], ks[i]);
+  const kp = easeOutCubic((lt - t0 - step * 3) / 0.30);
+  mdLedLine(a, L.pl, kp); mdLedLine(a, L.pr, kp);
+}
+// 천장 1줄만: 1단은 밝아지고 2·3단은 0.45 → 0.74 로 더 어두워진다
+function mdLedTopOnly(a, lt, t0) {
+  const k = easeOutCubic((lt - t0) / 0.25), s = easeOutCubic((lt - t0 - 0.15) / 0.40);
+  mdShade(a, 0, 1, '8,12,24', 0.45 * (1 - k));
+  mdShade(a, 1, 3, '8,12,24', 0.45 + 0.29 * s);
+  mdLedLine(a, a.R.led.ceil, k);
+}
+// 조명 위치 실물 비교 (data_chart · led_pos_compare): 왼쪽 천장 1줄, 오른쪽 선반마다 + 양 기둥
+function drawLedPosCompare(b, lt) {
+  const H = 550, w = H * MD_ASPECT.slide, y = 212;
+  const aL = mdAsset('slide', 540 - w / 2, y, H);
+  mdLedTopOnly(aL, lt, 0.10);
+  const aR = mdAsset('slide', 1380 - w / 2, y, H);
+  mdLedAllOn(aR, lt, 0.15, 0.15);
+  mdLine(960, 130, 960, 870, '#E2E8F0', 4);
+  mdSlide(lt, 0.00, 540, 148, 0, -18, () => mdPillBig('천장 1줄만 있는 경우', '#475569', 620, 52));
+  mdSlide(lt, 0.10, 1380, 148, 0, -18, () => mdPillBig('선반마다 · 양 기둥 LED', '#0D9488', 660, 52));
+  mdSlide(lt, 0.55, 540, 836, 0, 18, () => mdPillBig('윗단에 가려 아랫단 그늘', '#DC2626', 640, 48));
+  mdSlide(lt, 0.70, 1380, 836, 0, 18, () => mdPillBig('맨 아래 칸까지 환하게 비춤', '#0D9488', 720, 48));
+}
+
 // ─────── 모션 도해 22종 ───────
 function drawMotionKind(kind, b, lt) {
   const dur = Math.max(0.5, b.dur || 2.5);
@@ -533,20 +606,15 @@ function drawMotionKind(kind, b, lt) {
     });
   }
   else if (kind === 'led_shelves') {
-    const a = mdAsset('slide', 600, 200, 660), R = a.R, u0 = R.tierU[0], u1 = R.tierU[1];
-    for (let i = 0; i < 3; i++) {
-      const t = R.tiers[i], k = easeOutCubic((lt - 0.2 - 0.3 * i) / 0.4);
-      ctx.save(); mdQuad(R.glass, a); ctx.clip();
-      ctx.fillStyle = 'rgba(15,23,42,' + clamp(0.50 * (1 - k), 0, 1).toFixed(3) + ')';
-      ctx.fillRect(a.x, a.py(t[0]), a.w, a.py(t[1]) - a.py(t[0]));
-      ctx.restore();
-      if (k > 0) {
-        ctx.save(); ctx.shadowColor = '#F59E0B'; ctx.shadowBlur = 16;
-        mdLine(a.px(u0), a.py(t[0]), a.px(u0 + (u1 - u0) * k), a.py(t[0]), '#F59E0B', 10);
-        ctx.restore();
-      }
-    }
-    mdText('단별 LED 점등', 1540, 540, 46, '#B45309');
+    const H = 640, a = mdAsset('slide', 960 - H * MD_ASPECT.slide / 2, 120, H);   // x 659.2~1260.8, y 120~760
+    mdLedAllOn(a, lt, 0.05, 0.13);                       // 천장 0.05, 1단 아래 0.18, 2단 아래 0.31, 양 기둥 0.44~0.74
+    const ly = a.py(a.R.led.s2[0][1]), lx = a.px(a.R.led.s2[0][0]) - 8;      // 실물 기준 (715.6, 384.3)
+    const ry = a.py(0.370), rx = a.px(a.R.led.pr[0][0]) + 8;                 // 실물 기준 (1161.7, 356.8)
+    mdSlide(lt, 0.20, 0, 0, -40, 0, () => { mdLine(570, ly, lx, ly, '#B45309', 5); mdCircle(lx, ly, 9, '#B45309', null); });
+    mdSlide(lt, 0.20, 390, ly, -40, 0, () => mdPillBig('선반 아래 LED', '#B45309', 360, 44));
+    mdSlide(lt, 0.40, 0, 0, 40, 0, () => { mdLine(rx, ry, 1320, ry, '#B45309', 5); mdCircle(rx, ry, 9, '#B45309', null); });
+    mdSlide(lt, 0.40, 1530, ry, 40, 0, () => mdPillBig('양 기둥 세로 LED', '#B45309', 420, 44));
+    mdSlide(lt, 0.50, 960, 838, 0, 18, () => mdPillBig('맨 아래 칸까지 환하게', '#0D9488', 700, 56));
   }
   else if (kind === 'size_ruler') {
     const p = easeOutCubic(lt / dur * 1.1), len = 1400 * p;

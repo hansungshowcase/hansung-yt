@@ -225,6 +225,7 @@ MAX_REAL_SOURCE_USES = 2  # 실촬영 원본·실물 사진은 2회까지
 REAL_CLIP_MAX_RATIO = {"total": 0.08, "section": 0.15}
 ALLOWED_PROVENANCE = ("own_shoot", "own_mall", "approved_exception")
 PRODUCT_BY_CATEGORY = {"sliding_multideck": ("banchan_sliding", "common")}
+CHART_ASSETS = {"led_pos_compare": ("banchan_sliding.png",)}
 FORBIDDEN_REAL_DIRS = ("stock", "cutouts")
 
 
@@ -416,7 +417,7 @@ def _pick_data_chart_kind(cues_text: str, mode: str) -> str | None:
     if mode in ("light_3000", "fried_3000k"):
         return "kelvin_3000"
     if mode in ("led_shadow", "showroom_test"):
-        return "bar_led_brightness"
+        return "led_pos_compare"
     if mode in ("heat_in", "narrow_shop_ac", "summer_humidity"):
         return "gauge_heat_38c"
     if mode in ("air_open", "air_closed", "thermos_lid"):
@@ -919,6 +920,10 @@ def _build_section_hf_html(
             for fn in MOTION_ASSETS.get(b.get("motion_kind", ""), ()):
                 if fn not in img_map and (showcase_dir / fn).is_file():
                     img_map[fn] = _data_uri(showcase_dir / fn)
+        elif b["format"] == "data_chart" and showcase_dir:
+            for fn in CHART_ASSETS.get(b.get("chart_kind", ""), ()):
+                if fn not in img_map and (showcase_dir / fn).is_file():
+                    img_map[fn] = _data_uri(showcase_dir / fn)
         elif b["format"] == "real_photo":
             key = "real:" + b["real_id"]
             if key not in img_map:
@@ -1367,36 +1372,7 @@ function renderDataChart(b, lt) {{
     ctx.beginPath(); ctx.moveTo(1545, 375); ctx.lineTo(1545, 675); ctx.stroke();
     ctx.font = '800 32px "PT", sans-serif'; ctx.fillStyle = '#115E59'; ctx.fillText('유리문 차단 → 2~5℃ 내부 순환 ✓', 1370, 745);
   }}
-  else if (ck === 'bar_led_brightness') {{
-    // 3) 선반 1단·2단·3단 밝기 비교 막대그래프!
-    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
-    ctx.fillText('선반 칸별 조명 밝기 비교 (천장 1줄 vs 단별 LED)', W/2, 165);
-    const rows = [
-      {{ lbl: '1단 (맨 위)', v1: 0.95, v2: 0.98 }},
-      {{ lbl: '2단 (중간)',  v1: 0.52, v2: 0.96 }},
-      {{ lbl: '3단 (맨 아래)', v1: 0.28, v2: 0.95 }},
-    ];
-    const p = easeOutCubic(lt / 0.55);
-    ctx.textAlign = 'left';
-    for (let i = 0; i < 3; i++) {{
-      const r = rows[i], y = 290 + i * 175;
-      ctx.font = '900 34px "PT", sans-serif'; ctx.fillStyle = '#334155'; ctx.fillText(r.lbl, 210, y + 48);
-      // Top-only bar (gray/red)
-      const w1 = 440 * r.v1 * p;
-      ctx.fillStyle = i === 0 ? '#94A3B8' : '#EF4444';
-      ctx.beginPath(); ctx.roundRect(450, y, w1, 56, 12); ctx.fill();
-      ctx.font = '800 28px "PT", sans-serif'; ctx.fillStyle = '#64748B';
-      ctx.fillText('천장 1줄 ' + Math.round(r.v1*100) + '%', 460 + w1 + 14, y + 38);
-      // Per-shelf LED bar (bright teal/gold)
-      const w2 = 440 * r.v2 * p;
-      ctx.fillStyle = '#0D9488';
-      ctx.beginPath(); ctx.roundRect(1120, y, w2, 56, 12); ctx.fill();
-      if (p > 0.45) {{
-        ctx.fillStyle = '#FFFFFF'; ctx.font = '900 28px "PT", sans-serif';
-        ctx.fillText('선반별 LED ' + Math.round(r.v2*100) + '% ✓', 1145, y + 38);
-      }}
-    }}
-  }}
+  else if (ck === 'led_pos_compare') {{ drawLedPosCompare(b, lt); }}
   else if (ck === 'gauge_as_downtime') {{
     // 4) 한여름 고장 복구 시간 타임라인 막대 비교!
     ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';

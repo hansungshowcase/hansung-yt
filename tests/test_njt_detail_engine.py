@@ -26,7 +26,7 @@ EP = "ep_njttest"
 ENGINE_FILES = (ROOT / "webapp" / "hy" / "njt_detail_engine.py", ROOT / "webapp" / "hy" / "njt_motion_lib.py")
 ALLOWED = {"chapter_wipe", "kinetic_num", "data_chart", "split_vs", "diagram", "motion_diagram", "real_clip", "real_photo"}
 CHART_KINDS = ("bar_price_350_550", "bar_door_850_1100", "stack_total_cost", "gauge_heat_38c", "flow_airflow_vs",
-               "bar_led_brightness", "gauge_as_downtime", "flow_drain_paths", "roadmap_4steps", "bar_sizes_4_8")
+               "led_pos_compare", "gauge_as_downtime", "flow_drain_paths", "roadmap_4steps", "bar_sizes_4_8")
 
 # 브라우저 없이 컴포지션 스크립트를 돌리는 가짜 캔버스: 크기 변환 호출과 drawImage 크기만 기록한다.
 NODE_HARNESS = r"""
@@ -396,6 +396,74 @@ class NjtMotionAssetTest(_TempEpisode):
             self.skipTest("ep02 showcase 없음")
         for fn in self.FILES:
             self.assertTrue((folder / fn).is_file(), fn)
+
+
+class NjtLedCompareTest(_TempEpisode):
+    """#6926: 조명 위치 설명은 막대표 대신 좌우 실물 쇼케이스 비교 모션."""
+
+    OLD_KIND = "bar_led_" + "brightness"
+
+    def _real_image_html(self, beats):
+        from PIL import Image
+
+        folder = Path(tempfile.mkdtemp(prefix="njt_led_", dir=self.tmp))
+        Image.new("RGBA", (8, 8), (13, 148, 136, 255)).save(folder / "banchan_sliding.png")
+        return N._build_section_hf_html("t", beats, C.work_dir(EP) / "explain_cards", showcase_dir=folder)
+
+    @staticmethod
+    def _img_src(html):
+        return json.loads(re.search(r"const IMG_SRC = (\{.*?\});\r?\n", html, re.S).group(1))
+
+    @staticmethod
+    def _led_beats():
+        return [{"format": "data_chart", "mode": "led_shadow", "chart_kind": "led_pos_compare",
+                 "idx": 0, "dur": 3.231, "cue_offsets": [0, 1.837]},
+                {"format": "motion_diagram", "mode": "led_shadow", "motion_kind": "led_shelves",
+                 "motion_title": L.MOTION_TITLES["led_shelves"], "idx": 1, "dur": 1.636, "cue_offsets": [0]}]
+
+    def test_led_compare_replaces_bar_chart(self):
+        for f in ENGINE_FILES:
+            self.assertNotIn(self.OLD_KIND, f.read_text(encoding="utf-8"), f.name)
+        self.assertEqual(N._pick_data_chart_kind("", "led_shadow"), "led_pos_compare")
+        beats = self.plans[3]["beats"]
+        at = [n for n, b in enumerate(beats)
+              if b["format"] == "data_chart" and b.get("chart_kind") == "led_pos_compare"]
+        self.assertEqual(len(at), 1)
+        # 고정 자료의 자막 나눔은 실제 ep02 와 달라 이 컷이 '천장에만 불이 하나' 대목에 온다
+        self.assertIn("천장에만 불이 하나", " ".join(beats[at[0]]["cues"]))
+        self.assertTrue(any(b.get("motion_kind") == "led_shelves" for b in beats[at[0] + 1:]))
+
+    def test_chart_asset_injected(self):
+        self.assertEqual(N.CHART_ASSETS, {"led_pos_compare": ("banchan_sliding.png",)})
+        chart = self._led_beats()[:1]
+        self.assertIn("banchan_sliding.png", self._img_src(self._real_image_html(chart)))
+        self.assertNotIn("banchan_sliding.png", self._img_src(self.html(chart)))
+
+    def test_led_cuts_runtime_with_real_image(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node 없음")
+        harness = self.tmp / "harness_led.js"
+        harness.write_text(NODE_HARNESS, encoding="utf-8")
+        page = self.tmp / "page_led.html"
+        page.write_text(self._real_image_html(self._led_beats()), encoding="utf-8")
+        r = subprocess.run([node, str(harness), str(page)], capture_output=True, text=True, encoding="utf-8",
+                           timeout=90, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+        out = json.loads(r.stdout)
+        self.assertEqual(out["beats"], 2)
+        self.assertEqual(out["banned"], [])
+        self.assertEqual(out["varying"], [])
+        self.assertEqual(out["nonfinite"], [])
+        self.assertGreaterEqual(out["images"], 2)
+        compare = re.search(r"function drawLedPosCompare\(b, lt\) \{(.*?)\n\}", L.MOTION_JS, re.S).group(1)
+        shelves = re.search(r"kind === 'led_shelves'\) \{(.*?)\n  \}", L.MOTION_JS, re.S).group(1)
+        for body, count in ((compare, 4), (shelves, 3)):
+            self.assertNotIn("%", body)
+            self.assertNotIn("mdPill(", body)
+            sizes = [int(v) for v in re.findall(r"mdPillBig\([^()]*,\s*(\d+)\)", body)]
+            self.assertEqual(len(sizes), count)
+            self.assertGreaterEqual(min(sizes), 44)
 
 
 class NjtStagesTest(_TempEpisode):
