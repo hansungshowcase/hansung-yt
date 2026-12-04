@@ -28,23 +28,31 @@ from pathlib import Path
 from . import common as C
 
 DIAGRAM_SPECS = {
+    "banchan_shop_open": ("exp_banchan_shop_open.png", "반찬가게 · 밀키트 매장 창업 준비", "#0D9488"),
     "cost_trap": ("exp_cost_trap.png", "350만 원 본체값 vs 실제 누적 총액", "#DC2626"),
     "air_open": ("exp_air_open.png", "오픈형 · 에어커튼 냉기 유출", "#DC2626"),
     "rollscreen_breaker": ("exp_rollscreen_breaker.png", "오픈형 필수 · 롤스크린 & 차단기", "#D97706"),
     "air_closed": ("exp_air_closed.png", "앞문형 미닫이 · 유리문 냉기 밀폐", "#0D9488"),
     "rear_service": ("exp_rear_service.png", "앞문형 vs 뒷문형 · 매장 동선 비교", "#0D9488"),
+    "woodwork_measure": ("exp_woodwork_measure.png", "인테리어 목공 전 벽면 공간 확보", "#0284C7"),
     "size_guide": ("exp_size_guide.png", "기성 규격 · 4~8자(1200~2400mm)", "#0284C7"),
     "door_fit": ("exp_door_fit.png", "출입구 폭(850mm) vs 본체 깊이 체크", "#DC2626"),
-    "light_6500": ("exp_light_compare.png", "6500K 주광색 · 밀키트·샐러드·해물", "#0284C7"),
-    "light_4000": ("exp_light_compare.png", "4000K 주백색 · 종합 반찬가게 표준", "#0D9488"),
-    "light_3000": ("exp_light_compare.png", "3000K 전구색 · 전·튀김·구이 윤기", "#D97706"),
+    "light_6500": ("exp_light_compare.png", "6500K 주광색 · 색온도 비교", "#0284C7"),
+    "mealkit_6500k": ("exp_mealkit_6500k.png", "6500K 주광색 · 밀키트·샐러드·해물", "#0284C7"),
+    "light_4000": ("exp_light_compare.png", "4000K 주백색 · 색온도 표준 비교", "#0D9488"),
+    "korean_banchan_4000k": ("exp_korean_banchan_4000k.png", "4000K 주백색 · 나물·김치·종합반찬", "#0D9488"),
+    "light_3000": ("exp_light_compare.png", "3000K 전구색 · 색온도 비교", "#D97706"),
+    "fried_3000k": ("exp_fried_3000k.png", "3000K 전구색 · 모둠전·튀김·구이 윤기", "#D97706"),
     "led_shadow": ("exp_led_shadow.png", "천장 1줄 그늘 vs 선반별·세로 LED", "#0D9488"),
     "heat_in": ("exp_heat_inout.png", "내치형 · 실내 열기·소음 & 이격거리", "#DC2626"),
     "heat_out": ("exp_heat_inout.png", "외치형 · 실외기 배관 외부 배출", "#0D9488"),
     "drain_compare": ("exp_drain_compare.png", "배수 방식 · 자동증발 vs 바닥 직배수", "#0284C7"),
+    "hidden_fees_truck": ("exp_hidden_fees_truck.png", "현장 추가비용 · 운송·안착·배관비", "#DC2626"),
     "quote_check": ("exp_quote_check.png", "견적서 필수 5항목 · 최종 총액 비교", "#0D9488"),
     "summer_as": ("exp_summer_as.png", "한여름 폭염 고장 대비 · 당일 AS망", "#DC2626"),
+    "compressor_warranty": ("exp_compressor_warranty.png", "콤프레셔 1년 무상 보증 & 국산 호환 부품", "#0D9488"),
     "checklist_final": ("exp_checklist_final.png", "반찬쇼케이스 구매 4대 핵심 기준", "#0D9488"),
+    "happy_owner_closing": ("exp_happy_owner_closing.png", "오래 사랑받는 든든한 반찬가게 응원", "#0D9488"),
 }
 
 # 섹션별 챕터 전환 카드 (POINT 01 ~ 04 + 핵심 정리)
@@ -58,23 +66,31 @@ CHAPTER_CARDS = {
 
 # 50/50 좌우 분할 화면(split_vs)용 주제별 핵심 요약 불릿 (잘린 자막 조각 대신 깔끔한 에디토리얼 문구!)
 SPLIT_BULLETS = {
+    "banchan_shop_open": ["반찬가게·밀키트 창업 필수 장비", "견적 2~3곳 비교 시 가격 천차만별", "눈에 안 보이는 핵심 사양부터 체크"],
     "cost_trap": ["사진은 똑같은 6자 진열장", "본체값만 싸게 부르는 견적 주의", "전기세·수리비 누적 시 총액 역전"],
     "air_open": ["앞유리 없는 찬 바람막 방식", "맞바람·에어컨 닿으면 냉기 유출", "전기 소모 ↑ · 마감 롤스크린 필수"],
     "rollscreen_breaker": ["영업 마감 후 롤스크린 덮개 필수", "전용 전기 차단기 용량 사전 확인", "오픈형 추가 유지·설비 비용 체크"],
     "air_closed": ["유리문이 보온병처럼 냉기 밀폐", "2~5℃ 냉장 온도 안정적 유지", "10~15평·바람 닿는 자리 강력 추천"],
     "rear_service": ["매장 평수·손님 동선 먼저 체크", "앞문형 셀프 vs 뒷문형 직원 보충", "동선에 맞아야 회전율·효율 상승"],
+    "woodwork_measure": ["인테리어 목공 전 기본 치수 확보", "벽 세우기 전 기성 폭 미리 비우기", "주문제작비 100만 원·제작기간 절약"],
     "size_guide": ["1자 ≈ 30cm (목공 전 치수 확보)", "작은 코너 4~5자 · 주력 6~7자", "기성 규격 맞추면 100만 원 절감"],
     "door_fit": ["가로 길이만 재면 현장 낭패!", "상가 출입문 850~900mm 사전 대조", "유리 분해·사다리차 추가비용 예방"],
     "light_6500": ["6000~6500K 시원한 하얀 주광색", "밀키트·샐러드·해물·젓갈 추천", "나물·전·조림엔 창백해 보일 수 있음"],
+    "mealkit_6500k": ["투명 용기·실링팩 위생감 극대화", "샐러드·해물·젓갈·포장김치 최적", "셀프 픽업 밀키트 매장 강력 추천"],
     "light_4000": ["4000K 맑은 낮 햇살 주백색 표준", "나물·김치·조림·국류 색감 왜곡 0%", "집에 가서 열어도 같은 신선한 색감"],
+    "korean_banchan_4000k": ["초록 시금치·빨간 김치 원색 보존", "수십 가지 반찬 동시 진열 최적", "동네 종합 반찬가게 가장 무난한 표준"],
     "light_3000": ["2700~3000K 따뜻한 노란 전구색", "모둠전·튀김·생선구이 윤기 극대화", "초록 나물·백김치는 누렇게 보임 주의"],
+    "fried_3000k": ["노릇한 구움색·기름 윤기 살림", "모둠전·돈가스·생선구이·족발 추천", "즉석 조리·백화점 델리풍 코너 최적"],
     "led_shadow": ["천장 LED 1줄 → 아랫단 어두운 그늘", "선반별·앞기둥 세로 LED 배치 확인", "전시장에서 직접 불 켜고 구매 필수"],
     "heat_in": ["코드만 꽂아 간편·배관 공사비 0원", "뜨거운 바람·소음 실내 그대로 방출", "뒷벽·천장 15~20cm 이격·통풍 필수"],
     "heat_out": ["실외기 벽 밖 배출 → 실내 쾌적", "과열 고장 감소 · 10~15평 매장 추천", "벽 타공·배관비 30~70만 원 사전 확인"],
     "drain_compare": ["설비 전 배수 방식 사전 확인 필수", "자동 증발접시 vs 바닥 배수구 연결", "완성된 매장 바닥 다시 깨는 일 예방"],
+    "hidden_fees_truck": ["부가세 10% 별도 견적 주의", "트럭 운송비 + 매장 안착 인건비", "외치형 벽 타공·배관비까지 합산 필수"],
     "quote_check": ["본체값만 보면 현장에서 총액 역전", "부가세 10% + 운송비 + 안착비 + 배관비", "반드시 최종 안착 총액으로 비교!"],
     "summer_as": ["고장은 꼭 7·8월 폭염 주말에 발생", "1년 무상 보증(콤프레셔·출장비) 확인", "당일·익일 AS망 & 국산 호환 부품"],
+    "compressor_warranty": ["핵심 모터(콤프레셔) 1년 무상 보증", "폭염 당일·익일 출장 수리망 확인", "동네 기사도 고치는 국산 호환 부품"],
     "checklist_final": ["① 앞문형 미닫이 & 기성 규격", "② 반찬별 조명 색온도 & 단별 LED", "③ 외치형·배수 & ④ 총액·여름 AS"],
+    "happy_owner_closing": ["소중한 창업 자금 헛되이 새지 않게", "환한 쇼케이스에 정성스런 반찬 가득", "오래 사랑받는 든든한 일터 응원!"],
 }
 
 # 안전한 비정육 푸드/매장 B-roll (음식·매장 주제에만 엄격 제한!)
@@ -110,6 +126,10 @@ def _parse_srt(srt_path: Path) -> list[dict]:
 
 def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
     t = text.replace(" ", "")
+    if any(k in t for k in ("반찬가게나밀키트", "준비하면서쇼케이스")):
+        return "banchan_shop_open"
+    if any(k in t for k in ("웃으며첫손님", "오래사랑받는", "든든한일터", "응원할게요", "오픈하는날환하게")):
+        return "happy_owner_closing"
     if any(k in t for k in ("롤스크린", "차단기", "마감후덮")):
         return "rollscreen_breaker"
     if any(k in t for k in ("앞문형", "미닫이", "보온병", "유리문이", "냉기를가둬", "2도에서5도", "2도~5도", "앞문미닫이")):
@@ -118,13 +138,21 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "air_open"
     if any(k in t for k in ("출입문폭", "850", "900밀리", "앞뒤깊이", "유리를분해", "사다리차", "문폭을미리")):
         return "door_fit"
-    if any(k in t for k in ("네다섯자", "여섯자에서", "여덟자", "1200", "1500", "2100", "2400", "기본규격", "기본치수", "기성규격", "한자가약", "목공전", "주문제작보다")):
+    if any(k in t for k in ("목공전", "벽세우기전", "주문제작보다")):
+        return "woodwork_measure"
+    if any(k in t for k in ("네다섯자", "여섯자에서", "여덟자", "1200", "1500", "2100", "2400", "기본규격", "기본치수", "기성규격", "한자가약")):
         return "size_guide"
-    if any(k in t for k in ("주광색", "6000", "6500", "형광등", "실링팩", "셀프픽업", "창백하고")):
+    if any(k in t for k in ("투명용기", "실링팩", "샐러드", "해물", "젓갈", "셀프픽업")):
+        return "mealkit_6500k"
+    if any(k in t for k in ("주광색", "6000", "6500", "형광등", "창백하고")):
         return "light_6500"
-    if any(k in t for k in ("주백색", "4000", "아이보리", "낮햇살", "종합반찬", "시금치", "무생채", "원래색감")):
+    if any(k in t for k in ("시금치", "무생채", "간장조림", "수십가지반찬", "뚜껑을열었을")):
+        return "korean_banchan_4000k"
+    if any(k in t for k in ("주백색", "4000", "아이보리", "낮햇살", "종합반찬", "원래색감")):
         return "light_4000"
-    if any(k in t for k in ("전구색", "2700", "3000", "백열등", "모둠전", "생선구이", "돈가스", "튀김", "족발", "강정", "구움색", "델리풍", "백김치", "연두부")):
+    if any(k in t for k in ("모둠전", "생선구이", "돈가스", "튀김", "족발", "강정", "구움색", "델리풍")):
+        return "fried_3000k"
+    if any(k in t for k in ("전구색", "2700", "3000", "백열등", "백김치", "연두부")):
         return "light_3000"
     if any(k in t for k in ("천장에만", "아랫단이", "선반아래", "양기둥", "세로로", "엘이디", "그늘없이", "단별")):
         return "led_shadow"
@@ -134,8 +162,12 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "heat_out"
     if any(k in t for k in ("내치형", "본체위나", "코드만꽂", "뜨거운바람", "모터소리", "에어컨을틀어도", "15에서20", "통풍구", "과열을막", "뜨거운열기")):
         return "heat_in"
-    if any(k in t for k in ("폭염", "7월", "8월", "콤프레셔", "무상보증", "출장비", "수리망", "국산호환", "냉동기사", "한여름고장", "한여름에어디서", "장마철")):
+    if any(k in t for k in ("콤프레셔", "무상보증", "국산호환", "냉동기사", "보증끝난")):
+        return "compressor_warranty"
+    if any(k in t for k in ("폭염", "7월", "8월", "출장비", "수리망", "한여름고장", "한여름에어디서", "장마철")):
         return "summer_as"
+    if any(k in t for k in ("트럭운송비", "운송비와", "인건비", "배관비가현장", "줄줄이붙어")):
+        return "hidden_fees_truck"
     if any(k in t for k in ("부가세", "운송비", "안착비", "배관비", "최종총액", "총액으로", "총액계산", "견적서", "본체기계값", "본체값")):
         return "quote_check"
     if any(k in t for k in ("350만원", "550만원", "백만원이상", "전기세와수리비", "돈새는구멍", "돈아껴")):
@@ -147,8 +179,8 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
     if prev_mode:
         return prev_mode
     defaults = {
-        0: "cost_trap", 1: "checklist_final", 2: "air_open", 3: "light_4000",
-        4: "heat_in", 5: "quote_check", 6: "checklist_final", 7: "checklist_final", 8: "rear_service",
+        0: "banchan_shop_open", 1: "checklist_final", 2: "air_open", 3: "light_4000",
+        4: "heat_in", 5: "quote_check", 6: "checklist_final", 7: "checklist_final", 8: "happy_owner_closing",
     }
     return defaults.get(sec_idx, "checklist_final")
 
@@ -325,6 +357,9 @@ def build_section_plan(
     used_full_diagrams = set()
     used_charts = set()
     fmt_use_count = {}
+    # 공장 스텐 쇼케이스 실사 상한: 짧은 섹션 최대 1컷, 긴 섹션 최대 2컷 (전체 7.2분 중 ~7~8%만!)
+    max_real_in_sec = 2 if seg_dur >= 45.0 else 1
+    real_used_in_sec = 0
 
     def _tone_of(fmt: str) -> str:
         # 전 포맷 통일된 밝은 에디토리얼 톤 — 대신 시각 유형(graphic / diagram / photo)으로 리듬 교차!
@@ -341,25 +376,26 @@ def build_section_plan(
         kin = _extract_kinetic_payload(raw_cues, b["t0"])
         chart_kind = _pick_data_chart_kind(joined_txt, mode)
 
-        # 8-포맷 지능형 선택 (절대 같은 포맷 연속 X, 최소 사용 포맷 우선 순환, 밝기/색감 톤 교차!)
+        # 8-포맷 지능형 선택 (절대 같은 포맷 연속 X, 스텐 실사 최소화, 22종 전용 일러스트 극대화!)
         fmt = None
 
-        # 1) 섹션 첫 컷: 주요 챕터는 다크 챕터 전환 와이프 카드!
+        # 1) 섹션 첫 컷: 주요 챕터는 밝은 챕터 전환 카드!
         if i == 0 and sec_idx in CHAPTER_CARDS:
             fmt = "chapter_wipe"
             cc = CHAPTER_CARDS[sec_idx]
             b["chapter_tag"] = cc[0]
             b["chapter_title"] = cc[1]
             b["accent"] = cc[2]
-        # 2) 인트로 첫 컷: 생생한 푸드 B-roll 훅!
-        elif i == 0 and sec_idx == 0 and stock_avail:
-            fmt = "stock_broll"
-        # 3) 명확한 차트/비교 데이터가 있고 아직 안 쓴 차트며 직전이 차트가 아니면 -> Vox 데이터 차트!
+        # 2) 인트로 첫 컷: 반찬가게 오픈 전용 일러스트!
+        elif i == 0 and sec_idx == 0:
+            fmt = "diagram"
+            used_full_diagrams.add(mode)
+        # 3) 명확한 차트/비교 데이터가 있고 아직 안 쓴 차트며 직전이 차트가 아니면 -> 밝은 Vox 데이터 차트!
         elif chart_kind and chart_kind not in used_charts and last_fmt != "data_chart":
             fmt = "data_chart"
             b["chart_kind"] = chart_kind
             used_charts.add(chart_kind)
-        # 4) 강조 숫자가 있고 직전이 다크 숫자 카드가 아니면 -> 다크 차콜 키네틱 숫자 카운터!
+        # 4) 강조 숫자가 있고 직전이 숫자 카드가 아니면 -> 밝은 키네틱 숫자 카운터!
         elif kin and last_fmt not in ("kinetic_num", "chapter_wipe"):
             fmt = "kinetic_num"
             b["kinetic"] = kin
@@ -367,18 +403,20 @@ def build_section_plan(
         elif mode not in used_full_diagrams and last_tone != "cream":
             fmt = "diagram"
             used_full_diagrams.add(mode)
-        # 6) 그 외: 직전 톤을 피하고, 아직 적게 쓴 포맷을 우선 선택해 8포맷 골고루 순환!
+        # 6) 그 외: 직전 톤 피하고, 스텐 실사는 섹션당 상한(1~2컷) 이내로 엄격 제한!
         else:
             if last_tone == "cream":
-                pool = ["real_showcase", "split_vs", "stock_broll", "kinetic_num", "data_chart"]
+                pool = ["split_vs", "stock_broll", "real_showcase", "kinetic_num", "data_chart"]
             elif last_tone == "graphic":
-                pool = ["real_showcase", "diagram_zoom", "stock_broll", "diagram"]
+                pool = ["diagram", "diagram_zoom", "stock_broll", "real_showcase"]
             else:  # photo
                 pool = ["diagram", "split_vs", "diagram_zoom", "kinetic_num", "data_chart"]
 
             valid = []
             for cand in pool:
                 if cand == last_fmt:
+                    continue
+                if cand == "real_showcase" and real_used_in_sec >= max_real_in_sec:
                     continue
                 if cand == "stock_broll" and (not stock_avail or mode not in STOCK_ALLOWED_MODES):
                     continue
@@ -388,12 +426,13 @@ def build_section_plan(
                     continue
                 valid.append(cand)
             if valid:
-                # 가장 적게 쓴 포맷을 우선 선택 (동률이면 (i+sec_idx) 로테이션)
                 valid.sort(key=lambda c: (fmt_use_count.get(c, 0), (pool.index(c) + i + sec_idx) % len(pool)))
                 fmt = valid[0]
             else:
-                fmt = "real_showcase" if last_fmt != "real_showcase" else "diagram_zoom"
+                fmt = "split_vs" if last_fmt != "split_vs" else "diagram_zoom"
 
+        if fmt == "real_showcase":
+            real_used_in_sec += 1
         fmt_use_count[fmt] = fmt_use_count.get(fmt, 0) + 1
 
         # 선택된 포맷별 메타 데이터 채우기
@@ -419,28 +458,28 @@ def build_section_plan(
             stock_cursor += 1
             b["stock_img"] = sf
             b["stock_tag"] = b["label"].split("·")[0].strip()
-        elif fmt in ("real_showcase", "split_vs"):
+        elif fmt == "real_showcase":
             clip = sdr_pool[sdr_cursor % len(sdr_pool)]
             max_ss = max(0.0, clip["dur"] - b["dur"] - 0.1)
             ss = round(((sdr_cursor * 1.35) % max(0.01, max_ss)), 2) if max_ss > 0.35 else 0.0
             b["sdr_path"] = str(clip["path"])
             b["sdr_name"] = clip["name"]
             b["sdr_ss"] = ss
-            b["sdr_zoom"] = 1.0 + (sdr_cursor % 3) * 0.09  # 앵글 변주 (1.0x, 1.09x, 1.18x)
+            b["sdr_zoom"] = 1.0 + (sdr_cursor % 3) * 0.09
             sdr_cursor += 1
-            if fmt == "split_vs":
-                # 우측 다크 패널에 자막 큐 발화 시점에 맞춰 팝인할 깔끔한 주제별 에디토리얼 불릿 3개!
-                b["split_title"] = b["label"].split("·")[0].strip()
-                bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
-                n_items = min(3, len(bullets))
-                offs = b["cue_offsets"]
-                b["split_items"] = [
-                    {
-                        "t": offs[k] if k < len(offs) else round(k * (b["dur"] / max(1, n_items)) * 0.72, 3),
-                        "txt": bullets[k],
-                    }
-                    for k in range(n_items)
-                ]
+        elif fmt == "split_vs":
+            # 좌측: 중복 스텐 실사 대신 주제별 전용 에디토리얼 일러스트 / 우측: 깔끔한 3줄 핵심 카드!
+            b["split_title"] = b["label"].split("·")[0].strip()
+            bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
+            n_items = min(3, len(bullets))
+            offs = b["cue_offsets"]
+            b["split_items"] = [
+                {
+                    "t": offs[k] if k < len(offs) else round(k * (b["dur"] / max(1, n_items)) * 0.72, 3),
+                    "txt": bullets[k],
+                }
+                for k in range(n_items)
+            ]
 
         if fmt == "diagram":
             used_full_diagrams.add(mode)
@@ -471,7 +510,7 @@ def _build_section_hf_html(
     단일 30fps HyperFrames HTML5 Canvas 프로젝트로 일괄 컴파일한다."""
     img_map = {}
     for b in hf_beats:
-        if b["format"] in ("diagram", "diagram_zoom"):
+        if b["format"] in ("diagram", "diagram_zoom", "split_vs"):
             fn = b["img"]
             if fn not in img_map and (explain_dir / fn).exists():
                 img_map[fn] = _data_uri(explain_dir / fn)
@@ -861,16 +900,36 @@ function renderDataChart(b, lt) {{
   ctx.textAlign = 'left';
 }}
 
-// ─────── FORMAT D: BRIGHT 50/50 SPLIT SCREEN RIGHT PANEL (밝은 크림 패널 + 깔끔한 화이트 카드!) ───────
+// ─────── FORMAT D: BRIGHT 50/50 EDITORIAL SPLIT (좌: 전용 일러스트 액자 / 우: 큐 싱크 핵심 요약 카드!) ───────
 function renderSplitRight(b, lt) {{
   ctx.fillStyle = '#FAF7F0'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#FAF7F0'; ctx.fillRect(960, 0, 960, H);
   const accent = b.accent || '#0D9488';
-  ctx.fillStyle = accent; ctx.fillRect(956, 0, 8, H);
 
-  ctx.fillStyle = accent; ctx.fillRect(1035, 134, 10, 46);
+  // 좌측: 깔끔한 화이트 액자 안에 주제별 전용 일러스트 배치 (중복 공장 스텐 영상 0%!)
+  const im = IMGS[b.img];
+  ctx.save();
+  ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 10;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath(); ctx.roundRect(68, 130, 840, 740, 28); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(68, 130, 840, 740, 28); ctx.clip();
+  ctx.fillStyle = '#FAF7F0'; ctx.fillRect(68, 130, 840, 740);
+  if (im && im.naturalWidth) {{
+    const z = 1.02 + 0.06 * easeOutCubic(lt / Math.max(0.5, b.dur || 2.5));
+    const iw = im.naturalWidth, ih = im.naturalHeight;
+    const scale = Math.min(820 / iw, 720 / ih) * z;
+    const dw = iw * scale, dh = ih * scale;
+    ctx.drawImage(im, 68 + (840 - dw)/2, 130 + (740 - dh)/2, dw, dh);
+  }}
+  ctx.restore();
+  ctx.strokeStyle = '#E2DDD2'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(68, 130, 840, 740, 28); ctx.stroke();
+
+  // 우측: 제목 + 큐 발화 타이밍 정확 팝인 화이트 요약 카드 3장
+  ctx.fillStyle = accent; ctx.fillRect(985, 144, 10, 46);
   ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
-  ctx.fillText(b.split_title || b.label || '', 1062, 174);
+  ctx.fillText(b.split_title || b.label || '', 1012, 184);
 
   const items = b.split_items || [];
   const cols = [accent, '#0284C7', '#D97706'];
@@ -878,14 +937,14 @@ function renderSplitRight(b, lt) {{
     const it = items[i];
     const sp = easeOutBack((lt - Math.max(0, it.t)) / 0.28);
     if (sp <= 0.01) continue;
-    const yy = 325 + i * 175;
-    ctx.save(); ctx.translate(1440, yy); ctx.scale(sp, sp);
+    const yy = 335 + i * 175;
+    ctx.save(); ctx.translate(1415, yy); ctx.scale(sp, sp);
     ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
     ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath(); ctx.roundRect(-395, -56, 790, 112, 22); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-430, -56, 860, 112, 22); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.fillStyle = cols[i % cols.length];
-    ctx.beginPath(); ctx.roundRect(-395, -56, 14, 112, [22,0,0,22]); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-430, -56, 14, 112, [22,0,0,22]); ctx.fill();
     ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#0F172A'; ctx.textAlign = 'center';
     ctx.fillText(it.txt, 10, 14);
     ctx.restore();
@@ -1226,7 +1285,7 @@ def render_section_njt(
 
     real_input_map = {}
     for b in beats:
-        if b["format"] in ("real_showcase", "split_vs"):
+        if b["format"] == "real_showcase":
             p_str = b["sdr_path"]
             if p_str not in real_input_map:
                 real_input_map[p_str] = next_in_idx
@@ -1249,20 +1308,6 @@ def render_section_njt(
                 f"scale={sw}:{sh}:force_original_aspect_ratio=increase,crop=1920:1080,"
                 f"fps=30,setsar=1,format=yuv420p[v{i}]"
             )
-        elif fmt == "split_vs":
-            s0 = hf_cursor
-            s1 = hf_cursor + d
-            hf_cursor += d
-            in_idx = real_input_map[b["sdr_path"]]
-            ss = float(b.get("sdr_ss", 0.0))
-            fc_parts.append(
-                f"[{hf_in_idx}:v]trim=start={s0:.4f}:end={s1:.4f},setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p[bg{i}]"
-            )
-            fc_parts.append(
-                f"[{in_idx}:v]trim=start={ss:.3f}:duration={d:.4f},setpts=PTS-STARTPTS,"
-                f"scale=960:1080:force_original_aspect_ratio=increase,crop=960:1080,fps=30,setsar=1,format=yuv420p[rv{i}]"
-            )
-            fc_parts.append(f"[bg{i}][rv{i}]overlay=0:0:shortest=1,setsar=1,format=yuv420p[v{i}]")
         else:
             s0 = hf_cursor
             s1 = hf_cursor + d
