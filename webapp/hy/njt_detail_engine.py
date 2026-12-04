@@ -151,13 +151,33 @@ SPLIT_BULLETS = {
     "happy_owner_closing": ["소중한 창업 자금 헛되이 새지 않게", "오래 사랑받는 든든한 일터 응원!"],
 }
 
-# 안전한 비정육 푸드/매장 B-roll (음식·매장 주제에만 엄격 제한!)
-SAFE_STOCK_FILES = [
-    "fresh_salad_meal_kit_retail_di_IlJeeoxm5JA.jpg",
-    "warm_cool_led_retail_food_show_9zoKO4ltZv0.jpg",
-    "commercial_stainless_refrigera_hG85jQJq-tw.jpg",
-]
-STOCK_ALLOWED_MODES = {"light_6500", "light_4000", "light_3000", "rear_service"}
+# 시각 검수 통과한 밝은 Unsplash 실사 사진 11종 (어두운 사진·육류 사진 0%, 주제별 1:1 매칭, 전체 최대 2회 제한!)
+STOCK_BY_MODE = {
+    "banchan_shop_open": "sb_shop_open.jpg",
+    "happy_owner_closing": "sb_shop_open.jpg",
+    "rollscreen_breaker": "sb_elec_panel.jpg",
+    "elec_bill_shock": "sb_elec_panel.jpg",
+    "air_open": "sb_open_fridge.jpg",
+    "woodwork_measure": "sb_wood_measure.jpg",
+    "size_guide": "sb_wood_measure.jpg",
+    "mealkit_6500k": "sb_salad_mealkit.jpg",
+    "light_6500": "sb_salad_mealkit.jpg",
+    "korean_banchan_4000k": "sb_korean_banchan.jpg",
+    "light_4000": "sb_korean_banchan.jpg",
+    "home_unbox_color": "sb_korean_banchan.jpg",
+    "fried_3000k": "sb_fried_food.jpg",
+    "light_3000": "sb_fried_food.jpg",
+    "led_shadow": "sb_led_display.jpg",
+    "showroom_test": "sb_led_display.jpg",
+    "heat_out": "sb_outdoor_ac.jpg",
+    "drain_compare": "sb_kitchen_floor.jpg",
+    "floor_break": "sb_kitchen_floor.jpg",
+    "heat_in": "sb_kitchen_floor.jpg",
+    "narrow_shop_ac": "sb_kitchen_floor.jpg",
+    "air_closed": "sb_deli_display.jpg",
+    "checklist_final": "sb_deli_display.jpg",
+}
+MAX_STOCK_USES = 2  # 실사 사진은 최대 2회(엄격 <=3)만 사용!
 
 
 def _parse_srt(srt_path: Path) -> list[dict]:
@@ -435,30 +455,33 @@ def build_section_plan(
         if s["src_id"] not in seen_src:
             seen_src.add(s["src_id"])
             unique_by_src.append(s)
+    stock_bright_dir = w / "stock_bright"
     sdr_pool = unique_by_src or sdr_clips
-    stock_avail = [f for f in SAFE_STOCK_FILES if (w / "unsplash" / f).exists()]
-
     sdr_cursor = sec_idx * 2
-    stock_cursor = sec_idx
     last_fmt = None
-    last_tone = None  # "dark" | "cream" | "photo"
+    last_tone = None  # "graphic" | "cream" | "hero"
     used_full_diagrams = set()
     used_charts = set()
     fmt_use_count = {}
 
     def _tone_of(fmt: str) -> str:
-        # 100% 순수 밝은 HyperFrames 모션그래픽 — 공장 실사 영상 0%, 시각 포맷 유형(graphic / diagram / hero) 교차!
-        if fmt in ("chapter_wipe", "kinetic_num", "data_chart", "split_vs"):
+        if fmt in ("chapter_wipe", "kinetic_num", "data_chart", "split_vs", "quote_card"):
             return "graphic"
         if fmt in ("diagram", "diagram_zoom"):
             return "cream"
         return "hero"
 
-    def _can_use(key: str) -> bool:
-        return global_uses.get(key, 0) < MAX_ASSET_USES
+    def _can_use(key: str, cap: int = MAX_ASSET_USES) -> bool:
+        return global_uses.get(key, 0) < cap
 
     def _mark_use(key: str) -> None:
         global_uses[key] = global_uses.get(key, 0) + 1
+
+    def _pick_stock_photo(mode_name: str) -> str | None:
+        fn = STOCK_BY_MODE.get(mode_name)
+        if fn and (stock_bright_dir / fn).exists() and _can_use("stock:" + fn, MAX_STOCK_USES):
+            return fn
+        return None
 
     def _pick_avail_mode_img(mode_name: str) -> tuple[str, str] | None:
         """현재 모드 또는 같은 주제군 대체 모드 중 전체 3회 미만 남은 일러스트 반환."""
@@ -494,8 +517,9 @@ def build_section_plan(
         chart_kind = _pick_data_chart_kind(joined_txt, mode)
         avail_diag = _pick_avail_mode_img(mode)
         avail_hero = _pick_hero_asset(mode)
+        avail_stock = _pick_stock_photo(mode)
 
-        # 전체 7.2분 기준 모든 이미지·누끼·차트 최대 3회 엄격 상한(MAX_ASSET_USES=3) 적용!
+        # 전체 7.2분 기준 모든 이미지·누끼·차트 최대 3회(실사 사진 최대 2회) 엄격 상한 적용!
         fmt = None
 
         # 1) 섹션 첫 컷: 주요 챕터는 밝은 챕터 전환 카드 (각 1회!)
@@ -519,18 +543,20 @@ def build_section_plan(
         # 5) 새 개념 도해가 처음 등장하고 이미지 3회 미만이면 -> 풀 단면 애니메이션 도해!
         elif avail_diag and avail_diag[0] not in used_full_diagrams and last_tone != "cream":
             fmt = "diagram"
-        # 6) 그 외: 3회 상한을 넘지 않는 가용 포맷 중 가장 적게 쓴 포맷 선택! (이미지 소진 시 순수 타이포 quote_card)
+        # 6) 그 외: 3회 상한을 넘지 않는 가용 포맷 중 가장 적게 쓴 포맷 선택 (밝은 실사 사진 stock_broll 적극 혼합!)
         else:
             if last_tone == "cream":
-                pool = ["showcase_hero", "split_vs", "quote_card", "kinetic_num", "data_chart"]
+                pool = ["stock_broll", "showcase_hero", "split_vs", "quote_card", "kinetic_num", "data_chart"]
             elif last_tone == "graphic":
-                pool = ["diagram", "diagram_zoom", "showcase_hero", "quote_card"]
-            else:  # hero
+                pool = ["stock_broll", "diagram", "diagram_zoom", "showcase_hero", "quote_card"]
+            else:  # hero / stock
                 pool = ["diagram", "split_vs", "diagram_zoom", "quote_card", "kinetic_num", "data_chart"]
 
             valid = []
             for cand in pool:
                 if cand == last_fmt:
+                    continue
+                if cand == "stock_broll" and not avail_stock:
                     continue
                 if cand in ("diagram", "diagram_zoom", "split_vs") and not avail_diag:
                     continue
@@ -554,6 +580,9 @@ def build_section_plan(
             mode, img_fn = avail_diag
             b["mode"] = mode
             _mark_use("img:" + img_fn)
+        elif fmt == "stock_broll" and avail_stock:
+            b["stock_img"] = avail_stock
+            _mark_use("stock:" + avail_stock)
         elif fmt == "showcase_hero" and avail_hero:
             _mark_use("hero:" + avail_hero[0])
         elif fmt == "data_chart":
@@ -565,6 +594,9 @@ def build_section_plan(
         b["label"] = spec[1]
         if "accent" not in b:
             b["accent"] = spec[2]
+
+        if fmt == "stock_broll":
+            b["stock_tag"] = b["label"].split("·")[0].strip()
 
         if fmt == "kinetic_num" and "kinetic" not in b:
             b["kinetic"] = kin or {
@@ -1506,7 +1538,7 @@ def render_section_njt(
     """단일 섹션의 8-포맷 0ms 자막싱크 30fps 세그먼트를 정확히 seg_dur 길이로 렌더링한다."""
     w = C.work_dir(ep)
     explain_dir = w / "explain_cards"
-    unsplash_dir = w / "unsplash"
+    unsplash_dir = w / "stock_bright"
     sc_dir = w / "njt_detail" / f"sec_{sec_idx+1:02d}"
     sc_dir.mkdir(parents=True, exist_ok=True)
 
