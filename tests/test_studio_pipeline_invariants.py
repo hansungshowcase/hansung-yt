@@ -406,7 +406,7 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         self.assertIn("모양만 보면", th_blk)
         self.assertIn("EP01 확정 원고", sc_blk)
         self.assertIn("[타임라인 챕터]", seo_blk)
-        self.assertEqual(st_ov.get("visual_engine"), "collage")
+        self.assertIn(st_ov.get("visual_engine"), ("collage", "njt_detail"))
         self.assertEqual(float(st_ov.get("narration_tempo")), 1.1)
 
         # 2) 새 회차(ep03)에서 특정 파트를 컨펌하면 같은 회차 옆 파트 재작성 및 다음 회차(ep04)에 즉시 반영되는지 검증

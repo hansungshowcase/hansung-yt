@@ -29,6 +29,7 @@ from . import common as C
 from . import episodes as E
 from . import collage_scene as CS
 from . import hf_scene as HF
+from . import njt_detail_engine as NJT
 from . import tempo as T
 
 STAGE_DEFS = [
@@ -2405,12 +2406,12 @@ def _visual_engine(ep):
     """화면 엔진: 기본 collage(@thedalbee 종이 콜라주 스톱모션 + 구체적 손그림 설명 화살표·도해)."""
     meta = C.read_json(C.ep_dir(ep) / "meta.json", {}) or {}
     v = str((meta.get("produce_style_overrides") or {}).get("visual_engine") or "collage").strip().lower()
-    return v if v in ("dalbee", "collage", "hf") else "collage"
+    return v if v in ("dalbee", "collage", "hf", "njt_detail") else "collage"
 
 
 def default_sub_style(ep):
     """자막 기본값 (크기, 아래 여백). 콜라주는 레퍼런스 실측(상자 중심 높이 89%)에 맞춘다."""
-    return (23, 53) if _visual_engine(ep) in ("collage", "hf") else (19, 24)
+    return (23, 53) if _visual_engine(ep) in ("collage", "hf", "njt_detail") else (19, 24)
 
 
 def _section_seg_dur(idx, section_timings):
@@ -2516,6 +2517,13 @@ def _render_single_section_assets(ep, sec, total_secs, stills, unsplash_imgs, hf
         timings = _load_or_estimate_section_timings(ep, sections)
         idx = next((i for i, t in enumerate(timings) if int(t.get("section_idx", i)) == sidx), min(sidx, len(timings) - 1))
         HF.render_section_scenes(ep, idx, timings, log)
+        return 0
+    if _visual_engine(ep) == "njt_detail":
+        sections = _parse_script_sections_full(E.read_script(ep))
+        timings = _load_or_estimate_section_timings(ep, sections)
+        idx = next((i for i, t in enumerate(timings) if int(t.get("section_idx", i)) == sidx), min(sidx, len(timings) - 1))
+        seg_out = w / "timeline" / f"seg_{idx+1:02d}_b1_njt.mp4"
+        NJT.render_section_njt(ep, idx, timings, seg_out, log=log)
         return 0
     if _visual_engine(ep) == "collage":
         sections = _parse_script_sections_full(E.read_script(ep))
@@ -2669,6 +2677,18 @@ def _render_single_section_timeline_beats(ep, idx, st_item, section_timings, sec
         seg, sfx, want = HF.build_section_segment(ep, idx, section_timings, log)
         trans = [int(round((running_t + t) * 1000)) for t in sfx if running_t + t > 0.5]
         return [seg], trans, want
+
+    if _visual_engine(ep) == "njt_detail":
+        seg_out = timeline_dir / f"seg_{idx+1:02d}_b1_njt.mp4"
+        want = _section_seg_dur(idx, section_timings)
+        if not seg_out.exists() or abs(_probe_duration(seg_out) - want) > 0.15:
+            seg_out, sfx, want = NJT.render_section_njt(ep, idx, section_timings, seg_out, log=log)
+        else:
+            plan_f = w / "njt_detail" / f"sec_{idx+1:02d}" / "plan.json"
+            plan = C.read_json(plan_f, {}) if plan_f.exists() else {}
+            sfx = [float(b["t0"]) for b in (plan.get("beats") or [])[1:] if b.get("kind") == "diagram"]
+        trans = [int(round((running_t + t) * 1000)) for t in sfx if running_t + t > 0.5]
+        return [seg_out], trans, want
 
     if _visual_engine(ep) == "collage":
         sc_sub = w / "scenes" / f"sec_{sidx+1:02d}"
@@ -2875,7 +2895,7 @@ def _remux_final_video(ep, section_timings, seg_files, beat_trans_ms, log, rebui
     flags = 0x08000000 if os.name == "nt" else 0
     meta = C.read_json(ed / "meta.json", {}) or {}
     style_ov = meta.get("produce_style_overrides") or {}
-    collage = _visual_engine(ep) in ("collage", "hf")
+    collage = _visual_engine(ep) in ("collage", "hf", "njt_detail")
     base_size, base_margin = default_sub_style(ep)
     sub_fontsize = int(style_ov.get("sub_fontsize") or base_size)
     sub_margin_v = int(style_ov.get("sub_margin_v") or base_margin)
