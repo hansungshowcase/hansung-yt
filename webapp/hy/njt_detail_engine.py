@@ -30,30 +30,78 @@ from . import common as C
 DIAGRAM_SPECS = {
     "banchan_shop_open": ("exp_banchan_shop_open.png", "반찬가게 · 밀키트 매장 창업 준비", "#0D9488"),
     "cost_trap": ("exp_cost_trap.png", "350만 원 본체값 vs 실제 누적 총액", "#DC2626"),
+    "elec_bill_shock": ("exp_elec_bill_shock.png", "전기요금 · 수리비 누적 폭탄 주의", "#DC2626"),
+    "summer_humidity": ("exp_summer_humidity.png", "장마철 습기 · 유리 성에/결로 주의", "#0284C7"),
+    "heavy_move": ("exp_heavy_move.png", "한 번 들이면 빼기 힘든 대형 장비", "#D97706"),
     "air_open": ("exp_air_open.png", "오픈형 · 에어커튼 냉기 유출", "#DC2626"),
     "rollscreen_breaker": ("exp_rollscreen_breaker.png", "오픈형 필수 · 롤스크린 & 차단기", "#D97706"),
     "air_closed": ("exp_air_closed.png", "앞문형 미닫이 · 유리문 냉기 밀폐", "#0D9488"),
-    "rear_service": ("exp_rear_service.png", "앞문형 vs 뒷문형 · 매장 동선 비교", "#0D9488"),
+    "thermos_lid": ("exp_thermos_lid.png", "보온병 뚜껑처럼 냉기를 꽉 밀폐", "#0D9488"),
+    "rear_service": ("exp_rear_service.png", "매장 동선 · 진열 배치 기준", "#0D9488"),
     "woodwork_measure": ("exp_woodwork_measure.png", "인테리어 목공 전 벽면 공간 확보", "#0284C7"),
     "size_guide": ("exp_size_guide.png", "기성 규격 · 4~8자(1200~2400mm)", "#0284C7"),
     "door_fit": ("exp_door_fit.png", "출입구 폭(850mm) vs 본체 깊이 체크", "#DC2626"),
+    "ladder_truck": ("exp_ladder_truck.png", "유리 분해 · 사다리차 추가비용 예방", "#DC2626"),
     "light_6500": ("exp_light_compare.png", "6500K 주광색 · 색온도 비교", "#0284C7"),
     "mealkit_6500k": ("exp_mealkit_6500k.png", "6500K 주광색 · 밀키트·샐러드·해물", "#0284C7"),
     "light_4000": ("exp_light_compare.png", "4000K 주백색 · 색온도 표준 비교", "#0D9488"),
     "korean_banchan_4000k": ("exp_korean_banchan_4000k.png", "4000K 주백색 · 나물·김치·종합반찬", "#0D9488"),
+    "home_unbox_color": ("exp_home_unbox_color.png", "집에서 뚜껑 열어도 똑같은 신선한 색감", "#0D9488"),
     "light_3000": ("exp_light_compare.png", "3000K 전구색 · 색온도 비교", "#D97706"),
     "fried_3000k": ("exp_fried_3000k.png", "3000K 전구색 · 모둠전·튀김·구이 윤기", "#D97706"),
     "led_shadow": ("exp_led_shadow.png", "천장 1줄 그늘 vs 선반별·세로 LED", "#0D9488"),
+    "showroom_test": ("exp_showroom_test.png", "전시장에서 직접 불 켜고 아랫단 확인", "#0D9488"),
     "heat_in": ("exp_heat_inout.png", "내치형 · 실내 열기·소음 & 이격거리", "#DC2626"),
+    "narrow_shop_ac": ("exp_narrow_shop_ac.png", "좁은 가게 열기 겹침 → 에어컨 무력화", "#DC2626"),
     "heat_out": ("exp_heat_inout.png", "외치형 · 실외기 배관 외부 배출", "#0D9488"),
     "drain_compare": ("exp_drain_compare.png", "배수 방식 · 자동증발 vs 바닥 직배수", "#0284C7"),
+    "floor_break": ("exp_floor_break.png", "완성된 매장 바닥 다시 깨는 낭패 예방", "#DC2626"),
     "hidden_fees_truck": ("exp_hidden_fees_truck.png", "현장 추가비용 · 운송·안착·배관비", "#DC2626"),
     "quote_check": ("exp_quote_check.png", "견적서 필수 5항목 · 최종 총액 비교", "#0D9488"),
     "summer_as": ("exp_summer_as.png", "한여름 폭염 고장 대비 · 당일 AS망", "#DC2626"),
+    "local_tech_van": ("exp_local_tech_van.png", "동네 냉동 기사 당일·익일 출동 AS망", "#0D9488"),
     "compressor_warranty": ("exp_compressor_warranty.png", "콤프레셔 1년 무상 보증 & 국산 호환 부품", "#0D9488"),
     "checklist_final": ("exp_checklist_final.png", "반찬쇼케이스 구매 4대 핵심 기준", "#0D9488"),
     "happy_owner_closing": ("exp_happy_owner_closing.png", "오래 사랑받는 든든한 반찬가게 응원", "#0D9488"),
 }
+
+# 같은 주제군 대체 일러스트 (주 이미지가 전체 3회 상한에 도달하면 자동으로 같은 주제군의 다른 일러스트로 분산!)
+MODE_FALLBACKS = {
+    "cost_trap": ["elec_bill_shock", "hidden_fees_truck", "heavy_move"],
+    "elec_bill_shock": ["cost_trap", "air_open"],
+    "summer_humidity": ["summer_as", "narrow_shop_ac"],
+    "heavy_move": ["cost_trap", "door_fit"],
+    "air_open": ["rollscreen_breaker", "elec_bill_shock"],
+    "air_closed": ["thermos_lid", "banchan_shop_open"],
+    "thermos_lid": ["air_closed"],
+    "size_guide": ["woodwork_measure", "door_fit"],
+    "woodwork_measure": ["size_guide"],
+    "door_fit": ["ladder_truck", "size_guide"],
+    "ladder_truck": ["door_fit"],
+    "light_6500": ["mealkit_6500k"],
+    "mealkit_6500k": ["light_6500"],
+    "light_4000": ["korean_banchan_4000k", "home_unbox_color"],
+    "korean_banchan_4000k": ["home_unbox_color", "light_4000"],
+    "home_unbox_color": ["korean_banchan_4000k"],
+    "light_3000": ["fried_3000k"],
+    "fried_3000k": ["light_3000"],
+    "led_shadow": ["showroom_test"],
+    "showroom_test": ["led_shadow"],
+    "heat_in": ["narrow_shop_ac", "summer_humidity"],
+    "narrow_shop_ac": ["heat_in"],
+    "heat_out": ["hidden_fees_truck", "compressor_warranty"],
+    "drain_compare": ["floor_break"],
+    "floor_break": ["drain_compare"],
+    "quote_check": ["hidden_fees_truck", "cost_trap"],
+    "hidden_fees_truck": ["quote_check", "cost_trap"],
+    "summer_as": ["local_tech_van", "compressor_warranty", "summer_humidity"],
+    "local_tech_van": ["compressor_warranty", "summer_as"],
+    "compressor_warranty": ["local_tech_van", "summer_as"],
+    "checklist_final": ["banchan_shop_open", "happy_owner_closing"],
+    "happy_owner_closing": ["banchan_shop_open", "checklist_final"],
+}
+
+MAX_ASSET_USES = 3  # 전체 7.2분 영상 기준 모든 이미지·누끼·차트 최대 3회 엄격 제한!
 
 # 섹션별 챕터 전환 카드 (POINT 01 ~ 04 + 핵심 정리)
 CHAPTER_CARDS = {
@@ -66,31 +114,41 @@ CHAPTER_CARDS = {
 
 # 50/50 좌우 분할 화면(split_vs)용 주제별 핵심 요약 불릿 (잘린 자막 조각 대신 깔끔한 에디토리얼 문구!)
 SPLIT_BULLETS = {
-    "banchan_shop_open": ["반찬가게·밀키트 창업 필수 장비", "견적 2~3곳 비교 시 가격 천차만별", "눈에 안 보이는 핵심 사양부터 체크"],
-    "cost_trap": ["사진은 똑같은 6자 진열장", "본체값만 싸게 부르는 견적 주의", "전기세·수리비 누적 시 총액 역전"],
-    "air_open": ["앞유리 없는 찬 바람막 방식", "맞바람·에어컨 닿으면 냉기 유출", "전기 소모 ↑ · 마감 롤스크린 필수"],
-    "rollscreen_breaker": ["영업 마감 후 롤스크린 덮개 필수", "전용 전기 차단기 용량 사전 확인", "오픈형 추가 유지·설비 비용 체크"],
-    "air_closed": ["유리문이 보온병처럼 냉기 밀폐", "2~5℃ 냉장 온도 안정적 유지", "10~15평·바람 닿는 자리 강력 추천"],
-    "rear_service": ["매장 평수·손님 동선 먼저 체크", "앞문형 셀프 vs 뒷문형 직원 보충", "동선에 맞아야 회전율·효율 상승"],
-    "woodwork_measure": ["인테리어 목공 전 기본 치수 확보", "벽 세우기 전 기성 폭 미리 비우기", "주문제작비 100만 원·제작기간 절약"],
-    "size_guide": ["1자 ≈ 30cm (목공 전 치수 확보)", "작은 코너 4~5자 · 주력 6~7자", "기성 규격 맞추면 100만 원 절감"],
-    "door_fit": ["가로 길이만 재면 현장 낭패!", "상가 출입문 850~900mm 사전 대조", "유리 분해·사다리차 추가비용 예방"],
-    "light_6500": ["6000~6500K 시원한 하얀 주광색", "밀키트·샐러드·해물·젓갈 추천", "나물·전·조림엔 창백해 보일 수 있음"],
-    "mealkit_6500k": ["투명 용기·실링팩 위생감 극대화", "샐러드·해물·젓갈·포장김치 최적", "셀프 픽업 밀키트 매장 강력 추천"],
-    "light_4000": ["4000K 맑은 낮 햇살 주백색 표준", "나물·김치·조림·국류 색감 왜곡 0%", "집에 가서 열어도 같은 신선한 색감"],
-    "korean_banchan_4000k": ["초록 시금치·빨간 김치 원색 보존", "수십 가지 반찬 동시 진열 최적", "동네 종합 반찬가게 가장 무난한 표준"],
-    "light_3000": ["2700~3000K 따뜻한 노란 전구색", "모둠전·튀김·생선구이 윤기 극대화", "초록 나물·백김치는 누렇게 보임 주의"],
-    "fried_3000k": ["노릇한 구움색·기름 윤기 살림", "모둠전·돈가스·생선구이·족발 추천", "즉석 조리·백화점 델리풍 코너 최적"],
-    "led_shadow": ["천장 LED 1줄 → 아랫단 어두운 그늘", "선반별·앞기둥 세로 LED 배치 확인", "전시장에서 직접 불 켜고 구매 필수"],
-    "heat_in": ["코드만 꽂아 간편·배관 공사비 0원", "뜨거운 바람·소음 실내 그대로 방출", "뒷벽·천장 15~20cm 이격·통풍 필수"],
-    "heat_out": ["실외기 벽 밖 배출 → 실내 쾌적", "과열 고장 감소 · 10~15평 매장 추천", "벽 타공·배관비 30~70만 원 사전 확인"],
-    "drain_compare": ["설비 전 배수 방식 사전 확인 필수", "자동 증발접시 vs 바닥 배수구 연결", "완성된 매장 바닥 다시 깨는 일 예방"],
-    "hidden_fees_truck": ["부가세 10% 별도 견적 주의", "트럭 운송비 + 매장 안착 인건비", "외치형 벽 타공·배관비까지 합산 필수"],
-    "quote_check": ["본체값만 보면 현장에서 총액 역전", "부가세 10% + 운송비 + 안착비 + 배관비", "반드시 최종 안착 총액으로 비교!"],
-    "summer_as": ["고장은 꼭 7·8월 폭염 주말에 발생", "1년 무상 보증(콤프레셔·출장비) 확인", "당일·익일 AS망 & 국산 호환 부품"],
-    "compressor_warranty": ["핵심 모터(콤프레셔) 1년 무상 보증", "폭염 당일·익일 출장 수리망 확인", "동네 기사도 고치는 국산 호환 부품"],
-    "checklist_final": ["① 앞문형 미닫이 & 기성 규격", "② 반찬별 조명 색온도 & 단별 LED", "③ 외치형·배수 & ④ 총액·여름 AS"],
-    "happy_owner_closing": ["소중한 창업 자금 헛되이 새지 않게", "환한 쇼케이스에 정성스런 반찬 가득", "오래 사랑받는 든든한 일터 응원!"],
+    "banchan_shop_open": ["반찬가게·밀키트 창업 필수 장비", "눈에 안 보이는 핵심 사양부터 체크"],
+    "cost_trap": ["사진은 똑같은 6자 진열장", "본체값만 싸게 부르는 견적 주의"],
+    "elec_bill_shock": ["오픈형·저효율 장비는 전기세 폭탄", "몇 년 누적되면 본체값 차이 역전"],
+    "summer_humidity": ["장마철 습기·결로로 반찬 안 보임", "열선 유리 사양 반드시 사전 확인"],
+    "heavy_move": ["한 번 들이면 무거워 교체 불가", "계약 전 4대 기준 꼼꼼히 체크 필수"],
+    "air_open": ["앞유리 없는 찬 바람막 방식", "맞바람·에어컨 닿으면 냉기 유출"],
+    "rollscreen_breaker": ["영업 마감 후 롤스크린 덮개 필수", "전용 전기 차단기 용량 사전 확인"],
+    "air_closed": ["유리문이 보온병처럼 냉기 밀폐", "2~5℃ 냉장 온도 안정적 유지"],
+    "thermos_lid": ["보온병 뚜껑처럼 찬 공기 꽉 가둠", "전기요금·모터 무리 대폭 절감"],
+    "rear_service": ["매장 평수·손님 동선 먼저 체크", "동선에 맞아야 회전율·효율 상승"],
+    "woodwork_measure": ["인테리어 목공 전 기본 치수 확보", "주문제작비 100만 원·제작기간 절약"],
+    "size_guide": ["1자 ≈ 30cm (목공 전 치수 확보)", "기성 규격 맞추면 100만 원 절감"],
+    "door_fit": ["가로 길이만 재면 현장 낭패!", "상가 출입문 850~900mm 사전 대조"],
+    "ladder_truck": ["문 폭 안 맞으면 유리 분해·사다리차", "사전 실측만으로 추가비용 0원"],
+    "light_6500": ["6000~6500K 시원한 하얀 주광색", "밀키트·샐러드·해물·젓갈 추천"],
+    "mealkit_6500k": ["투명 용기·실링팩 위생감 극대화", "셀프 픽업 밀키트 매장 강력 추천"],
+    "light_4000": ["4000K 맑은 낮 햇살 주백색 표준", "나물·김치·조림·국류 색감 왜곡 0%"],
+    "korean_banchan_4000k": ["초록 시금치·빨간 김치 원색 보존", "동네 종합 반찬가게 가장 무난한 표준"],
+    "home_unbox_color": ["집에 가서 뚜껑 열어도 똑같은 색감", "손님 신뢰·재방문 만족도 상승"],
+    "light_3000": ["2700~3000K 따뜻한 노란 전구색", "모둠전·튀김·생선구이 윤기 극대화"],
+    "fried_3000k": ["노릇한 구움색·기름 윤기 살림", "즉석 조리·백화점 델리풍 코너 최적"],
+    "led_shadow": ["천장 LED 1줄 → 아랫단 어두운 그늘", "선반별·앞기둥 세로 LED 배치 확인"],
+    "showroom_test": ["전시장에서 직접 LED 켜고 확인", "맨 아래 칸까지 그늘 없는지 체크"],
+    "heat_in": ["코드만 꽂아 간편·배관 공사비 0원", "뒷벽·천장 15~20cm 이격·통풍 필수"],
+    "narrow_shop_ac": ["10~15평 좁은 가게에 열기 겹침", "한여름 에어컨 틀어도 실내 찜통"],
+    "heat_out": ["실외기 벽 밖 배출 → 실내 쾌적", "벽 타공·배관비 30~70만 원 사전 확인"],
+    "drain_compare": ["설비 전 배수 방식 사전 확인 필수", "자동 증발접시 vs 바닥 배수구 연결"],
+    "floor_break": ["배수 확인 안 하면 타일 바닥 재시공", "설비 전 자동증발·직배수 먼저 체크"],
+    "hidden_fees_truck": ["부가세 10% + 트럭 운송 + 안착 인건비", "외치형 배관비까지 합쳐야 진짜 총액"],
+    "quote_check": ["본체값만 보면 현장에서 총액 역전", "반드시 최종 안착 총액으로 비교!"],
+    "summer_as": ["고장은 꼭 7·8월 폭염 주말에 발생", "하루만 멈춰도 반찬 전량 폐기 위험"],
+    "local_tech_van": ["폭염 주말 당일·익일 출동 수리망", "동네 기사도 고치는 국산 호환 부품"],
+    "compressor_warranty": ["핵심 모터(콤프레셔) 1년 무상 보증", "출장비 포함·국산 호환 부품 체크"],
+    "checklist_final": ["① 앞문형·기성 규격  ② 4000K·단별 LED", "③ 외치형·배수  ④ 안착 총액·여름 AS"],
+    "happy_owner_closing": ["소중한 창업 자금 헛되이 새지 않게", "오래 사랑받는 든든한 일터 응원!"],
 }
 
 # 안전한 비정육 푸드/매장 B-roll (음식·매장 주제에만 엄격 제한!)
@@ -130,13 +188,23 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "banchan_shop_open"
     if any(k in t for k in ("웃으며첫손님", "오래사랑받는", "든든한일터", "응원할게요", "오픈하는날환하게")):
         return "happy_owner_closing"
+    if any(k in t for k in ("무거워빼지도",)):
+        return "heavy_move"
+    if any(k in t for k in ("장마철", "열선유리")):
+        return "summer_humidity"
+    if any(k in t for k in ("전기세와수리비", "전기소모가큰", "전기요금과", "전기요금을아껴")):
+        return "elec_bill_shock"
+    if any(k in t for k in ("보온병뚜껑",)):
+        return "thermos_lid"
     if any(k in t for k in ("롤스크린", "차단기", "마감후덮")):
         return "rollscreen_breaker"
-    if any(k in t for k in ("앞문형", "미닫이", "보온병", "유리문이", "냉기를가둬", "2도에서5도", "2도~5도", "앞문미닫이")):
+    if any(k in t for k in ("앞문형", "미닫이", "유리문이", "냉기를가둬", "2도에서5도", "2도~5도", "앞문미닫이")):
         return "air_closed"
     if any(k in t for k in ("출입문맞바람", "에어컨바람", "오픈형", "앞유리가없는", "바람막", "찬공기가밖으로", "손님이바로")):
         return "air_open"
-    if any(k in t for k in ("출입문폭", "850", "900밀리", "앞뒤깊이", "유리를분해", "사다리차", "문폭을미리")):
+    if any(k in t for k in ("유리를분해", "사다리차")):
+        return "ladder_truck"
+    if any(k in t for k in ("출입문폭", "850", "900밀리", "앞뒤깊이", "문폭을미리")):
         return "door_fit"
     if any(k in t for k in ("목공전", "벽세우기전", "주문제작보다")):
         return "woodwork_measure"
@@ -146,7 +214,9 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "mealkit_6500k"
     if any(k in t for k in ("주광색", "6000", "6500", "형광등", "창백하고")):
         return "light_6500"
-    if any(k in t for k in ("시금치", "무생채", "간장조림", "수십가지반찬", "뚜껑을열었을")):
+    if any(k in t for k in ("집에사가서", "뚜껑을열었을")):
+        return "home_unbox_color"
+    if any(k in t for k in ("시금치", "무생채", "간장조림", "수십가지반찬")):
         return "korean_banchan_4000k"
     if any(k in t for k in ("주백색", "4000", "아이보리", "낮햇살", "종합반찬", "원래색감")):
         return "light_4000"
@@ -154,28 +224,36 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "fried_3000k"
     if any(k in t for k in ("전구색", "2700", "3000", "백열등", "백김치", "연두부")):
         return "light_3000"
+    if any(k in t for k in ("전시장에서꼭켜",)):
+        return "showroom_test"
     if any(k in t for k in ("천장에만", "아랫단이", "선반아래", "양기둥", "세로로", "엘이디", "그늘없이", "단별")):
         return "led_shadow"
-    if any(k in t for k in ("배수방식", "살얼음", "증발접시", "바닥배수", "바닥을다시깨", "물빠지는")):
+    if any(k in t for k in ("바닥을다시깨",)):
+        return "floor_break"
+    if any(k in t for k in ("배수방식", "살얼음", "증발접시", "바닥배수", "물빠지는")):
         return "drain_compare"
     if any(k in t for k in ("에어컨실외기", "외치형", "벽밖으로", "벽을뚫", "배관을잇", "실외기놓을", "밖으로내보내", "건물밖으로")):
         return "heat_out"
-    if any(k in t for k in ("내치형", "본체위나", "코드만꽂", "뜨거운바람", "모터소리", "에어컨을틀어도", "여름에에어컨", "안시원해", "열기까지겹치", "15에서20", "통풍구", "과열을막", "뜨거운열기")):
+    if any(k in t for k in ("작은가게에여러대", "주방열기까지", "에어컨을틀어도", "여름에에어컨", "안시원해", "열기까지겹치")):
+        return "narrow_shop_ac"
+    if any(k in t for k in ("내치형", "본체위나", "코드만꽂", "뜨거운바람", "모터소리", "15에서20", "통풍구", "과열을막", "뜨거운열기")):
         return "heat_in"
-    if any(k in t for k in ("콤프레셔", "무상보증", "국산호환", "냉동기사", "보증끝난")):
+    if any(k in t for k in ("동네냉동기사", "우리동네까지", "당일이나다음날", "동네수리망")):
+        return "local_tech_van"
+    if any(k in t for k in ("콤프레셔", "무상보증", "국산호환", "보증끝난")):
         return "compressor_warranty"
-    if any(k in t for k in ("폭염", "7월", "8월", "출장비", "수리망", "한여름고장", "한여름에어디서", "장마철")):
+    if any(k in t for k in ("폭염", "7월", "8월", "출장비", "수리망", "한여름고장", "한여름에어디서")):
         return "summer_as"
     if any(k in t for k in ("트럭운송비", "운송비와", "인건비", "배관비가현장", "줄줄이붙어")):
         return "hidden_fees_truck"
     if any(k in t for k in ("부가세", "운송비", "안착비", "배관비", "최종총액", "총액으로", "총액계산", "총액비교", "견적서", "본체기계값", "본체값")):
         return "quote_check"
-    if any(k in t for k in ("350만원", "550만원", "백만원이상", "전기세와수리비", "돈새는구멍", "돈아껴")):
+    if any(k in t for k in ("350만원", "550만원", "백만원이상", "돈새는구멍", "돈아껴")):
         return "cost_trap"
     if any(k in t for k in ("네가지기준", "네가지만", "한번에정리", "첫째,", "둘째,", "셋째,", "넷째,", "구독과좋아요")):
         return "checklist_final"
     if any(k in t for k in ("열평에서", "열다섯평")):
-        return "heat_in" if sec_idx == 4 else "air_closed"
+        return "narrow_shop_ac" if sec_idx == 4 else "air_closed"
     if prev_mode:
         return prev_mode
     defaults = {
@@ -263,8 +341,11 @@ def build_section_plan(
     seg_dur: float,
     all_cues: list[dict],
     sdr_clips: list[dict],
+    global_uses: dict | None = None,
 ) -> dict:
-    """0ms 자막 스냅 + 8가지 이질적 포맷 무반복 스케줄링 플랜을 생성한다."""
+    """0ms 자막 스냅 + 전체 7.2분 기준 모든 이미지·그래픽 최대 3회 엄격 상한(MAX_ASSET_USES=3) 플랜 생성."""
+    if global_uses is None:
+        global_uses = {}
     w = C.work_dir(ep)
     sec_end = sec_start + seg_dur
     cues = []
@@ -373,17 +454,51 @@ def build_section_plan(
             return "cream"
         return "hero"
 
+    def _can_use(key: str) -> bool:
+        return global_uses.get(key, 0) < MAX_ASSET_USES
+
+    def _mark_use(key: str) -> None:
+        global_uses[key] = global_uses.get(key, 0) + 1
+
+    def _pick_avail_mode_img(mode_name: str) -> tuple[str, str] | None:
+        """현재 모드 또는 같은 주제군 대체 모드 중 전체 3회 미만 남은 일러스트 반환."""
+        for cand_m in [mode_name] + MODE_FALLBACKS.get(mode_name, []):
+            sp = DIAGRAM_SPECS.get(cand_m)
+            if sp and _can_use("img:" + sp[0]):
+                return cand_m, sp[0]
+        return None
+
+    def _pick_hero_asset(mode_name: str) -> tuple[str, str] | None:
+        hero_png = "banchan_open.png" if mode_name in ("air_open", "rollscreen_breaker") else "banchan_sliding.png"
+        if not _can_use("hero:" + hero_png):
+            return None
+        if mode_name in ("air_open", "rollscreen_breaker"):
+            prop_png = "thermometer_ice.png"
+        elif mode_name in ("heat_out", "heat_in", "narrow_shop_ac"):
+            prop_png = "outdoor_ac.png"
+        elif mode_name in ("size_guide", "door_fit", "woodwork_measure", "ladder_truck"):
+            prop_png = "tape_measure.png"
+        elif mode_name in ("quote_check", "cost_trap", "hidden_fees_truck", "elec_bill_shock"):
+            prop_png = "quotation_sheet.png"
+        elif mode_name in ("summer_as", "compressor_warranty", "local_tech_van"):
+            prop_png = "wrench_tools.png"
+        else:
+            prop_png = "thermometer_ice.png"
+        return hero_png, prop_png
+
     for i, b in enumerate(beat_objs):
         mode = b["mode"]
         raw_cues = b.pop("_raw_cues")
         joined_txt = " ".join(b["cues"])
         kin = _extract_kinetic_payload(raw_cues, b["t0"])
         chart_kind = _pick_data_chart_kind(joined_txt, mode)
+        avail_diag = _pick_avail_mode_img(mode)
+        avail_hero = _pick_hero_asset(mode)
 
-        # 8-포맷 순수 HyperFrames 모션그래픽 선택 (공장 제품 실사 영상 0%, 22종 일러스트 + 투명 누끼 3D 쇼케이스 히어로!)
+        # 전체 7.2분 기준 모든 이미지·누끼·차트 최대 3회 엄격 상한(MAX_ASSET_USES=3) 적용!
         fmt = None
 
-        # 1) 섹션 첫 컷: 주요 챕터는 밝은 챕터 전환 카드!
+        # 1) 섹션 첫 컷: 주요 챕터는 밝은 챕터 전환 카드 (각 1회!)
         if i == 0 and sec_idx in CHAPTER_CARDS:
             fmt = "chapter_wipe"
             cc = CHAPTER_CARDS[sec_idx]
@@ -391,52 +506,59 @@ def build_section_plan(
             b["chapter_title"] = cc[1]
             b["accent"] = cc[2]
         # 2) 인트로 첫 컷: 반찬가게 오픈 전용 일러스트!
-        elif i == 0 and sec_idx == 0:
+        elif i == 0 and sec_idx == 0 and avail_diag:
             fmt = "diagram"
-            used_full_diagrams.add(mode)
-        # 3) 명확한 차트/비교 데이터가 있고 아직 안 쓴 차트며 직전이 차트가 아니면 -> 밝은 Vox 데이터 차트!
-        elif chart_kind and chart_kind not in used_charts and last_fmt != "data_chart":
+        # 3) 명확한 차트 데이터가 있고 전체 3회 미만이며 직전이 차트가 아니면 -> 밝은 Vox 데이터 차트!
+        elif chart_kind and _can_use("chart:" + chart_kind) and last_fmt != "data_chart":
             fmt = "data_chart"
             b["chart_kind"] = chart_kind
-            used_charts.add(chart_kind)
         # 4) 강조 숫자가 있고 직전이 숫자 카드가 아니면 -> 밝은 키네틱 숫자 카운터!
         elif kin and last_fmt not in ("kinetic_num", "chapter_wipe"):
             fmt = "kinetic_num"
             b["kinetic"] = kin
-        # 5) 새 개념 도해가 처음 등장하고 직전이 크림 도해가 아니면 -> 풀 단면 애니메이션 도해!
-        elif mode not in used_full_diagrams and last_tone != "cream":
+        # 5) 새 개념 도해가 처음 등장하고 이미지 3회 미만이면 -> 풀 단면 애니메이션 도해!
+        elif avail_diag and avail_diag[0] not in used_full_diagrams and last_tone != "cream":
             fmt = "diagram"
-            used_full_diagrams.add(mode)
-        # 6) 그 외: 100% 순수 HyperFrames 포맷 순환 (showcase_hero, split_vs, diagram_zoom, stock_broll, kinetic_num, data_chart)
+        # 6) 그 외: 3회 상한을 넘지 않는 가용 포맷 중 가장 적게 쓴 포맷 선택! (이미지 소진 시 순수 타이포 quote_card)
         else:
             if last_tone == "cream":
-                pool = ["showcase_hero", "split_vs", "stock_broll", "kinetic_num", "data_chart"]
+                pool = ["showcase_hero", "split_vs", "quote_card", "kinetic_num", "data_chart"]
             elif last_tone == "graphic":
-                pool = ["diagram", "showcase_hero", "diagram_zoom", "stock_broll"]
+                pool = ["diagram", "diagram_zoom", "showcase_hero", "quote_card"]
             else:  # hero
-                pool = ["diagram", "split_vs", "diagram_zoom", "kinetic_num", "data_chart"]
+                pool = ["diagram", "split_vs", "diagram_zoom", "quote_card", "kinetic_num", "data_chart"]
 
             valid = []
             for cand in pool:
                 if cand == last_fmt:
                     continue
-                if cand == "stock_broll":
-                    # 어두운/이질적 외부 사진 전면 제외 -> 100% 통일된 밝은 그래픽 톤 유지!
+                if cand in ("diagram", "diagram_zoom", "split_vs") and not avail_diag:
+                    continue
+                if cand == "showcase_hero" and not avail_hero:
                     continue
                 if cand == "kinetic_num" and not kin:
                     continue
-                if cand == "data_chart" and not chart_kind:
+                if cand == "data_chart" and (not chart_kind or not _can_use("chart:" + chart_kind)):
                     continue
                 valid.append(cand)
             if valid:
                 valid.sort(key=lambda c: (fmt_use_count.get(c, 0), (pool.index(c) + i + sec_idx) % len(pool)))
                 fmt = valid[0]
             else:
-                fmt = "showcase_hero" if last_fmt != "showcase_hero" else "split_vs"
+                fmt = "quote_card"
 
         fmt_use_count[fmt] = fmt_use_count.get(fmt, 0) + 1
 
-        # 선택된 포맷별 메타 데이터 채우기
+        # 선택된 포맷에 맞춰 실제 에셋 확정 + 전역 카운터 차감(<=3 보장!)
+        if fmt in ("diagram", "diagram_zoom", "split_vs") and avail_diag:
+            mode, img_fn = avail_diag
+            b["mode"] = mode
+            _mark_use("img:" + img_fn)
+        elif fmt == "showcase_hero" and avail_hero:
+            _mark_use("hero:" + avail_hero[0])
+        elif fmt == "data_chart":
+            _mark_use("chart:" + b["chart_kind"])
+
         b["format"] = fmt
         spec = DIAGRAM_SPECS.get(mode, DIAGRAM_SPECS["checklist_final"])
         b["img"] = spec[0]
@@ -452,43 +574,21 @@ def build_section_plan(
                 "pill": b["cues"][0][:18],
                 "trig_t": 0.0,
             }
-        elif fmt == "data_chart" and "chart_kind" not in b:
-            b["chart_kind"] = chart_kind or "bar_price_350_550"
-        elif fmt == "stock_broll":
-            sf = stock_avail[stock_cursor % len(stock_avail)]
-            stock_cursor += 1
-            b["stock_img"] = sf
-            b["stock_tag"] = b["label"].split("·")[0].strip()
-        elif fmt == "showcase_hero":
-            # 주제에 100% 일치하는 투명 RGBA 그래픽 소품/쇼케이스 + 좌/우 큐 싱크 콜아웃 스펙 카드!
-            if mode in ("air_open", "rollscreen_breaker"):
-                hero_png = "banchan_open.png"
-                prop_png = "thermometer_ice.png"
-            elif mode in ("heat_out", "heat_in"):
-                hero_png = "banchan_sliding.png"
-                prop_png = "outdoor_ac.png"
-            elif mode in ("size_guide", "door_fit", "woodwork_measure"):
-                hero_png = "banchan_sliding.png"
-                prop_png = "tape_measure.png"
-            elif mode in ("quote_check", "cost_trap", "hidden_fees_truck"):
-                hero_png = "banchan_sliding.png"
-                prop_png = "quotation_sheet.png"
-            elif mode in ("summer_as", "compressor_warranty"):
-                hero_png = "banchan_sliding.png"
-                prop_png = "wrench_tools.png"
-            else:
-                hero_png = "banchan_sliding.png"
-                prop_png = "thermometer_ice.png"
-            b["hero_img"] = hero_png
-            b["prop_img"] = prop_png
+        elif fmt == "quote_card":
+            # 이미지 0장 순수 밝은 에디토리얼 타이포 요약 카드 (반복 이미지 0%!)
             bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
-            offs = b["cue_offsets"]
+            b["quote_tag"] = b["label"].split("·")[0].strip()
+            b["quote_main"] = bullets[0]
+            b["quote_sub"] = bullets[1] if len(bullets) > 1 else b["label"]
+        elif fmt == "showcase_hero" and avail_hero:
+            b["hero_img"] = avail_hero[0]
+            b["prop_img"] = avail_hero[1]
+            bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
             b["hero_tags"] = [
                 {"t": round(k * 0.24, 3), "txt": bullets[k]}
                 for k in range(min(2, len(bullets)))
             ]
         elif fmt == "split_vs":
-            # 좌측: 주제별 전용 에디토리얼 일러스트 / 우측: 정보 과부하 없이 핵심 2줄만 42px 큰 글씨로 0.00/0.24s 팝인!
             b["split_title"] = b["label"].split("·")[0].strip()
             bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
             n_items = min(2, len(bullets))
@@ -562,6 +662,9 @@ def _build_section_hf_html(
             "chart_kind": b.get("chart_kind", ""),
             "split_title": b.get("split_title", ""),
             "split_items": b.get("split_items", []),
+            "quote_tag": b.get("quote_tag", ""),
+            "quote_main": b.get("quote_main", ""),
+            "quote_sub": b.get("quote_sub", ""),
             "cue_offsets": b.get("cue_offsets", [0.0]),
             "t0": round(cur, 4),
             "t1": round(cur + d, 4),
@@ -1290,6 +1393,45 @@ function renderShowcaseHero(b, lt, dur) {{
   }}
 }}
 
+// ─────── FORMAT I: BRIGHT EDITORIAL QUOTE TAKEAWAY CARD (이미지 0장 순수 타이포 요약 — 반복 0%!) ───────
+function renderQuoteCard(b, lt) {{
+  drawGridBg('#FFFBF5', 'rgba(217,119,6,0.05)');
+  const accent = b.accent || '#0D9488';
+  const cp = easeOutCubic(lt / 0.28);
+  ctx.save(); ctx.globalAlpha = cp;
+  ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 38; ctx.shadowOffsetY = 12;
+  ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(190, 210, 1540, 540, 36); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = accent; ctx.beginPath(); ctx.roundRect(190, 210, 22, 540, [36,0,0,36]); ctx.fill();
+
+  // Top category pill
+  const tp = easeOutBack(lt / 0.3);
+  ctx.save(); ctx.translate(310, 315); ctx.scale(tp, tp);
+  ctx.font = '900 34px "PT", sans-serif';
+  const tag = b.quote_tag || '핵심 포인트';
+  const tw = ctx.measureText(tag).width;
+  ctx.fillStyle = accent; ctx.beginPath(); ctx.roundRect(0, -32, tw + 56, 64, 32); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; ctx.fillText(tag, 28, 12);
+  ctx.restore();
+
+  // Giant crisp main takeaway line
+  const mp = easeOutCubic((lt - 0.1) / 0.32);
+  ctx.save(); ctx.globalAlpha = mp; ctx.translate(310, 480 + (1-mp)*18);
+  ctx.font = '900 64px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+  ctx.fillText(b.quote_main || '', 0, 0);
+  // Animated accent underline
+  const uw = Math.min(1180, ctx.measureText(b.quote_main || '').width) * easeOutCubic((lt - 0.2) / 0.42);
+  ctx.fillStyle = accent; ctx.fillRect(0, 26, uw, 10);
+  ctx.restore();
+
+  // Secondary clean supporting line
+  const sp = easeOutCubic((lt - 0.28) / 0.32);
+  ctx.save(); ctx.globalAlpha = sp; ctx.translate(310, 610 + (1-sp)*14);
+  ctx.font = '800 42px "PT", sans-serif'; ctx.fillStyle = '#475569';
+  ctx.fillText('✓  ' + (b.quote_sub || ''), 0, 0);
+  ctx.restore();
+}}
+
 function renderAt(t) {{
   let b = BEATS[BEATS.length - 1];
   for (let i = 0; i < BEATS.length; i++) {{
@@ -1309,6 +1451,7 @@ function renderAt(t) {{
   if (f === 'chapter_wipe') renderChapterWipe(b, lt);
   else if (f === 'kinetic_num') renderKineticNum(b, lt);
   else if (f === 'data_chart') renderDataChart(b, lt);
+  else if (f === 'quote_card') renderQuoteCard(b, lt);
   else if (f === 'split_vs') renderSplitRight(b, lt);
   else if (f === 'showcase_hero') renderShowcaseHero(b, lt, b.dur);
   else if (f === 'stock_broll') renderStockBroll(b, lt, b.dur);
@@ -1377,7 +1520,18 @@ def render_section_njt(
 
     all_cues = _parse_srt(w / "narration.srt")
     sdr_clips = _list_sdr_clips(w)
-    plan = build_section_plan(ep, sec_idx, sec_start, seg_dur, all_cues, sdr_clips)
+    # 전체 9개 섹션(0..sec_idx)에 걸쳐 결정론적 전역 에셋 카운터를 누적해 모든 이미지·그래픽 최대 3회(MAX_ASSET_USES=3) 엄격 보장!
+    global_uses: dict[str, int] = {}
+    plan = None
+    for s_i in range(sec_idx + 1):
+        si_info = section_timings[s_i]
+        si_start = float(si_info.get("start_sec", 0.0))
+        if s_i + 1 < len(section_timings):
+            si_dur = float(section_timings[s_i + 1]["start_sec"]) - si_start
+        else:
+            si_dur = float(si_info.get("duration_sec", 20.0))
+        si_dur = max(1.0, round(si_dur, 3))
+        plan = build_section_plan(ep, s_i, si_start, si_dur, all_cues, sdr_clips, global_uses=global_uses)
     (sc_dir / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
 
     beats = plan["beats"]
