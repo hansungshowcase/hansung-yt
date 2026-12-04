@@ -554,7 +554,14 @@ def build_section_plan(
         avail_hero = _pick_hero_asset(mode)
         avail_stock = _pick_stock_photo(mode)
 
-        # 전체 7.2분 기준 모든 이미지·누끼·차트 최대 3회(실사 사진 최대 2회) 엄격 상한 적용!
+        # 전체 7.2분 기준:
+        # - 텍스트 포함 그래픽(차트·숫자·분할카드·인용카드·챕터)은 무조건 최대 1회(중복 0건!)
+        # - 순수 이미지/일러스트/실사/누끼는 최대 3회(MAX_ASSET_USES=3) 엄격 상한!
+        kin_key = ("kin:" + kin["big"]) if kin else None
+        can_kin = bool(kin and _can_use(kin_key, 1))
+        can_chart = bool(chart_kind and _can_use("chart:" + chart_kind, 1))
+        split_title_cand = DIAGRAM_SPECS.get(avail_diag[0] if avail_diag else mode, DIAGRAM_SPECS["checklist_final"])[1].split("·")[0].strip()
+        can_split = bool(avail_diag and _can_use("split:" + split_title_cand, 1))
         fmt = None
 
         # 1) 섹션 첫 컷: 주요 챕터는 밝은 챕터 전환 카드 (각 1회!)
@@ -567,25 +574,25 @@ def build_section_plan(
         # 2) 인트로 첫 컷: 반찬가게 오픈 전용 일러스트!
         elif i == 0 and sec_idx == 0 and avail_diag:
             fmt = "diagram"
-        # 3) 명확한 차트 데이터가 있고 전체 3회 미만이며 직전이 차트가 아니면 -> 밝은 Vox 데이터 차트!
-        elif chart_kind and _can_use("chart:" + chart_kind) and last_fmt != "data_chart":
+        # 3) 명확한 차트 데이터가 있고 아직 0회 사용(최대 1회!)이며 직전이 차트가 아니면 -> 밝은 Vox 데이터 차트!
+        elif can_chart and last_fmt != "data_chart":
             fmt = "data_chart"
             b["chart_kind"] = chart_kind
-        # 4) 강조 숫자가 있고 직전이 숫자 카드가 아니면 -> 밝은 키네틱 숫자 카운터!
-        elif kin and last_fmt not in ("kinetic_num", "chapter_wipe"):
+        # 4) 강조 숫자가 있고 아직 0회 사용(최대 1회!)이며 직전이 숫자 카드가 아니면 -> 밝은 키네틱 숫자 카운터!
+        elif can_kin and last_fmt not in ("kinetic_num", "chapter_wipe"):
             fmt = "kinetic_num"
             b["kinetic"] = kin
         # 5) 새 개념 도해가 처음 등장하고 이미지 3회 미만이면 -> 풀 단면 애니메이션 도해!
         elif avail_diag and avail_diag[0] not in used_full_diagrams and last_tone != "cream":
             fmt = "diagram"
-        # 6) 그 외: 이미지·그래프·화살표·실사 위주 최우선! 텍스트 전용(quote_card)은 중복 0% & 전체 최대 5컷 극소화!
+        # 6) 그 외: 텍스트 그래픽은 1회 엄격 제한, 시각 에셋(도해·줌인·실사·쇼케이스 히어로) 최우선!
         else:
             if last_tone == "cream":
-                pool = ["stock_broll", "data_chart", "showcase_hero", "split_vs", "kinetic_num", "quote_card"]
+                pool = ["stock_broll", "data_chart", "showcase_hero", "split_vs", "kinetic_num", "diagram_zoom"]
             elif last_tone == "graphic":
-                pool = ["diagram", "stock_broll", "diagram_zoom", "showcase_hero", "data_chart", "quote_card"]
+                pool = ["diagram", "stock_broll", "diagram_zoom", "showcase_hero", "data_chart"]
             else:  # hero / stock
-                pool = ["diagram", "data_chart", "split_vs", "diagram_zoom", "kinetic_num", "quote_card"]
+                pool = ["diagram", "data_chart", "split_vs", "diagram_zoom", "kinetic_num"]
 
             valid = []
             for cand in pool:
@@ -593,47 +600,66 @@ def build_section_plan(
                     continue
                 if cand == "stock_broll" and not avail_stock:
                     continue
-                if cand in ("diagram", "diagram_zoom", "split_vs") and not avail_diag:
+                if cand in ("diagram", "diagram_zoom") and not avail_diag:
+                    continue
+                if cand == "split_vs" and not can_split:
                     continue
                 if cand == "showcase_hero" and not avail_hero:
                     continue
-                if cand == "kinetic_num" and not kin:
+                if cand == "kinetic_num" and not can_kin:
                     continue
-                if cand == "data_chart" and (not chart_kind or not _can_use("chart:" + chart_kind)):
-                    continue
-                if cand == "quote_card" and not _can_use_quote(mode):
+                if cand == "data_chart" and not can_chart:
                     continue
                 valid.append(cand)
             if valid:
-                # quote_card는 무조건 맨 마지막 우선순위(시각 에셋이 있을 땐 절대 텍스트만 띄우지 않음!)
-                valid.sort(key=lambda c: (1 if c == "quote_card" else 0, fmt_use_count.get(c, 0), (pool.index(c) + i + sec_idx) % len(pool)))
+                valid.sort(key=lambda c: (fmt_use_count.get(c, 0), (pool.index(c) + i + sec_idx) % len(pool)))
                 fmt = valid[0]
             else:
-                # 가용한 시각 차트·실사·도해 중 하나를 우선 선택 (중복 quote_card 절대 생성 금지!)
+                # 텍스트 중복 절대 금지! 가용한 실사 -> 미사용 1회 차트 -> 가용 도해/줌인 -> 전체 풀에서 3회 미만 남은 밝은 실사/도해 순!
                 if avail_stock:
                     fmt = "stock_broll"
-                elif chart_kind and _can_use("chart:" + chart_kind):
+                elif can_chart:
                     fmt = "data_chart"
                     b["chart_kind"] = chart_kind
                 elif avail_diag:
                     fmt = "diagram_zoom" if last_fmt == "diagram" else "diagram"
                 else:
-                    # 최후에도 아직 3회 미만 남은 차트(전체 13종) 우선 사용!
+                    # 1회 미사용 차트 탐색
+                    picked_fb = False
                     for fb_c in ("roadmap_4steps", "flow_airflow_vs", "gauge_heat_38c", "bar_led_brightness", "gauge_as_downtime", "flow_drain_paths", "temp_stability", "bar_sizes_4_8", "bar_door_850_1100", "bar_price_350_550", "stack_total_cost"):
-                        if _can_use("chart:" + fb_c):
+                        if _can_use("chart:" + fb_c, 1):
                             fmt = "data_chart"
                             b["chart_kind"] = fb_c
+                            picked_fb = True
                             break
-                    else:
+                    if not picked_fb:
+                        # 전체 밝은 실사 사진 중 3회 미만 남은 것 우선 (텍스트 중복 0%!)
+                        for fn_s in ("sb_clean_cafe_morning.jpg", "sb_shop_open.jpg", "sb_deli_display.jpg", "sb_korean_banchan.jpg", "sb_salad_mealkit.jpg", "sb_fried_food.jpg", "sb_fresh_veg.jpg", "sb_kitchen_floor.jpg", "sb_outdoor_ac.jpg", "sb_tape_blueprint.jpg", "sb_wrench_tools.jpg", "sb_invoice_desk.jpg", "sb_cold_ice.jpg", "sb_led_display.jpg"):
+                            if (stock_bright_dir / fn_s).exists() and _can_use("stock:" + fn_s, MAX_ASSET_USES):
+                                fmt = "stock_broll"
+                                avail_stock = fn_s
+                                picked_fb = True
+                                break
+                    if not picked_fb:
+                        # 전체 32종 일러스트 중 3회 미만 남은 가장 연관 높은 일러스트 사용
+                        for m_fb, sp_fb in DIAGRAM_SPECS.items():
+                            if _can_use("img:" + sp_fb[0], MAX_ASSET_USES):
+                                fmt = "diagram" if last_fmt != "diagram" else "diagram_zoom"
+                                avail_diag = (m_fb, sp_fb[0])
+                                picked_fb = True
+                                break
+                    if not picked_fb:
                         fmt = "quote_card"
 
         fmt_use_count[fmt] = fmt_use_count.get(fmt, 0) + 1
 
-        # 선택된 포맷에 맞춰 실제 에셋 확정 + 전역 카운터 차감(<=3 보장, quote_card 중복 0%!)
+        # 선택된 포맷에 맞춰 실제 에셋 확정 + 전역 카운터 차감 (텍스트류=1회, 이미지류<=3회 엄격 보장!)
         if fmt in ("diagram", "diagram_zoom", "split_vs") and avail_diag:
             mode, img_fn = avail_diag
             b["mode"] = mode
             _mark_use("img:" + img_fn)
+            if fmt == "split_vs":
+                _mark_use("split:" + DIAGRAM_SPECS.get(mode, DIAGRAM_SPECS["checklist_final"])[1].split("·")[0].strip())
         elif fmt == "stock_broll" and avail_stock:
             b["stock_img"] = avail_stock
             _mark_use("stock:" + avail_stock)
@@ -643,6 +669,8 @@ def build_section_plan(
             if "chart_kind" not in b:
                 b["chart_kind"] = chart_kind or "roadmap_4steps"
             _mark_use("chart:" + b["chart_kind"])
+        elif fmt == "kinetic_num" and kin_key:
+            _mark_use(kin_key)
         elif fmt == "quote_card":
             bullets_q = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
             _mark_use("quote:" + bullets_q[0])
