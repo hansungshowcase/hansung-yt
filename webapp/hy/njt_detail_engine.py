@@ -1,10 +1,19 @@
 # -*- coding: utf-8 -*-
-"""NJT_BOOK + @thedalbee 30fps 디테일 모션 엔진 (1:1 자막 싱크 · 실사↔도해 교차).
+"""NJT_BOOK + Vox + @thedalbee 8-포맷 30fps 바이럴 리텐션 엔진 (0ms 자막 싱크 · 무반복 다중 포맷).
 
 핵심 원칙:
-1. 모든 컷 경계(t0, t1)는 narration.srt 자막 큐 시각에 정확히 스냅 — 자막만 먼저 뜨거나 그래픽이 늦게 따라오는 현상 0%.
-2. 14종 전용 #FAF7F0 단면·비교 일러스트에 각 주제별 30fps HyperFrames Canvas 애니메이션(흐르는 냉기/열기 화살표, 손그림 동그라미, 스포트라이트, 체크 스탬프 등) 결합.
-3. 실제 촬영 SDR 영상(work/sdr/*.mp4)과 2.4~4.2초 리듬으로 교차해 지루함 0%, 어두운 블러 박스·글씨 가림 0%.
+1. 0ms 자막↔그래픽 밀리초 싱크: 모든 컷 경계(t0, t1)는 narration.srt 자막 큐 시작 시각에 하드컷 스냅.
+   비트 내부의 강조 애니메이션(숫자 카운터, 막대그래프, 말풍선, 손그림 원, 체크마크)도
+   해당 키워드가 나오는 정확한 자막 큐 오프셋(cue_offsets)에 트리거됨.
+2. 8가지 이질적 화면 포맷 순환 (절대 같은 포맷·같은 배경색 연속 금지):
+   - chapter_wipe : 다크 틸/앰버 챕터 전환 카드 (섹션 시작 리셋)
+   - kinetic_num  : 딥 차콜(#11161D) 그리드 + 대형 카운터·키네틱 숫자 (색감 리셋)
+   - data_chart   : 딥 네이비(#0F172A) Vox 스타일 막대그래프·켈빈 스펙트럼·총액 누적 차트
+   - split_vs     : 50:50 좌우 분할 (좌: 움직이는 실사 영상 / 우: 자막 큐 싱크 핵심 카드·말풍선)
+   - diagram      : #FAF7F0 크림 단면 일러스트 + 30fps 흐르는 화살표·손그림 원
+   - diagram_zoom : 단면 일러스트 특정 핵심 부위 1.6x 매크로 줌 + 실시간 게이지/치수선
+   - real_showcase: 실제 촬영 SDR 쇼케이스 움직이는 영상 (8종 원본 중복 억제)
+   - stock_broll  : 생생한 실사 델리·밀키트·매장 푸드 B-roll (동적 줌인)
 """
 from __future__ import annotations
 
@@ -18,7 +27,6 @@ from pathlib import Path
 
 from . import common as C
 
-# 17가지 디테일 모션 모드 -> (일러스트 파일명, 좌상단 깔끔한 라벨, 포인트 컬러)
 DIAGRAM_SPECS = {
     "cost_trap": ("exp_cost_trap.png", "350만 원 본체값 vs 실제 누적 총액", "#DC2626"),
     "air_open": ("exp_air_open.png", "오픈형 · 에어커튼 냉기 유출", "#DC2626"),
@@ -38,6 +46,22 @@ DIAGRAM_SPECS = {
     "summer_as": ("exp_summer_as.png", "한여름 폭염 고장 대비 · 당일 AS망", "#DC2626"),
     "checklist_final": ("exp_checklist_final.png", "반찬쇼케이스 구매 4대 핵심 기준", "#0D9488"),
 }
+
+# 섹션별 챕터 전환 카드 (POINT 01 ~ 04 + 핵심 정리)
+CHAPTER_CARDS = {
+    2: ("POINT 01", "앞문형 vs 오픈형 & 기성 규격", "#0D9488"),
+    3: ("POINT 02", "반찬 색감 살리는 조명 색온도", "#D97706"),
+    4: ("POINT 03", "내치형 vs 외치형 & 배수 방식", "#0284C7"),
+    5: ("POINT 04", "견적 총액 함정 & 여름 폭염 AS", "#DC2626"),
+    7: ("SUMMARY", "계약 전 필수 4대 기준 총정리", "#0D9488"),
+}
+
+# 안전한 비정육 푸드/매장 B-roll (삼베숙성고 등 육류 사진 절대 제외!)
+SAFE_STOCK_FILES = [
+    "fresh_salad_meal_kit_retail_di_IlJeeoxm5JA.jpg",
+    "warm_cool_led_retail_food_show_9zoKO4ltZv0.jpg",
+    "commercial_stainless_refrigera_hG85jQJq-tw.jpg",
+]
 
 
 def _parse_srt(srt_path: Path) -> list[dict]:
@@ -63,10 +87,7 @@ def _parse_srt(srt_path: Path) -> list[dict]:
 
 
 def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
-    """자막 1줄의 핵심 키워드로 정확한 설명 도해 모드를 1:1 판별한다."""
     t = text.replace(" ", "")
-
-    # 1. 명확한 주제 전환 키워드 (최우선)
     if any(k in t for k in ("롤스크린", "차단기", "마감후덮")):
         return "rollscreen_breaker"
     if any(k in t for k in ("앞문형", "미닫이", "보온병", "유리문이", "냉기를가둬", "2도에서5도", "2도~5도", "앞문미닫이")):
@@ -101,24 +122,61 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> str:
         return "checklist_final"
     if any(k in t for k in ("열평에서", "열다섯평", "매장동선", "손님이바로")):
         return "rear_service"
-
-    # 2. 문맥 유지(Sticky) — 직전 모드가 같은 섹션 주제면 유지
     if prev_mode:
         return prev_mode
-
-    # 3. 섹션별 기본 도해
     defaults = {
-        0: "cost_trap",
-        1: "checklist_final",
-        2: "air_open",
-        3: "light_4000",
-        4: "heat_in",
-        5: "quote_check",
-        6: "checklist_final",
-        7: "checklist_final",
-        8: "rear_service",
+        0: "cost_trap", 1: "checklist_final", 2: "air_open", 3: "light_4000",
+        4: "heat_in", 5: "quote_check", 6: "checklist_final", 7: "checklist_final", 8: "rear_service",
     }
     return defaults.get(sec_idx, "checklist_final")
+
+
+def _extract_kinetic_payload(cues: list[dict], beat_t0: float) -> dict | None:
+    """비트 내 자막에 강조 숫자/핵심 데이터가 있으면 정확한 큐 발화 시각(trig_t)과 함께 반환."""
+    rules = [
+        (r"350\s*만", "350만 원", "같은 6자(1800mm) 최저가 견적", "#F59E0B", "A업체 본체값 기준"),
+        (r"550\s*만", "550만 원+", "사양·열선·외치형 풀옵션 견적", "#EF4444", "최대 200만 원 차이"),
+        (r"백만\s*원|100\s*만", "100만 원+", "계약 전 체크로 아끼는 지출", "#14B8A6", "주문제작·옵션 거품 제거"),
+        (r"2도\s*에서\s*5도|2도~5도", "2℃ ~ 5℃", "앞문형 미닫이 안정 냉장 온도", "#38BDF8", "전기요금·모터 부하 대폭 절감"),
+        (r"850|900\s*밀리|1100\s*밀리", "850mm vs 1100mm", "상가 출입문 폭 vs 본체 앞뒤 깊이", "#EF4444", "사전 실측 안 하면 사다리차 추가비용"),
+        (r"6000|6500\s*켈빈", "6500K", "주광색 · 쨍하고 시원한 하얀빛", "#38BDF8", "밀키트 · 샐러드 · 해물 · 젓갈 추천"),
+        (r"4000\s*켈빈", "4000K", "주백색 · 맑은 낮 햇살 표준빛", "#14B8A6", "종합 반찬가게 · 나물/김치/조림 최적"),
+        (r"2700|3000\s*켈빈", "3000K", "전구색 · 따뜻한 노란 윤기빛", "#F59E0B", "모둠전 · 튀김 · 생선구이 · 족발 추천"),
+        (r"30\s*만\s*원\s*에서\s*70|70\s*만", "30~70만 원", "외치형 벽 타공·구리배관 추가비", "#38BDF8", "실외기 자리·소음 민원 사전 확인"),
+        (r"15\s*에서\s*20|20\s*센티", "15~20cm↑", "내치형 뒷벽·천장 필수 이격 거리", "#F59E0B", "하단 통풍구 막힘 시 한여름 과열"),
+        (r"부가세\s*10|10\s*퍼센트", "부가세 +10%", "운송비 · 안착비 · 배관비 별도 함정", "#EF4444", "반드시 최종 안착 총액으로 비교"),
+        (r"7월|8월|폭염", "7·8월 폭염", "한여름 주말 고장 = 반찬 전량 폐기", "#EF4444", "당일·익일 출장 AS망 필수 확인"),
+        (r"1년\s*무상", "1년 무상 보증", "콤프레셔(모터) + 출장비 포함 여부", "#14B8A6", "국산 호환 부품 사용 여부 체크"),
+    ]
+    for idx, c in enumerate(cues):
+        txt = c["text"]
+        for pat, big, sub, col, pill in rules:
+            if re.search(pat, txt):
+                return {
+                    "big": big,
+                    "sub": sub,
+                    "color": col,
+                    "pill": pill,
+                    "trig_t": round(max(0.0, c["t0"] - beat_t0), 3),
+                }
+    return None
+
+
+def _pick_data_chart_kind(cues_text: str, mode: str) -> str | None:
+    t = cues_text.replace(" ", "")
+    if ("350" in t and "550" in t) or "550만원" in t:
+        return "bar_price_350_550"
+    if any(k in t for k in ("부가세", "운송비", "안착비", "배관비", "최종총액", "총액으로")):
+        return "stack_total_cost"
+    if any(k in t for k in ("출입문폭", "850", "앞뒤깊이", "1100")):
+        return "bar_door_850_1100"
+    if mode in ("light_6500", "light_4000", "light_3000"):
+        return f"kelvin_{mode.split('_')[1]}"
+    if any(k in t for k in ("1200", "1500", "1800", "2100", "2400", "네다섯자", "여덟자")):
+        return "bar_sizes_4_8"
+    if any(k in t for k in ("2도에서5도", "전기요금", "모터무리")):
+        return "temp_stability"
+    return None
 
 
 def _list_sdr_clips(w: Path) -> list[dict]:
@@ -135,10 +193,12 @@ def _list_sdr_clips(w: Path) -> list[dict]:
             )
         except Exception:
             dur = 5.0
-        # 섹션 번호 추출 (sec03_1_IMG_0475_sdr.mp4 -> 2)
         m = re.match(r"sec(\d+)_", p.name)
         sec_hint = int(m.group(1)) - 1 if m else -1
-        out.append({"path": p, "name": p.name, "dur": dur, "sec_hint": sec_hint})
+        # 원본 촬영 번호(IMG_0472 등) 추출해 같은 원본 연속 반복 방지
+        m_img = re.search(r"IMG_\d+", p.name)
+        src_id = m_img.group(0) if m_img else p.name
+        out.append({"path": p, "name": p.name, "src_id": src_id, "dur": dur, "sec_hint": sec_hint})
     return out
 
 
@@ -150,12 +210,13 @@ def build_section_plan(
     all_cues: list[dict],
     sdr_clips: list[dict],
 ) -> dict:
-    """자막 큐 타임스탬프에 100% 스냅된 섹션 컷 플랜(도해 ↔ 실사 교차)을 생성한다."""
+    """0ms 자막 스냅 + 8가지 이질적 포맷 무반복 스케줄링 플랜을 생성한다."""
+    w = C.work_dir(ep)
     sec_end = sec_start + seg_dur
     cues = []
     for c in all_cues:
         mid = 0.5 * (c["t0"] + c["t1"])
-        if sec_start - 0.15 <= mid <= sec_end + 0.15:
+        if sec_start - 0.12 <= mid <= sec_end + 0.12:
             lt0 = max(0.0, c["t0"] - sec_start)
             lt1 = min(seg_dur, c["t1"] - sec_start)
             if lt1 > lt0 + 0.05:
@@ -164,96 +225,183 @@ def build_section_plan(
     if not cues:
         cues = [{"t0": 0.0, "t1": seg_dur, "text": ""}]
 
-    # 각 자막 큐에 정확한 도해 모드 태깅
     prev_m = None
     for c in cues:
         m = detect_cue_mode(c["text"], sec_idx, prev_m)
         c["mode"] = m
         prev_m = m
 
-    # 자막 큐 경계에 맞춰 2.4~4.2초 단위 비트로 묶기 (주제 바뀌면 즉시 새 비트!)
-    beats = []
-    cur_cues = [cues[0]]
+    # 자막 큐 경계에 맞춰 1.8~3.4초 단위 비트로 쪼개기 (주제/핵심숫자 전환 시 즉시 컷!)
+    beats_raw = []
+    cur = [cues[0]]
     for c in cues[1:]:
-        cur_dur = cur_cues[-1]["t1"] - cur_cues[0]["t0"]
-        mode_changed = (c["mode"] != cur_cues[0]["mode"])
-        # 주제 바뀌었으면 기존 비트가 1.3초 이상일 때 즉시 컷 (자막과 100% 동시 전환!)
-        if mode_changed and cur_dur >= 1.2:
-            beats.append(cur_cues)
-            cur_cues = [c]
-        elif cur_dur >= 2.4:
-            beats.append(cur_cues)
-            cur_cues = [c]
+        cur_dur = cur[-1]["t1"] - cur[0]["t0"]
+        mode_changed = (c["mode"] != cur[0]["mode"])
+        has_big_num = _extract_kinetic_payload([c], c["t0"]) is not None
+        if (mode_changed or has_big_num) and cur_dur >= 1.15:
+            beats_raw.append(cur)
+            cur = [c]
+        elif cur_dur >= 2.45:
+            beats_raw.append(cur)
+            cur = [c]
         else:
-            cur_cues.append(c)
-    if cur_cues:
-        # 마지막 비트가 너무 짧으면(<1.5s) 직전 비트에 합치기 (단, 모드가 같을 때)
-        if beats and (cur_cues[-1]["t1"] - cur_cues[0]["t0"]) < 1.4 and cur_cues[0]["mode"] == beats[-1][0]["mode"]:
-            beats[-1].extend(cur_cues)
+            cur.append(c)
+    if cur:
+        if beats_raw and (cur[-1]["t1"] - cur[0]["t0"]) < 1.25 and cur[0]["mode"] == beats_raw[-1][0]["mode"]:
+            beats_raw[-1].extend(cur)
         else:
-            beats.append(cur_cues)
+            beats_raw.append(cur)
 
-    # 타임라인을 빈틈없이 0.0 .. seg_dur 로 연결 (각 비트의 시작은 첫 자막 큐의 정확한 t0!)
-    # 단, 첫 비트는 0.0 시작, 이후 비트 i는 cues[0].t0 시작, 이전 비트 i-1은 비트 i의 t0에서 종료
+    # 정확한 0ms 경계 타임스탬프 (beat[i].t0 == 첫 자막 큐의 t0!)
     beat_objs = []
-    for i, b_cues in enumerate(beats):
+    for i, b_cues in enumerate(beats_raw):
         t0 = 0.0 if i == 0 else b_cues[0]["t0"]
-        t1 = seg_dur if i == len(beats) - 1 else beats[i + 1][0]["t0"]
+        t1 = seg_dur if i == len(beats_raw) - 1 else beats_raw[i + 1][0]["t0"]
         if t1 <= t0 + 0.1:
             continue
-        # 가장 많이 등장하거나 첫 자막의 모드 채택
-        mode = b_cues[0]["mode"]
+        cue_offsets = [round(max(0.0, c["t0"] - t0), 3) for c in b_cues]
         beat_objs.append({
             "idx": len(beat_objs),
             "t0": round(t0, 3),
             "t1": round(t1, 3),
             "dur": round(t1 - t0, 3),
-            "mode": mode,
+            "mode": b_cues[0]["mode"],
             "cues": [c["text"] for c in b_cues],
+            "cue_offsets": cue_offsets,
+            "_raw_cues": b_cues,
         })
 
-    # 도해 ↔ 실사 교차 배정 (주제가 새로 바뀔 때는 무조건 도해(diagram)로 설명! 같은 주제가 이어지면 실사(real)로 교차!)
-    # 단, 섹션 8(마무리)은 감성 실사 비중을 조금 높임
-    sec_sdrs = [s for s in sdr_clips if s["sec_hint"] == sec_idx]
-    other_sdrs = [s for s in sdr_clips if s["sec_hint"] != sec_idx]
-    sdr_pool = sec_sdrs + other_sdrs
-    sdr_cursor = 0
-    seen_modes = set()
+    # 중복 억제 SDR 풀 (원본 IMG_ 번호 기준으로 다양하게 분산)
+    unique_by_src = []
+    seen_src = set()
+    for s in [x for x in sdr_clips if x["sec_hint"] == sec_idx] + sdr_clips:
+        if s["src_id"] not in seen_src:
+            seen_src.add(s["src_id"])
+            unique_by_src.append(s)
+    sdr_pool = unique_by_src or sdr_clips
+    stock_avail = [f for f in SAFE_STOCK_FILES if (w / "unsplash" / f).exists()]
+
+    sdr_cursor = sec_idx * 2
+    stock_cursor = sec_idx
+    last_fmt = None
+    last_tone = None  # "dark" | "cream" | "photo"
+    used_full_diagrams = set()
+    used_charts = set()
+    fmt_use_count = {}
+
+    def _tone_of(fmt: str) -> str:
+        if fmt in ("chapter_wipe", "kinetic_num", "data_chart", "split_vs"):
+            return "dark"
+        if fmt in ("diagram", "diagram_zoom"):
+            return "cream"
+        return "photo"
 
     for i, b in enumerate(beat_objs):
         mode = b["mode"]
-        prev_kind = beat_objs[i - 1]["kind"] if i > 0 else None
-        prev_mode = beat_objs[i - 1]["mode"] if i > 0 else None
+        raw_cues = b.pop("_raw_cues")
+        joined_txt = " ".join(b["cues"])
+        kin = _extract_kinetic_payload(raw_cues, b["t0"])
+        chart_kind = _pick_data_chart_kind(joined_txt, mode)
 
-        if sec_idx == 8 and i in (0, 2, 4):
-            kind = "real"
-        elif mode != prev_mode and mode not in seen_modes:
-            # 새로운 핵심 개념이 처음 나오면 무조건 해당 맞춤 애니메이션 도해로 즉각 설명!
-            kind = "diagram"
-        elif prev_kind == "diagram":
-            # 도해 다음엔 실사 움직이는 컷으로 리듬 전환!
-            kind = "real"
+        # 8-포맷 지능형 선택 (절대 같은 포맷 연속 X, 최소 사용 포맷 우선 순환, 밝기/색감 톤 교차!)
+        fmt = None
+
+        # 1) 섹션 첫 컷: 주요 챕터는 다크 챕터 전환 와이프 카드!
+        if i == 0 and sec_idx in CHAPTER_CARDS:
+            fmt = "chapter_wipe"
+            cc = CHAPTER_CARDS[sec_idx]
+            b["chapter_tag"] = cc[0]
+            b["chapter_title"] = cc[1]
+            b["accent"] = cc[2]
+        # 2) 인트로 첫 컷: 생생한 푸드 B-roll 훅!
+        elif i == 0 and sec_idx == 0 and stock_avail:
+            fmt = "stock_broll"
+        # 3) 명확한 차트/비교 데이터가 있고 아직 안 쓴 차트며 직전이 차트가 아니면 -> Vox 데이터 차트!
+        elif chart_kind and chart_kind not in used_charts and last_fmt != "data_chart":
+            fmt = "data_chart"
+            b["chart_kind"] = chart_kind
+            used_charts.add(chart_kind)
+        # 4) 강조 숫자가 있고 직전이 다크 숫자 카드가 아니면 -> 다크 차콜 키네틱 숫자 카운터!
+        elif kin and last_fmt not in ("kinetic_num", "chapter_wipe"):
+            fmt = "kinetic_num"
+            b["kinetic"] = kin
+        # 5) 새 개념 도해가 처음 등장하고 직전이 크림 도해가 아니면 -> 풀 단면 애니메이션 도해!
+        elif mode not in used_full_diagrams and last_tone != "cream":
+            fmt = "diagram"
+            used_full_diagrams.add(mode)
+        # 6) 그 외: 직전 톤을 피하고, 아직 적게 쓴 포맷을 우선 선택해 8포맷 골고루 순환!
         else:
-            # 실사 다음엔 다시 도해!
-            kind = "diagram"
+            if last_tone == "cream":
+                pool = ["real_showcase", "split_vs", "stock_broll", "kinetic_num", "data_chart"]
+            elif last_tone == "dark":
+                pool = ["real_showcase", "diagram_zoom", "stock_broll", "diagram"]
+            else:  # photo
+                pool = ["diagram", "split_vs", "diagram_zoom", "kinetic_num", "data_chart"]
 
-        b["kind"] = kind
-        if kind == "diagram":
-            seen_modes.add(mode)
-            spec = DIAGRAM_SPECS.get(mode, DIAGRAM_SPECS["checklist_final"])
-            b["img"] = spec[0]
-            b["label"] = spec[1]
+            valid = []
+            for cand in pool:
+                if cand == last_fmt:
+                    continue
+                if cand == "stock_broll" and not stock_avail:
+                    continue
+                if cand == "kinetic_num" and not kin:
+                    continue
+                if cand == "data_chart" and not chart_kind:
+                    continue
+                valid.append(cand)
+            if valid:
+                # 가장 적게 쓴 포맷을 우선 선택 (동률이면 (i+sec_idx) 로테이션)
+                valid.sort(key=lambda c: (fmt_use_count.get(c, 0), (pool.index(c) + i + sec_idx) % len(pool)))
+                fmt = valid[0]
+            else:
+                fmt = "real_showcase" if last_fmt != "real_showcase" else "diagram_zoom"
+
+        fmt_use_count[fmt] = fmt_use_count.get(fmt, 0) + 1
+
+        # 선택된 포맷별 메타 데이터 채우기
+        b["format"] = fmt
+        spec = DIAGRAM_SPECS.get(mode, DIAGRAM_SPECS["checklist_final"])
+        b["img"] = spec[0]
+        b["label"] = spec[1]
+        if "accent" not in b:
             b["accent"] = spec[2]
-        else:
+
+        if fmt == "kinetic_num" and "kinetic" not in b:
+            b["kinetic"] = kin or {
+                "big": b["label"].split("·")[0].strip(),
+                "sub": b["label"],
+                "color": b["accent"],
+                "pill": b["cues"][0][:18],
+                "trig_t": 0.0,
+            }
+        elif fmt == "data_chart" and "chart_kind" not in b:
+            b["chart_kind"] = chart_kind or "bar_price_350_550"
+        elif fmt == "stock_broll":
+            sf = stock_avail[stock_cursor % len(stock_avail)]
+            stock_cursor += 1
+            b["stock_img"] = sf
+            b["stock_tag"] = b["label"].split("·")[0].strip()
+        elif fmt in ("real_showcase", "split_vs"):
             clip = sdr_pool[sdr_cursor % len(sdr_pool)]
-            # 같은 원본 파일이라도 매번 다른 시작점(0s, 1.8s, 3.2s)으로 슬라이스해 중복 느낌 제거
             max_ss = max(0.0, clip["dur"] - b["dur"] - 0.1)
-            ss_step = (sdr_cursor // max(1, len(sdr_pool))) * 1.7 + (i % 3) * 0.9
-            ss = round(ss_step % max(0.01, max_ss), 2) if max_ss > 0.4 else 0.0
+            ss = round(((sdr_cursor * 1.35) % max(0.01, max_ss)), 2) if max_ss > 0.35 else 0.0
             b["sdr_path"] = str(clip["path"])
             b["sdr_name"] = clip["name"]
             b["sdr_ss"] = ss
+            b["sdr_zoom"] = 1.0 + (sdr_cursor % 3) * 0.09  # 앵글 변주 (1.0x, 1.09x, 1.18x)
             sdr_cursor += 1
+            if fmt == "split_vs":
+                # 우측 다크 패널에 자막 큐 발화 시점에 맞춰 팝인할 짧은 핵심 문구 최대 3개
+                b["split_title"] = b["label"].split("·")[0].strip()
+                b["split_items"] = [
+                    {"t": b["cue_offsets"][k], "txt": b["cues"][k][:22]}
+                    for k in range(min(3, len(b["cues"])))
+                ]
+
+        if fmt == "diagram":
+            used_full_diagrams.add(mode)
+        last_fmt = fmt
+        last_tone = _tone_of(fmt)
 
     return {
         "ep": ep,
@@ -264,36 +412,55 @@ def build_section_plan(
     }
 
 
-def _img_data_uri(p: Path) -> str:
-    b64 = base64.b64encode(p.read_bytes()).decode("ascii")
-    return f"data:image/png;base64,{b64}"
+def _data_uri(p: Path) -> str:
+    ext = "jpeg" if p.suffix.lower() in (".jpg", ".jpeg") else "png"
+    return f"data:image/{ext};base64," + base64.b64encode(p.read_bytes()).decode("ascii")
 
 
-def _build_section_hf_html(comp_id: str, diagram_beats: list[dict], explain_dir: Path) -> str:
-    """섹션 내 모든 도해 비트를 하나의 30fps HyperFrames HTML5 Canvas 컴포지션으로 묶는다."""
-    # 필요한 이미지만 data URI로 내장
-    needed_imgs = sorted({b["img"] for b in diagram_beats})
+def _build_section_hf_html(
+    comp_id: str,
+    hf_beats: list[dict],
+    explain_dir: Path,
+    unsplash_dir: Path,
+) -> str:
+    """섹션 내 모든 그래픽 비트(chapter_wipe/kinetic_num/data_chart/split_vs/diagram/diagram_zoom/stock_broll)를
+    단일 30fps HyperFrames HTML5 Canvas 프로젝트로 일괄 컴파일한다."""
     img_map = {}
-    for fname in needed_imgs:
-        p = explain_dir / fname
-        if p.exists():
-            img_map[fname] = _img_data_uri(p)
+    for b in hf_beats:
+        if b["format"] in ("diagram", "diagram_zoom"):
+            fn = b["img"]
+            if fn not in img_map and (explain_dir / fn).exists():
+                img_map[fn] = _data_uri(explain_dir / fn)
+        elif b["format"] == "stock_broll":
+            fn = b["stock_img"]
+            if fn not in img_map and (unsplash_dir / fn).exists():
+                img_map[fn] = _data_uri(unsplash_dir / fn)
 
-    # 타임라인상 도해 비트 연속 배치 (각 비트 사이에 0.0s 간격, 정확히 b["dur"] 길이)
     packed = []
     cur = 0.0
-    for b in diagram_beats:
+    for b in hf_beats:
         d = float(b["dur"])
-        packed.append({
+        entry = {
             "beat_idx": b["idx"],
+            "format": b["format"],
             "mode": b["mode"],
-            "img": b["img"],
-            "label": b["label"],
-            "accent": b["accent"],
+            "img": b.get("img", ""),
+            "stock_img": b.get("stock_img", ""),
+            "stock_tag": b.get("stock_tag", ""),
+            "label": b.get("label", ""),
+            "accent": b.get("accent", "#0D9488"),
+            "chapter_tag": b.get("chapter_tag", ""),
+            "chapter_title": b.get("chapter_title", ""),
+            "kinetic": b.get("kinetic"),
+            "chart_kind": b.get("chart_kind", ""),
+            "split_title": b.get("split_title", ""),
+            "split_items": b.get("split_items", []),
+            "cue_offsets": b.get("cue_offsets", [0.0]),
             "t0": round(cur, 4),
             "t1": round(cur + d, 4),
             "dur": round(d, 4),
-        })
+        }
+        packed.append(entry)
         cur += d
     total_dur = max(0.5, round(cur, 4))
 
@@ -303,8 +470,9 @@ def _build_section_hf_html(comp_id: str, diagram_beats: list[dict], explain_dir:
 <meta charset="UTF-8">
 <style>
 @font-face {{ font-family:'PT'; font-weight:800; src:url('assets/Pretendard-ExtraBold.otf'); }}
+@font-face {{ font-family:'PT'; font-weight:900; src:url('assets/Pretendard-Black.otf'); }}
 * {{ margin:0; padding:0; box-sizing:border-box; }}
-html, body {{ width:1920px; height:1080px; overflow:hidden; background:#FAF7F0; }}
+html, body {{ width:1920px; height:1080px; overflow:hidden; background:#11161D; }}
 canvas {{ display:block; width:1920px; height:1080px; }}
 </style>
 </head>
@@ -333,10 +501,7 @@ const loadPromises = Object.keys(IMG_SRC).map(k => new Promise(res => {{
 
 function clamp(v, a, b) {{ return Math.max(a, Math.min(b, v)); }}
 function easeOutCubic(x) {{ return 1 - Math.pow(1 - clamp(x, 0, 1), 3); }}
-function easeOutBack(x) {{
-  const t = clamp(x, 0, 1) - 1;
-  return 1 + t * t * (2.7 * t + 1.7);
-}}
+function easeOutBack(x) {{ const t = clamp(x, 0, 1) - 1; return 1 + t*t*(2.7*t + 1.7); }}
 
 function bezier(p0, p1, p2, p3, t) {{
   const u = 1 - t;
@@ -352,115 +517,373 @@ function bezierTangent(p0, p1, p2, p3, t) {{
   return Math.atan2(dy, dx);
 }}
 
+function drawGridBg(bg, lineCol) {{
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = lineCol; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 80) {{ ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }}
+  for (let y = 0; y < H; y += 80) {{ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }}
+}}
+
+function drawCover(im, zoom=1.0, panX=0, panY=0) {{
+  if (!im || !im.naturalWidth) return;
+  const ir = im.naturalWidth / im.naturalHeight, cr = W / H;
+  let dw, dh;
+  if (ir > cr) {{ dh = H * zoom; dw = dh * ir; }} else {{ dw = W * zoom; dh = dw / ir; }}
+  ctx.drawImage(im, (W - dw)/2 + panX, (H - dh)/2 + panY, dw, dh);
+}}
+
 function drawChevron(x, y, ang, size, color, alpha) {{
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 6.0;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-size*0.75, -size*0.68);
-  ctx.lineTo(size*0.48, 0);
-  ctx.lineTo(-size*0.75, size*0.68);
-  ctx.stroke();
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color; ctx.lineWidth = 6.0; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(-size*0.75, -size*0.68); ctx.lineTo(size*0.48, 0); ctx.lineTo(-size*0.75, size*0.68); ctx.stroke();
   ctx.restore();
 }}
 
 function drawGlowingDot(x, y, r, color, alpha) {{
-  ctx.save();
-  ctx.globalAlpha = alpha;
+  ctx.save(); ctx.globalAlpha = alpha;
   const g = ctx.createRadialGradient(x, y, 0, x, y, r*2.4);
-  g.addColorStop(0, color);
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(x, y, r*2.4, 0, Math.PI*2);
-  ctx.fill();
+  g.addColorStop(0, color); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r*2.4, 0, Math.PI*2); ctx.fill();
   ctx.restore();
 }}
 
 function drawHandCircle(cx, cy, rx, ry, progress, color, lw=7.5) {{
   if (progress <= 0) return;
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
-  ctx.lineCap = 'round';
-  ctx.globalAlpha = 0.90;
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.globalAlpha = 0.90;
   ctx.beginPath();
   const steps = Math.max(4, Math.floor(80 * clamp(progress, 0, 1)));
   for (let i = 0; i <= steps; i++) {{
-    const u = i / 80;
-    const a = -Math.PI * 0.65 + u * Math.PI * 2.12;
-    const wobble = 1 + 0.032 * Math.sin(a * 3.0) + 0.018 * Math.cos(a * 5.0);
-    const x = cx + Math.cos(a) * rx * wobble;
-    const y = cy + Math.sin(a) * ry * wobble;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    const u = i / 80, a = -Math.PI*0.65 + u*Math.PI*2.12;
+    const w = 1 + 0.032*Math.sin(a*3) + 0.018*Math.cos(a*5);
+    const x = cx + Math.cos(a)*rx*w, y = cy + Math.sin(a)*ry*w;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }}
-  ctx.stroke();
-  ctx.restore();
-}}
-
-function drawHandUnderline(x0, x1, y, progress, color, lw=7) {{
-  if (progress <= 0) return;
-  const p = clamp(progress, 0, 1);
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
-  ctx.lineCap = 'round';
-  ctx.globalAlpha = 0.88;
-  ctx.beginPath();
-  const steps = Math.max(3, Math.floor(40 * p));
-  for (let i = 0; i <= steps; i++) {{
-    const u = i / 40;
-    const x = x0 + (x1 - x0) * u;
-    const yy = y + Math.sin(u * Math.PI * 2.5) * 4;
-    if (i === 0) ctx.moveTo(x, yy);
-    else ctx.lineTo(x, yy);
-  }}
-  ctx.stroke();
-  ctx.restore();
+  ctx.stroke(); ctx.restore();
 }}
 
 function drawPulseRing(cx, cy, baseR, lt, color) {{
   for (let k = 0; k < 2; k++) {{
-    const u = (lt * 0.85 + k * 0.5) % 1.0;
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 5 * (1 - u);
-    ctx.globalAlpha = (1 - u) * 0.72;
-    ctx.beginPath();
-    ctx.arc(cx, cy, baseR + u * 65, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    const u = (lt * 0.9 + k * 0.5) % 1.0;
+    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 5*(1-u); ctx.globalAlpha = (1-u)*0.75;
+    ctx.beginPath(); ctx.arc(cx, cy, baseR + u*65, 0, Math.PI*2); ctx.stroke(); ctx.restore();
   }}
 }}
 
 function drawCheckBadge(cx, cy, r, sc, color) {{
   if (sc <= 0.01) return;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(sc, sc);
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 5.5;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.42, 0);
-  ctx.lineTo(-r * 0.08, r * 0.34);
-  ctx.lineTo(r * 0.44, -r * 0.32);
-  ctx.stroke();
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#FFF'; ctx.lineWidth = 5.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(-r*0.42, 0); ctx.lineTo(-r*0.08, r*0.34); ctx.lineTo(r*0.44, -r*0.32); ctx.stroke();
   ctx.restore();
 }}
 
-function drawOverlayForMode(mode, lt, dur) {{
+// ─────── FORMAT A: CHAPTER WIPE (섹션 리셋 다크 챕터 카드) ───────
+function renderChapterWipe(b, lt) {{
+  drawGridBg('#0E1319', 'rgba(255,255,255,0.04)');
+  const accent = b.accent || '#0D9488';
+  // Diagonal sweeping accent ribbon
+  const wp = easeOutCubic(lt / 0.38);
+  ctx.save();
+  ctx.fillStyle = accent; ctx.globalAlpha = 0.16;
+  ctx.fillRect(0, 0, W * wp, H);
+  ctx.restore();
+
+  const tagP = easeOutBack(lt / 0.32);
+  ctx.save(); ctx.translate(W/2, 360); ctx.scale(tagP, tagP);
+  ctx.fillStyle = accent; ctx.beginPath(); ctx.roundRect(-165, -42, 330, 84, 42); ctx.fill();
+  ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
+  ctx.fillText(b.chapter_tag || 'POINT', 0, 15);
+  ctx.restore();
+
+  const titleP = easeOutCubic((lt - 0.12) / 0.35);
+  ctx.save(); ctx.globalAlpha = titleP; ctx.translate(W/2, 540 + (1-titleP)*28);
+  ctx.font = '900 84px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC'; ctx.textAlign = 'center';
+  ctx.fillText(b.chapter_title || '', 0, 20);
+  ctx.fillStyle = accent;
+  const barW = 540 * easeOutCubic((lt - 0.25) / 0.4);
+  ctx.fillRect(-barW/2, 68, barW, 10);
+  ctx.restore(); ctx.textAlign = 'left';
+}}
+
+// ─────── FORMAT B: KINETIC NUMBER COUNTER (딥 차콜 대형 숫자 — 발화 시점 정확 트리거) ───────
+function renderKineticNum(b, lt) {{
+  drawGridBg('#11161D', 'rgba(255,255,255,0.045)');
+  const kin = b.kinetic || {{ big: b.label, sub: '', color: '#F59E0B', pill: '', trig_t: 0 }};
+  const col = kin.color || '#F59E0B';
+  const trig = Math.max(0, kin.trig_t || 0);
+  const klt = Math.max(0, lt - trig * 0.7); // 발화 직전 자연스럽게 진입해 정확히 단어에서 정점!
+
+  const rg = ctx.createRadialGradient(W/2, H/2, 30, W/2, H/2, 760);
+  rg.addColorStop(0, col + '28'); rg.addColorStop(1, 'rgba(17,22,29,0)');
+  ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+
+  ctx.textAlign = 'center';
+  ctx.font = '800 44px "PT", sans-serif'; ctx.fillStyle = '#94A3B8';
+  ctx.fillText(kin.sub || '', W/2, 305);
+
+  const sc = 0.82 + 0.18 * easeOutBack(klt / 0.36);
+  ctx.save(); ctx.translate(W/2, 515); ctx.scale(sc, sc);
+  const bigStr = kin.big || '';
+  const fsz = bigStr.length > 9 ? 132 : (bigStr.length > 6 ? 168 : 206);
+  ctx.font = `900 ${{fsz}}px "PT", sans-serif`; ctx.fillStyle = col;
+  ctx.fillText(bigStr, 0, 42);
+  ctx.restore();
+
+  const bw = 620 * easeOutCubic(klt / 0.45);
+  ctx.fillStyle = col; ctx.fillRect(W/2 - bw/2, 622, bw, 10);
+
+  if (kin.pill) {{
+    const pp = easeOutBack((klt - 0.18) / 0.32);
+    ctx.save(); ctx.translate(W/2, 725); ctx.scale(pp, pp);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath(); ctx.roundRect(-360, -40, 720, 80, 40); ctx.fill();
+    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+    ctx.fillText(kin.pill, 0, 14);
+    ctx.restore();
+  }}
+  ctx.textAlign = 'left';
+}}
+
+// ─────── FORMAT C: VOX-STYLE ANIMATED DATA CHARTS (네이비 데이터 시각화) ───────
+function renderDataChart(b, lt) {{
+  drawGridBg('#0F172A', 'rgba(148,163,184,0.07)');
+  const ck = b.chart_kind || 'bar_price_350_550';
+  const c2 = (b.cue_offsets && b.cue_offsets.length > 1) ? b.cue_offsets[1] : 0.35;
+  ctx.textAlign = 'center';
+
+  if (ck === 'bar_price_350_550') {{
+    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+    ctx.fillText('같은 6자(1800mm) 쇼케이스 견적 비교', W/2, 140);
+    const baseY = 805;
+    const h1 = 330 * easeOutCubic(lt / 0.42);
+    const h2 = 520 * easeOutCubic((lt - 0.18) / 0.48);
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(340, baseY); ctx.lineTo(1580, baseY); ctx.stroke();
+
+    ctx.fillStyle = '#F59E0B'; ctx.beginPath(); ctx.roundRect(500, baseY-h1, 260, h1, [18,18,0,0]); ctx.fill();
+    ctx.font = '900 60px "PT", sans-serif'; ctx.fillStyle = '#FCD34D'; ctx.fillText('350만 원', 630, baseY-h1-26);
+    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText('기본 본체값', 630, baseY+50);
+
+    ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(1160, baseY-h2, 260, h2, [18,18,0,0]); ctx.fill();
+    ctx.font = '900 66px "PT", sans-serif'; ctx.fillStyle = '#FCA5A5'; ctx.fillText('550만 원+', 1290, baseY-h2-26);
+    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText('풀옵션·실외기', 1290, baseY+50);
+
+    const gp = easeOutBack((lt - Math.min(0.45, c2)) / 0.32);
+    ctx.save(); ctx.translate(960, 445); ctx.scale(gp, gp);
+    ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-185, -54, 370, 108, 22); ctx.fill();
+    ctx.font = '900 48px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('+200만 원 차이', 0, 17);
+    ctx.restore();
+  }}
+  else if (ck === 'bar_door_850_1100') {{
+    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+    ctx.fillText('상가 출입문 폭 vs 쇼케이스 앞뒤 깊이', W/2, 155);
+    const w1 = 780 * easeOutCubic(lt / 0.45);
+    const w2 = 1040 * easeOutCubic((lt - 0.2) / 0.5);
+    ctx.textAlign = 'left';
+    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1';
+    ctx.fillText('상가 출입문 폭', 280, 345);
+    ctx.fillStyle = '#0D9488'; ctx.beginPath(); ctx.roundRect(280, 370, w1, 92, 18); ctx.fill();
+    ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('850 ~ 900mm', 310, 432);
+
+    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1';
+    ctx.fillText('쇼케이스 앞뒤 깊이', 280, 560);
+    ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(280, 585, w2, 92, 18); ctx.fill();
+    ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('900 ~ 1100mm (진입 불가!)', 310, 647);
+
+    // Dotted doorway limit line
+    ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 6; ctx.setLineDash([14,10]);
+    ctx.beginPath(); ctx.moveTo(280+780, 320); ctx.lineTo(280+780, 740); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#FCD34D';
+    ctx.fillText('사전 실측 필수 — 유리 분해·사다리차 비용 예방', W/2, 815);
+  }}
+  else if (ck.startsWith('kelvin_')) {{
+    const kVal = ck.split('_')[1];
+    const targetIdx = kVal === '3000' ? 0 : (kVal === '4000' ? 1 : 2);
+    ctx.font = '900 54px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+    ctx.fillText('반찬 쇼케이스 조명 색온도 스펙트럼', W/2, 165);
+
+    // Smooth color temperature gradient bar (3000K warm -> 4000K neutral -> 6500K cool)
+    const barX = 260, barY = 430, barW = 1400, barH = 86;
+    const g = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    g.addColorStop(0, '#F59E0B'); g.addColorStop(0.5, '#FEF3C7'); g.addColorStop(1, '#38BDF8');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 43); ctx.fill();
+
+    const labels = [
+      {{ x: barX + 180, k: '3000K 전구색', desc: '튀김·전·구이 윤기', col: '#F59E0B' }},
+      {{ x: barX + barW/2, k: '4000K 주백색 (표준)', desc: '나물·김치·종합반찬', col: '#14B8A6' }},
+      {{ x: barX + barW - 180, k: '6500K 주광색', desc: '밀키트·샐러드·해물', col: '#38BDF8' }},
+    ];
+    const sel = labels[targetIdx];
+    const sp = easeOutBack(lt / 0.38);
+    // Sliding pointer marker
+    ctx.save(); ctx.translate(sel.x, barY - 38); ctx.scale(sp, sp);
+    ctx.fillStyle = sel.col; ctx.beginPath(); ctx.moveTo(0, 34); ctx.lineTo(-26, -14); ctx.lineTo(26, -14); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    for (let i = 0; i < 3; i++) {{
+      const lb = labels[i], active = (i === targetIdx);
+      ctx.save(); ctx.globalAlpha = active ? 1.0 : 0.35;
+      ctx.font = active ? '900 48px "PT", sans-serif' : '800 34px "PT", sans-serif';
+      ctx.fillStyle = active ? lb.col : '#CBD5E1';
+      ctx.fillText(lb.k, lb.x, barY + 175);
+      ctx.font = '800 32px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+      ctx.fillText(lb.desc, lb.x, barY + 230);
+      ctx.restore();
+    }}
+  }}
+  else if (ck === 'stack_total_cost') {{
+    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+    ctx.fillText('본체값에 현장에서 붙는 숨은 추가비용', W/2, 150);
+    const items = [
+      {{ lbl: '본체값', w: 540, col: '#3B82F6', t: 0.0 }},
+      {{ lbl: '부가세 10%', w: 200, col: '#F59E0B', t: 0.25 }},
+      {{ lbl: '운송·안착', w: 210, col: '#F97316', t: 0.50 }},
+      {{ lbl: '배관비', w: 250, col: '#EF4444', t: 0.75 }},
+    ];
+    let curX = 360;
+    for (const it of items) {{
+      const p = easeOutCubic((lt - it.t) / 0.35);
+      const ww = it.w * p;
+      if (ww > 2) {{
+        ctx.fillStyle = it.col;
+        ctx.beginPath(); ctx.roundRect(curX, 420, ww - 8, 150, 16); ctx.fill();
+        if (p > 0.6) {{
+          ctx.font = '900 32px "PT", sans-serif'; ctx.fillStyle = '#FFF';
+          ctx.fillText(it.lbl, curX + ww/2 - 4, 507);
+        }}
+      }}
+      curX += it.w;
+    }}
+    const bp = easeOutBack((lt - 0.9) / 0.35);
+    ctx.save(); ctx.translate(W/2, 705); ctx.scale(bp, bp);
+    ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-340, -48, 680, 96, 20); ctx.fill();
+    ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF';
+    ctx.fillText('반드시 최종 안착 총액으로 비교!', 0, 16);
+    ctx.restore();
+  }}
+  else if (ck === 'bar_sizes_4_8') {{
+    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+    ctx.fillText('목공 전 비워야 할 기성 규격 (1자 ≈ 30cm)', W/2, 145);
+    const rows = [
+      {{ lbl: '4~5자 (작은 코너)', mm: '1200 ~ 1500mm', w: 560, col: '#38BDF8', t: 0.0 }},
+      {{ lbl: '6~7자 (주력 표준)', mm: '1800 ~ 2100mm', w: 860, col: '#14B8A6', t: 0.22 }},
+      {{ lbl: '8자 (대형 매장)', mm: '2400mm', w: 1120, col: '#F59E0B', t: 0.44 }},
+    ];
+    ctx.textAlign = 'left';
+    for (let i = 0; i < rows.length; i++) {{
+      const r = rows[i], y = 290 + i * 185;
+      const ww = r.w * easeOutCubic((lt - r.t) / 0.42);
+      ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText(r.lbl, 260, y);
+      ctx.fillStyle = r.col; ctx.beginPath(); ctx.roundRect(260, y+22, ww, 82, 16); ctx.fill();
+      ctx.font = '900 42px "PT", sans-serif'; ctx.fillStyle = '#0F172A'; ctx.fillText(r.mm, 290, y+78);
+    }}
+  }}
+  else {{
+    // temp_stability
+    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+    ctx.fillText('냉장 온도 안정성 · 오픈형 vs 앞문형 미닫이', W/2, 155);
+    const baseY = 780;
+    const h1 = 440 * easeOutCubic(lt / 0.45);
+    const h2 = 190 * easeOutCubic((lt - 0.2) / 0.45);
+    ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(480, baseY-h1, 280, h1, [18,18,0,0]); ctx.fill();
+    ctx.font = '900 54px "PT", sans-serif'; ctx.fillStyle = '#FCA5A5'; ctx.fillText('전기소모 ↑', 620, baseY-h1-25);
+    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText('오픈형 에어커튼', 620, baseY+50);
+
+    ctx.fillStyle = '#14B8A6'; ctx.beginPath(); ctx.roundRect(1160, baseY-h2, 280, h2, [18,18,0,0]); ctx.fill();
+    ctx.font = '900 54px "PT", sans-serif'; ctx.fillStyle = '#5EEAD4'; ctx.fillText('2~5℃ 안정', 1300, baseY-h2-25);
+    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText('앞문형 미닫이', 1300, baseY+50);
+  }}
+  ctx.textAlign = 'left';
+}}
+
+// ─────── FORMAT D: 50/50 SPLIT SCREEN RIGHT PANEL (큐 발화 타이밍 정확 팝인!) ───────
+function renderSplitRight(b, lt) {{
+  ctx.fillStyle = '#181C24'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1C222D'; ctx.fillRect(960, 0, 960, H);
+  ctx.fillStyle = b.accent || '#14B8A6'; ctx.fillRect(956, 0, 8, H);
+
+  ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+  ctx.fillText(b.split_title || b.label || '', 1045, 175);
+
+  const items = b.split_items || [];
+  const cols = ['#FCD34D', '#38BDF8', '#5EEAD4'];
+  for (let i = 0; i < items.length; i++) {{
+    const it = items[i];
+    const sp = easeOutBack((lt - Math.max(0, it.t)) / 0.28);
+    if (sp <= 0.01) continue;
+    const yy = 325 + i * 175;
+    ctx.save(); ctx.translate(1440, yy); ctx.scale(sp, sp);
+    ctx.fillStyle = (i === items.length - 1 && items.length > 1) ? '#263348' : '#232B3A';
+    ctx.beginPath(); ctx.roundRect(-390, -56, 780, 112, 22); ctx.fill();
+    ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(-390, -56, 12, 112);
+    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = cols[i % cols.length]; ctx.textAlign = 'center';
+    ctx.fillText(it.txt, 8, 14);
+    ctx.restore();
+  }}
+  ctx.textAlign = 'left';
+}}
+
+// ─────── FORMAT E: STOCK B-ROLL PHOTO (생생한 푸드·매장 사진 동적 줌) ───────
+function renderStockBroll(b, lt, dur) {{
+  const p = dur > 0 ? lt / dur : 0;
+  drawCover(IMGS[b.stock_img], 1.04 + 0.09 * easeOutCubic(p), 0, -14 * p);
+  const g = ctx.createLinearGradient(0, 0, 740, 250);
+  g.addColorStop(0, 'rgba(12,16,22,0.74)'); g.addColorStop(1, 'rgba(12,16,22,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 740, 250);
+  const lp = easeOutCubic(lt / 0.25);
+  ctx.save(); ctx.globalAlpha = lp; ctx.translate(76, 68 + (1-lp)*14);
+  ctx.fillStyle = b.accent || '#14B8A6'; ctx.fillRect(0, 4, 10, 44);
+  ctx.font = '900 40px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(b.stock_tag || b.label || '', 26, 40);
+  ctx.restore();
+}}
+
+// ─────── FORMAT F: MACRO 1.6x ZOOM ON DIAGRAM DETAIL ───────
+function renderDiagramZoom(b, lt, dur) {{
+  ctx.fillStyle = '#FAF7F0'; ctx.fillRect(0, 0, W, H);
+  const p = dur > 0 ? lt / dur : 0;
+  const m = b.mode;
+  // 주제별 핵심 포커스 좌표 (좌측/중앙/우측 매크로 줌!)
+  const focus = {{
+    light_6500: [350, 520, 1.62],
+    light_4000: [960, 520, 1.62],
+    light_3000: [1560, 520, 1.62],
+    heat_in:    [520, 540, 1.55],
+    heat_out:   [1420, 540, 1.55],
+    summer_as:  [540, 520, 1.48],
+    size_guide: [1080, 520, 1.55],
+    air_open:   [1060, 500, 1.45],
+    air_closed: [960, 520, 1.45],
+    door_fit:   [960, 520, 1.45],
+  }}[m] || [960, 520, 1.42];
+
+  const z = focus[2] + 0.12 * easeOutCubic(p);
+  ctx.save();
+  ctx.translate(W/2, H/2); ctx.scale(z, z); ctx.translate(-focus[0], -focus[1]);
+  const im = IMGS[b.img];
+  if (im && im.naturalWidth) ctx.drawImage(im, 0, 0, W, H);
+  ctx.restore();
+
+  // 중앙 상단 깔끔한 포인트 배지 (절대 짤리지 않는 중앙 정렬)
+  const bp = easeOutBack(lt / 0.3);
+  ctx.save(); ctx.translate(W/2, 102); ctx.scale(bp, bp);
+  ctx.fillStyle = b.accent || '#0D9488'; ctx.beginPath(); ctx.roundRect(-300, -42, 600, 84, 20); ctx.fill();
+  ctx.font = '900 42px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
+  ctx.fillText(b.label || '', 0, 15);
+  ctx.restore(); ctx.textAlign = 'left';
+
+  if (m === 'summer_as') {{
+    drawHandCircle(960, 540, 290, 240, easeOutCubic((lt - 0.15)/0.6), '#DC2626', 8);
+  }} else if (m === 'heat_in' || m === 'air_open' || m === 'door_fit') {{
+    drawPulseRing(960, 540, 70, lt, '#DC2626');
+  }} else {{
+    drawHandCircle(960, 540, 270, 220, easeOutCubic((lt - 0.15)/0.6), b.accent || '#0D9488', 7.5);
+  }}
+}}
+
+// ─────── FORMAT G: FULL EDITORIAL DIAGRAM + 30FPS FLOWING ARROWS ───────
+function drawDiagramOverlay(mode, lt) {{
   if (mode === 'air_open') {{
     const coldPaths = [
       [{{x:1010,y:175}}, {{x:1015,y:390}}, {{x:1060,y:660}}, {{x:1350,y:925}}],
@@ -470,12 +893,10 @@ function drawOverlayForMode(mode, lt, dur) {{
     for (let pIdx = 0; pIdx < coldPaths.length; pIdx++) {{
       const [p0, p1, p2, p3] = coldPaths[pIdx];
       for (let k = 0; k < 6; k++) {{
-        const u = ((lt * 0.75 + k / 6 + pIdx * 0.11) % 1.0);
-        const pt = bezier(p0, p1, p2, p3, u);
-        const ang = bezierTangent(p0, p1, p2, p3, u);
-        const fade = Math.sin(u * Math.PI);
-        drawGlowingDot(pt.x, pt.y, 13, 'rgba(56,189,248,0.65)', fade * 0.85);
-        drawChevron(pt.x, pt.y, ang, 18, '#0284C7', fade * 0.96);
+        const u = ((lt * 0.78 + k / 6 + pIdx * 0.11) % 1.0);
+        const pt = bezier(p0, p1, p2, p3, u), ang = bezierTangent(p0, p1, p2, p3, u), fade = Math.sin(u*Math.PI);
+        drawGlowingDot(pt.x, pt.y, 13, 'rgba(56,189,248,0.65)', fade*0.85);
+        drawChevron(pt.x, pt.y, ang, 18, '#0284C7', fade*0.96);
       }}
     }}
     const warmPaths = [
@@ -486,294 +907,133 @@ function drawOverlayForMode(mode, lt, dur) {{
     for (let wIdx = 0; wIdx < warmPaths.length; wIdx++) {{
       const [p0, p1, p2, p3] = warmPaths[wIdx];
       for (let k = 0; k < 4; k++) {{
-        const u = ((lt * 0.88 + k / 4 + wIdx * 0.17) % 1.0);
-        const pt = bezier(p0, p1, p2, p3, u);
-        const ang = bezierTangent(p0, p1, p2, p3, u);
-        const fade = Math.sin(u * Math.PI);
-        drawGlowingDot(pt.x, pt.y, 13, 'rgba(239,68,68,0.55)', fade * 0.85);
-        drawChevron(pt.x, pt.y, ang, 18, '#DC2626', fade * 0.96);
+        const u = ((lt * 0.9 + k / 4 + wIdx * 0.17) % 1.0);
+        const pt = bezier(p0, p1, p2, p3, u), ang = bezierTangent(p0, p1, p2, p3, u), fade = Math.sin(u*Math.PI);
+        drawGlowingDot(pt.x, pt.y, 13, 'rgba(239,68,68,0.55)', fade*0.85);
+        drawChevron(pt.x, pt.y, ang, 18, '#DC2626', fade*0.96);
       }}
     }}
-    drawHandCircle(1065, 510, 145, 115, easeOutCubic((lt - 0.35) / 0.75), '#DC2626');
+    drawHandCircle(1065, 510, 145, 115, easeOutCubic((lt - 0.25)/0.65), '#DC2626');
   }}
   else if (mode === 'air_closed') {{
-    const loops = [
-      {{cx: 885, cy: 350, rx: 165, ry: 52}},
-      {{cx: 885, cy: 550, rx: 165, ry: 52}},
-      {{cx: 885, cy: 760, rx: 165, ry: 58}},
-    ];
+    const loops = [{{cx:885,cy:350,rx:165,ry:52}},{{cx:885,cy:550,rx:165,ry:52}},{{cx:885,cy:760,rx:165,ry:58}}];
     for (let lIdx = 0; lIdx < loops.length; lIdx++) {{
       const lp = loops[lIdx];
       for (let k = 0; k < 5; k++) {{
-        const a = (lt * 2.25 + k * (Math.PI * 2 / 5) + lIdx * 0.6);
-        const x = lp.cx + Math.cos(a) * lp.rx;
-        const y = lp.cy + Math.sin(a) * lp.ry;
-        const ang = Math.atan2(Math.cos(a) * lp.ry, -Math.sin(a) * lp.rx);
-        drawGlowingDot(x, y, 12, 'rgba(14,165,233,0.60)', 0.82);
-        drawChevron(x, y, ang, 16, '#0284C7', 0.95);
+        const a = (lt * 2.3 + k*(Math.PI*2/5) + lIdx*0.6);
+        const x = lp.cx + Math.cos(a)*lp.rx, y = lp.cy + Math.sin(a)*lp.ry;
+        drawGlowingDot(x, y, 12, 'rgba(14,165,233,0.6)', 0.82);
+        drawChevron(x, y, Math.atan2(Math.cos(a)*lp.ry, -Math.sin(a)*lp.rx), 16, '#0284C7', 0.95);
       }}
     }}
-    const bounces = [
-      [{{x:1525,y:375}}, {{x:1165,y:375}}, {{x:1355,y:265}}],
-      [{{x:1525,y:545}}, {{x:1165,y:545}}, {{x:1345,y:445}}],
-      [{{x:1525,y:705}}, {{x:1165,y:705}}, {{x:1345,y:815}}],
-    ];
+    const bounces = [[{{x:1525,y:375}},{{x:1165,y:375}},{{x:1355,y:265}}],[{{x:1525,y:545}},{{x:1165,y:545}},{{x:1345,y:445}}],[{{x:1525,y:705}},{{x:1165,y:705}},{{x:1345,y:815}}]];
     for (let bIdx = 0; bIdx < bounces.length; bIdx++) {{
       const [p0, p2, p3] = bounces[bIdx];
       for (let k = 0; k < 3; k++) {{
-        const u = ((lt * 0.92 + k / 3 + bIdx * 0.2) % 1.0);
+        const u = ((lt * 0.92 + k/3 + bIdx*0.2) % 1.0);
         let x, y, ang;
-        if (u < 0.45) {{
-          const s = u / 0.45;
-          x = p0.x + (p2.x - p0.x) * s;
-          y = p0.y + Math.sin(s * Math.PI * 2) * 10;
-          ang = Math.PI;
-        }} else {{
-          const s = (u - 0.45) / 0.55;
-          x = p2.x + (p3.x - p2.x) * s;
-          y = p2.y + (p3.y - p2.y) * s;
-          ang = Math.atan2(p3.y - p2.y, p3.x - p2.x);
-        }}
-        const fade = Math.sin(u * Math.PI);
-        drawGlowingDot(x, y, 13, 'rgba(239,68,68,0.55)', fade * 0.82);
-        drawChevron(x, y, ang, 16, '#DC2626', fade * 0.95);
+        if (u < 0.45) {{ const s = u/0.45; x = p0.x+(p2.x-p0.x)*s; y = p0.y+Math.sin(s*Math.PI*2)*10; ang = Math.PI; }}
+        else {{ const s = (u-0.45)/0.55; x = p2.x+(p3.x-p2.x)*s; y = p2.y+(p3.y-p2.y)*s; ang = Math.atan2(p3.y-p2.y, p3.x-p2.x); }}
+        const fade = Math.sin(u*Math.PI);
+        drawGlowingDot(x, y, 13, 'rgba(239,68,68,0.55)', fade*0.82);
+        drawChevron(x, y, ang, 16, '#DC2626', fade*0.95);
       }}
     }}
-    const barP = easeOutCubic((lt - 0.3) / 0.65);
-    if (barP > 0) {{
-      ctx.save();
-      ctx.strokeStyle = '#0D9488';
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(1128, 220);
-      ctx.lineTo(1128, 220 + 685 * barP);
-      ctx.stroke();
-      ctx.restore();
+    const barP = easeOutCubic((lt - 0.2)/0.6);
+    if (barP > 0) {{ ctx.save(); ctx.strokeStyle='#0D9488'; ctx.lineWidth=8; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(1128,220); ctx.lineTo(1128,220+685*barP); ctx.stroke(); ctx.restore(); }}
+  }}
+  else if (mode === 'heat_in' || mode === 'heat_out') {{
+    const isOut = (mode === 'heat_out');
+    ctx.fillStyle = 'rgba(250,247,240,0.48)';
+    ctx.fillRect(isOut ? 0 : W*0.52, 110, W*0.48, H-210);
+    if (!isOut) {{
+      for (let c=0;c<3;c++) for (let k=0;k<4;k++) {{
+        const u = (lt*0.88 + k*0.25 + c*0.15)%1.0, fade = Math.sin(u*Math.PI);
+        drawChevron(360+c*170+Math.sin(u*9+c)*20, 780-u*460, -Math.PI/2, 17, '#DC2626', fade*0.95);
+      }}
+      drawHandCircle(520, 540, 270, 250, easeOutCubic((lt-0.2)/0.65), '#DC2626', 7.5);
+    }} else {{
+      for (let k=0;k<6;k++) {{
+        const u = (lt*0.92 + k/6)%1.0, fade = Math.sin(u*Math.PI);
+        drawChevron(1040+u*560, 585+Math.sin(u*6)*18, 0, 17, '#0D9488', fade*0.95);
+      }}
+      drawCheckBadge(1580, 260, 34, easeOutBack((lt-0.4)/0.3), '#0D9488');
     }}
+  }}
+  else if (mode === 'drain_compare') {{
+    drawPulseRing(540, 740, 42, lt, '#D97706');
+    for (let k=0;k<6;k++) {{
+      const u = (lt*0.95 + k/6)%1.0, fade = Math.sin(u*Math.PI);
+      drawChevron(1360+Math.sin(u*Math.PI)*55, 420+u*410, Math.PI/2, 16, '#0284C7', fade*0.95);
+    }}
+  }}
+  else if (mode === 'quote_check') {{
+    const pts = [[520,310],[1400,310],[440,620],[1480,620],[960,825]];
+    for (let i=0;i<pts.length;i++) drawCheckBadge(pts[i][0], pts[i][1], 28, easeOutBack((lt-0.1-i*0.2)/0.28), '#0D9488');
+  }}
+  else if (mode === 'checklist_final') {{
+    const stepX = [320,640,960,1280,1600];
+    for (let i=0;i<5;i++) drawCheckBadge(stepX[i], 370, 26, easeOutBack((lt-0.1-i*0.2)/0.28), '#0D9488');
+  }}
+  else if (mode === 'led_shadow') {{
+    drawPulseRing(560, 680, 48, lt, '#DC2626');
+    drawCheckBadge(1560, 250, 34, easeOutBack((lt-0.4)/0.3), '#0D9488');
+  }}
+  else if (mode === 'rollscreen_breaker') {{
+    for (let k=0;k<5;k++) {{ const u=(lt*0.85+k*0.2)%1.0; drawChevron(540, 260+u*480, Math.PI/2, 18, '#0284C7', Math.sin(u*Math.PI)*0.94); }}
+    drawPulseRing(1360, 520, 55, lt, '#D97706');
+  }}
+  else if (mode === 'summer_as') {{
+    drawPulseRing(520, 480, 55, lt, '#DC2626');
+    for (let k=0;k<5;k++) {{ const u=(lt*0.95+k*0.2)%1.0; drawChevron(1080+u*480, 680, 0, 18, '#0D9488', Math.sin(u*Math.PI)*0.94); }}
+  }}
+  else if (mode === 'door_fit') {{
+    drawPulseRing(960, 520, 58, lt, '#DC2626');
+    drawHandCircle(960, 520, 210, 165, easeOutCubic((lt-0.2)/0.65), '#DC2626', 8);
   }}
   else if (mode === 'light_6500' || mode === 'light_4000' || mode === 'light_3000') {{
     const activeCol = mode === 'light_6500' ? 0 : (mode === 'light_4000' ? 1 : 2);
-    const colColors = ['#0284C7', '#0D9488', '#D97706'];
-    const colW = W / 3;
-    // Soft warm-cream veil over inactive columns so active Kelvin column pops cleanly
-    for (let c = 0; c < 3; c++) {{
-      if (c !== activeCol) {{
-        ctx.fillStyle = 'rgba(250, 247, 240, 0.54)';
-        ctx.fillRect(c * colW, 115, colW, H - 220);
-      }}
-    }}
-    const ax = activeCol * colW + colW * 0.5;
-    const bounce = Math.sin(lt * 7.5) * 10;
-    // Bouncing top pointer chevron
-    drawChevron(ax, 155 + bounce, Math.PI / 2, 22, colColors[activeCol], 0.95);
-    drawHandCircle(ax, 540, 255, 310, easeOutCubic((lt - 0.25) / 0.7), colColors[activeCol], 7.5);
-  }}
-  else if (mode === 'led_shadow') {{
-    // Left side red warning pulse on bottom shadow
-    drawPulseRing(560, 680, 48, lt, '#DC2626');
-    drawHandCircle(560, 680, 180, 120, easeOutCubic((lt - 0.25) / 0.65), '#DC2626', 6.5);
-    // Right side animated golden LED shelf beams
-    const beamY = [340, 520, 700];
-    for (let i = 0; i < beamY.length; i++) {{
-      const p = easeOutCubic((lt - 0.35 - i * 0.18) / 0.45);
-      if (p > 0) {{
-        ctx.save();
-        ctx.strokeStyle = '#F59E0B';
-        ctx.lineWidth = 7;
-        ctx.lineCap = 'round';
-        ctx.globalAlpha = 0.85;
-        ctx.beginPath();
-        ctx.moveTo(1160, beamY[i]);
-        ctx.lineTo(1160 + 380 * p, beamY[i]);
-        ctx.stroke();
-        ctx.restore();
-      }}
-    }}
-    drawCheckBadge(1560, 250, 34, easeOutBack((lt - 0.85) / 0.35), '#0D9488');
-  }}
-  else if (mode === 'door_fit') {{
-    // Pulsing collision warning at center doorway
-    drawPulseRing(960, 520, 58, lt, '#DC2626');
-    drawHandCircle(960, 520, 210, 165, easeOutCubic((lt - 0.25) / 0.7), '#DC2626', 8);
-    // Animated measuring chevrons left/right
-    for (let k = 0; k < 4; k++) {{
-      const u = (lt * 0.9 + k * 0.25) % 1.0;
-      const fade = Math.sin(u * Math.PI);
-      drawChevron(720 + u * 480, 825, 0, 15, '#0284C7', fade * 0.9);
-    }}
-  }}
-  else if (mode === 'size_guide') {{
-    // Sequential highlight sweeps across the 4 showcase widths
-    const xs = [340, 690, 1090, 1530];
-    const rxs = [125, 145, 175, 200];
-    for (let i = 0; i < 4; i++) {{
-      const p = easeOutCubic((lt - i * 0.32) / 0.45);
-      drawHandUnderline(xs[i] - rxs[i]*0.75, xs[i] + rxs[i]*0.75, 845, p, i === 2 ? '#0D9488' : '#0284C7', i === 2 ? 9 : 6);
-    }}
-    drawHandCircle(1090, 535, 215, 245, easeOutCubic((lt - 0.85) / 0.7), '#0D9488', 7.5);
-  }}
-  else if (mode === 'rollscreen_breaker') {{
-    // Downward blind pull chevrons on left
-    for (let k = 0; k < 5; k++) {{
-      const u = (lt * 0.8 + k * 0.2) % 1.0;
-      const fade = Math.sin(u * Math.PI);
-      drawChevron(540, 260 + u * 480, Math.PI / 2, 18, '#0284C7', fade * 0.92);
-    }}
-    // Pulsing amber ring on right circuit breaker
-    drawPulseRing(1360, 520, 55, lt, '#D97706');
-    drawHandCircle(1360, 520, 185, 185, easeOutCubic((lt - 0.35) / 0.7), '#D97706', 7.5);
-  }}
-  else if (mode === 'heat_in') {{
-    // Dim right side subtly so indoor overheating pops
-    ctx.fillStyle = 'rgba(250, 247, 240, 0.45)';
-    ctx.fillRect(W * 0.52, 110, W * 0.48, H - 210);
-    // Rising red heat chevrons on left indoor side
-    for (let c = 0; c < 3; c++) {{
-      for (let k = 0; k < 4; k++) {{
-        const u = (lt * 0.85 + k * 0.25 + c * 0.15) % 1.0;
-        const x = 360 + c * 170 + Math.sin(u * Math.PI * 3 + c) * 22;
-        const y = 780 - u * 460;
-        const fade = Math.sin(u * Math.PI);
-        drawGlowingDot(x, y, 13, 'rgba(239,68,68,0.5)', fade * 0.8);
-        drawChevron(x, y, -Math.PI / 2, 17, '#DC2626', fade * 0.94);
-      }}
-    }}
-    drawHandCircle(520, 540, 270, 250, easeOutCubic((lt - 0.3) / 0.7), '#DC2626', 7.5);
-  }}
-  else if (mode === 'heat_out') {{
-    // Dim left side subtly so outdoor condenser + copper pipe pops
-    ctx.fillStyle = 'rgba(250, 247, 240, 0.45)';
-    ctx.fillRect(0, 110, W * 0.48, H - 210);
-    // Heat-rejection chevrons flowing left->right through wall to outdoor unit
-    for (let k = 0; k < 6; k++) {{
-      const u = (lt * 0.9 + k / 6) % 1.0;
-      const x = 1040 + u * 560;
-      const y = 585 + Math.sin(u * Math.PI * 2) * 18;
-      const fade = Math.sin(u * Math.PI);
-      drawGlowingDot(x, y, 12, 'rgba(13,148,136,0.55)', fade * 0.85);
-      drawChevron(x, y, 0, 17, '#0D9488', fade * 0.95);
-    }}
-    drawCheckBadge(1580, 260, 34, easeOutBack((lt - 0.55) / 0.35), '#0D9488');
-  }}
-  else if (mode === 'drain_compare') {{
-    // Left evaporation pan subtle amber pulse
-    drawPulseRing(540, 740, 42, lt, '#D97706');
-    // Right floor drain animated blue water droplets flowing down
-    for (let k = 0; k < 6; k++) {{
-      const u = (lt * 0.95 + k / 6) % 1.0;
-      const x = 1360 + Math.sin(u * Math.PI) * 55;
-      const y = 420 + u * 410;
-      const fade = Math.sin(u * Math.PI);
-      drawGlowingDot(x, y, 12, 'rgba(2,132,199,0.58)', fade * 0.85);
-      drawChevron(x, y, Math.PI / 2, 16, '#0284C7', fade * 0.94);
-    }}
-    drawHandCircle(1380, 760, 170, 110, easeOutCubic((lt - 0.35) / 0.7), '#0284C7', 7);
-  }}
-  else if (mode === 'cost_trap') {{
-    // Left rising cost red chevrons + circle
-    for (let k = 0; k < 4; k++) {{
-      const u = (lt * 0.85 + k * 0.25) % 1.0;
-      const fade = Math.sin(u * Math.PI);
-      drawChevron(540, 760 - u * 420, -Math.PI / 2, 18, '#DC2626', fade * 0.92);
-    }}
-    drawHandCircle(540, 560, 240, 230, easeOutCubic((lt - 0.25) / 0.7), '#DC2626', 7.5);
-    // Right clean checkmark badge
-    drawCheckBadge(1520, 275, 36, easeOutBack((lt - 0.6) / 0.35), '#0D9488');
-  }}
-  else if (mode === 'quote_check') {{
-    // Sequential checkmarks popping around the 5 quote medallions
-    const pts = [[520, 310], [1400, 310], [440, 620], [1480, 620], [960, 825]];
-    for (let i = 0; i < pts.length; i++) {{
-      const sc = easeOutBack((lt - 0.2 - i * 0.28) / 0.32);
-      drawCheckBadge(pts[i][0], pts[i][1], 28, sc, '#0D9488');
-    }}
-    drawHandCircle(960, 525, 220, 250, easeOutCubic((lt - 0.3) / 0.8), '#0D9488', 7);
-  }}
-  else if (mode === 'summer_as') {{
-    // Left heatwave pulse
-    drawPulseRing(520, 480, 55, lt, '#DC2626');
-    // Right fast service route chevrons
-    for (let k = 0; k < 5; k++) {{
-      const u = (lt * 0.95 + k * 0.2) % 1.0;
-      const fade = Math.sin(u * Math.PI);
-      drawChevron(1080 + u * 480, 680, 0, 18, '#0D9488', fade * 0.94);
-    }}
-    drawCheckBadge(1580, 280, 34, easeOutBack((lt - 0.55) / 0.35), '#0D9488');
-  }}
-  else if (mode === 'rear_service') {{
-    // Left green customer flow + right blue staff refill flow
-    for (let k = 0; k < 4; k++) {{
-      const u = (lt * 0.85 + k * 0.25) % 1.0;
-      const fade = Math.sin(u * Math.PI);
-      drawChevron(340 + u * 360, 680, 0, 16, '#0D9488', fade * 0.92);
-      drawChevron(1220 + u * 360, 360, 0, 16, '#0284C7', fade * 0.92);
-    }}
-    drawHandCircle(520, 535, 250, 220, easeOutCubic((lt - 0.35) / 0.7), '#0D9488', 7);
+    const colColors = ['#0284C7', '#0D9488', '#D97706'], colW = W/3;
+    for (let c=0;c<3;c++) if (c!==activeCol) {{ ctx.fillStyle='rgba(250,247,240,0.54)'; ctx.fillRect(c*colW,115,colW,H-220); }}
+    const ax = activeCol*colW + colW*0.5;
+    drawChevron(ax, 155 + Math.sin(lt*7.5)*10, Math.PI/2, 22, colColors[activeCol], 0.95);
+    drawHandCircle(ax, 540, 255, 310, easeOutCubic((lt-0.2)/0.65), colColors[activeCol], 7.5);
   }}
   else {{
-    // checklist_final: 5-step animated progress line + pop-in checkmarks
-    const stepX = [320, 640, 960, 1280, 1600];
-    const lineP = easeOutCubic(lt / 1.4);
-    ctx.save();
-    ctx.strokeStyle = '#0D9488';
-    ctx.lineWidth = 7;
-    ctx.setLineDash([16, 12]);
-    ctx.lineDashOffset = -lt * 90;
-    ctx.beginPath();
-    ctx.moveTo(stepX[0], 540);
-    ctx.lineTo(stepX[0] + (stepX[4] - stepX[0]) * lineP, 540);
-    ctx.stroke();
-    ctx.restore();
-    for (let i = 0; i < 5; i++) {{
-      const sc = easeOutBack((lt - 0.15 - i * 0.26) / 0.32);
-      drawCheckBadge(stepX[i], 370, 26, sc, '#0D9488');
-    }}
+    drawHandCircle(960, 540, 240, 200, easeOutCubic((lt-0.2)/0.65), '#0D9488', 7);
   }}
 }}
 
 function renderAt(t) {{
-  ctx.fillStyle = '#FAF7F0';
-  ctx.fillRect(0, 0, W, H);
-
   let b = BEATS[BEATS.length - 1];
   for (let i = 0; i < BEATS.length; i++) {{
-    if (t >= BEATS[i].t0 - 1e-4 && t < BEATS[i].t1) {{
-      b = BEATS[i];
-      break;
-    }}
+    if (t >= BEATS[i].t0 - 1e-4 && t < BEATS[i].t1) {{ b = BEATS[i]; break; }}
   }}
   if (!b) return;
-
   const lt = clamp(t - b.t0, 0, b.dur);
-  const prog = b.dur > 0 ? lt / b.dur : 0;
-  const zoom = 1.0 + 0.042 * prog;
+  const f = b.format;
 
-  ctx.save();
-  ctx.translate(W / 2, H / 2);
-  ctx.scale(zoom, zoom);
-  ctx.translate(-W / 2, -H / 2);
-
-  const im = IMGS[b.img];
-  if (im && im.naturalWidth > 0) {{
-    ctx.drawImage(im, 0, 0, W, H);
+  if (f === 'chapter_wipe') renderChapterWipe(b, lt);
+  else if (f === 'kinetic_num') renderKineticNum(b, lt);
+  else if (f === 'data_chart') renderDataChart(b, lt);
+  else if (f === 'split_vs') renderSplitRight(b, lt);
+  else if (f === 'stock_broll') renderStockBroll(b, lt, b.dur);
+  else if (f === 'diagram_zoom') renderDiagramZoom(b, lt, b.dur);
+  else {{
+    ctx.fillStyle = '#FAF7F0'; ctx.fillRect(0, 0, W, H);
+    const zoom = 1.0 + 0.045 * (b.dur > 0 ? lt / b.dur : 0);
+    ctx.save(); ctx.translate(W/2, H/2); ctx.scale(zoom, zoom); ctx.translate(-W/2, -H/2);
+    const im = IMGS[b.img];
+    if (im && im.naturalWidth) ctx.drawImage(im, 0, 0, W, H);
+    drawDiagramOverlay(b.mode, lt);
+    ctx.restore();
+    const lp = easeOutCubic(lt / 0.25);
+    ctx.save(); ctx.globalAlpha = lp; ctx.translate(74, 62 + (1-lp)*12);
+    ctx.fillStyle = b.accent || '#0D9488'; ctx.fillRect(0, 6, 8, 42);
+    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#1E293B';
+    ctx.fillText(b.label || '', 24, 41);
+    ctx.restore();
   }}
-
-  drawOverlayForMode(b.mode, lt, b.dur);
-  ctx.restore();
-
-  // Clean minimal top-left editorial label in empty cream margin (zero overlap!)
-  const lblP = easeOutCubic(lt / 0.28);
-  ctx.save();
-  ctx.globalAlpha = lblP;
-  ctx.translate(74, 62 + (1 - lblP) * 12);
-  ctx.fillStyle = b.accent || '#0D9488';
-  ctx.fillRect(0, 6, 8, 42);
-  ctx.font = '800 38px "PT", "Malgun Gothic", sans-serif';
-  ctx.fillStyle = '#1E293B';
-  ctx.fillText(b.label || '', 24, 41);
-  ctx.restore();
 }}
 
 const tl = gsap.timeline({{ paused: true }});
@@ -785,10 +1045,10 @@ window.addEventListener('hf-seek', (ev) => {{
   const st = (ev && ev.detail && typeof ev.detail.time === 'number') ? ev.detail.time : tl.time();
   renderAt(st);
 }});
-window.__hf = window.__hf || {{ buildReady: {{}} }};
+window.__hf = window.__hf || {{}};
+window.__hf.buildReady = window.__hf.buildReady || {{}};
 window.__hf.buildReady[COMP_ID] = Promise.all([document.fonts.ready, ...loadPromises]).then(() => {{
-  tl.seek(0, false);
-  renderAt(0);
+  tl.seek(0, false); renderAt(0);
 }});
 renderAt(0);
 </script>
@@ -804,13 +1064,13 @@ def render_section_njt(
     seg_out: Path,
     log=print,
 ) -> tuple[Path, list[float], float]:
-    """단일 섹션의 NJT+디테일모션 30fps 세그먼트를 정확히 seg_dur 길이로 렌더링한다."""
+    """단일 섹션의 8-포맷 0ms 자막싱크 30fps 세그먼트를 정확히 seg_dur 길이로 렌더링한다."""
     w = C.work_dir(ep)
     explain_dir = w / "explain_cards"
+    unsplash_dir = w / "unsplash"
     sc_dir = w / "njt_detail" / f"sec_{sec_idx+1:02d}"
     sc_dir.mkdir(parents=True, exist_ok=True)
 
-    # 정확한 섹션 시작·길이 계산 (stages._section_seg_dur 동일 로직)
     t_info = section_timings[sec_idx]
     sec_start = float(t_info.get("start_sec", 0.0))
     if sec_idx + 1 < len(section_timings):
@@ -825,97 +1085,93 @@ def render_section_njt(
     (sc_dir / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
 
     beats = plan["beats"]
-    diag_beats = [b for b in beats if b["kind"] == "diagram"]
-    diag_master = sc_dir / "diag_master.mp4"
+    # real_showcase 제외한 모든 비트(chapter_wipe/kinetic_num/data_chart/split_vs/diagram/diagram_zoom/stock_broll)를 HyperFrames로 렌더
+    hf_beats = [b for b in beats if b["format"] != "real_showcase"]
+    hf_master = sc_dir / "hf_master.mp4"
 
-    # 1. 섹션 내 모든 도해 비트를 HyperFrames 1회 호출로 30fps 일괄 렌더링
-    if diag_beats:
+    if hf_beats:
         hf_proj = sc_dir / "hf_proj"
         if hf_proj.exists():
             shutil.rmtree(hf_proj)
         (hf_proj / "assets").mkdir(parents=True)
         root_dir = Path(__file__).resolve().parents[2]
-        gsap_src = next(root_dir.rglob("gsap.min.js"))
-        font_src = next(root_dir.rglob("Pretendard-ExtraBold.otf"))
-        shutil.copy2(gsap_src, hf_proj / "assets/gsap.min.js")
-        shutil.copy2(font_src, hf_proj / "assets/Pretendard-ExtraBold.otf")
+        shutil.copy2(next(root_dir.rglob("gsap.min.js")), hf_proj / "assets/gsap.min.js")
+        shutil.copy2(next(root_dir.rglob("Pretendard-ExtraBold.otf")), hf_proj / "assets/Pretendard-ExtraBold.otf")
+        shutil.copy2(next(root_dir.rglob("Pretendard-Black.otf")), hf_proj / "assets/Pretendard-Black.otf")
 
-        comp_id = f"njt_sec{sec_idx+1:02d}"
-        html = _build_section_hf_html(comp_id, diag_beats, explain_dir)
+        comp_id = f"viral_sec{sec_idx+1:02d}"
+        html = _build_section_hf_html(comp_id, hf_beats, explain_dir, unsplash_dir)
         (hf_proj / "index.html").write_text(html, encoding="utf-8")
 
         hf_cli = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
-        log(f"[NJT 섹션 {sec_idx+1}] HyperFrames 30fps 도해 {len(diag_beats)}컷 렌더 중...")
+        log(f"[8포맷 섹션 {sec_idx+1}] HyperFrames 30fps {len(hf_beats)}컷 렌더 중...")
         flags = 0x08000000 if os.name == "nt" else 0
         subprocess.run(
-            [str(hf_cli), "render", str(hf_proj), "-o", str(diag_master),
+            [str(hf_cli), "render", str(hf_proj), "-o", str(hf_master),
              "--fps", "30", "--quality", "high", "--quiet"],
             check=True,
             creationflags=flags,
         )
 
-    # 2. 도해 마스터 + 실사 SDR 클립을 비트 순서대로 1920x1080 30fps 합성 (0.16초 매끄러운 전환, 자막 싱크 0 오차)
+    # 2. FFmpeg로 0ms 하드컷 결합 (자막 전환 밀리초와 100% 칼같이 일치! split_vs는 좌측 실사 오버레이!)
     inputs = []
     next_in_idx = 0
-    if diag_beats:
-        inputs.extend(["-i", str(diag_master)])
-        diag_input_idx = 0
+    if hf_beats:
+        inputs.extend(["-i", str(hf_master)])
+        hf_in_idx = 0
         next_in_idx = 1
     else:
-        diag_input_idx = -1
+        hf_in_idx = -1
 
     real_input_map = {}
     for b in beats:
-        if b["kind"] == "real":
+        if b["format"] in ("real_showcase", "split_vs"):
             p_str = b["sdr_path"]
             if p_str not in real_input_map:
                 real_input_map[p_str] = next_in_idx
                 next_in_idx += 1
                 inputs.extend(["-stream_loop", "-1", "-i", p_str])
 
-    xf = 0.16  # 0.16초 타이트 크로스디졸브 -> 자막 전환과 시각 전환이 칼같이 맞음!
     fc_parts = []
-    diag_cursor = 0.0
+    hf_cursor = 0.0
     for i, b in enumerate(beats):
         d = float(b["dur"])
-        # 마지막 비트 제외하고 xfade 오버랩만큼 꼬리 연장
-        pad_d = d + (xf if i < len(beats) - 1 else 0.0)
-        if b["kind"] == "diagram":
-            # diag_master에서 해당 구간 슬라이스 (꼬리는 tpad clone으로 안전 연장)
-            s0 = diag_cursor
-            s1 = diag_cursor + d
-            diag_cursor += d
-            extra = xf if i < len(beats) - 1 else 0.0
+        fmt = b["format"]
+        if fmt == "real_showcase":
+            in_idx = real_input_map[b["sdr_path"]]
+            ss = float(b.get("sdr_ss", 0.0))
+            zm = float(b.get("sdr_zoom", 1.0))
+            sw = int(round(1920 * zm))
+            sh = int(round(1080 * zm))
             fc_parts.append(
-                f"[{diag_input_idx}:v]trim=start={s0:.4f}:end={s1:.4f},setpts=PTS-STARTPTS,"
-                f"tpad=stop_mode=clone:stop_duration={extra:.4f},trim=0:{pad_d:.4f},"
-                f"fps=30,format=yuv420p[v{i}]"
+                f"[{in_idx}:v]trim=start={ss:.3f}:duration={d:.4f},setpts=PTS-STARTPTS,"
+                f"scale={sw}:{sh}:force_original_aspect_ratio=increase,crop=1920:1080,"
+                f"fps=30,setsar=1,format=yuv420p[v{i}]"
             )
-        else:
+        elif fmt == "split_vs":
+            s0 = hf_cursor
+            s1 = hf_cursor + d
+            hf_cursor += d
             in_idx = real_input_map[b["sdr_path"]]
             ss = float(b.get("sdr_ss", 0.0))
             fc_parts.append(
-                f"[{in_idx}:v]trim=start={ss:.3f}:duration={pad_d:.4f},setpts=PTS-STARTPTS,"
-                f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,"
-                f"fps=30,format=yuv420p[v{i}]"
+                f"[{hf_in_idx}:v]trim=start={s0:.4f}:end={s1:.4f},setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p[bg{i}]"
             )
-
-    if len(beats) == 1:
-        last_lbl = "v0"
-    else:
-        prev_lbl = "v0"
-        cum_t = 0.0
-        for i in range(1, len(beats)):
-            cum_t += float(beats[i - 1]["dur"])
-            offset = max(0.05, cum_t)
-            out_lbl = f"x{i}"
             fc_parts.append(
-                f"[{prev_lbl}][v{i}]xfade=transition=fade:duration={xf:.3f}:offset={offset:.4f}[{out_lbl}]"
+                f"[{in_idx}:v]trim=start={ss:.3f}:duration={d:.4f},setpts=PTS-STARTPTS,"
+                f"scale=960:1080:force_original_aspect_ratio=increase,crop=960:1080,fps=30,setsar=1,format=yuv420p[rv{i}]"
             )
-            prev_lbl = out_lbl
-        last_lbl = prev_lbl
+            fc_parts.append(f"[bg{i}][rv{i}]overlay=0:0:shortest=1,setsar=1,format=yuv420p[v{i}]")
+        else:
+            s0 = hf_cursor
+            s1 = hf_cursor + d
+            hf_cursor += d
+            fc_parts.append(
+                f"[{hf_in_idx}:v]trim=start={s0:.4f}:end={s1:.4f},setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p[v{i}]"
+            )
 
-    fc_parts.append(f"[{last_lbl}]trim=0:{seg_dur:.4f},setpts=PTS-STARTPTS,format=yuv420p[vout]")
+    v_tags = "".join(f"[v{i}]" for i in range(len(beats)))
+    fc_parts.append(f"{v_tags}concat=n={len(beats)}:v=1:a=0,trim=0:{seg_dur:.4f},setpts=PTS-STARTPTS,format=yuv420p[vout]")
     fc = ";".join(fc_parts)
 
     seg_out.parent.mkdir(parents=True, exist_ok=True)
@@ -931,7 +1187,10 @@ def render_section_njt(
     flags = 0x08000000 if os.name == "nt" else 0
     subprocess.run(cmd, check=True, creationflags=flags)
 
-    # 전환 효과음 타임스탬프 (도해로 전환되는 시점만 살짝)
-    trans_sec = [float(b["t0"]) for b in beats[1:] if b["kind"] == "diagram"]
-    log(f"[NJT 섹션 {sec_idx+1}] 완료: {len(beats)}컷 (도해 {len(diag_beats)} / 실사 {len(beats)-len(diag_beats)}), {seg_dur:.2f}초")
+    # 전환 효과음 타임스탬프 (다크 챕터/숫자/차트 전환 시 경쾌한 틱/팝)
+    trans_sec = [float(b["t0"]) for b in beats[1:] if b["format"] in ("chapter_wipe", "kinetic_num", "data_chart")]
+    fmt_counts = {}
+    for b in beats:
+        fmt_counts[b["format"]] = fmt_counts.get(b["format"], 0) + 1
+    log(f"[8포맷 섹션 {sec_idx+1}] 완료: {len(beats)}컷 ({fmt_counts}), {seg_dur:.2f}초")
     return seg_out, trans_sec, seg_dur
