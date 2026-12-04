@@ -1367,7 +1367,8 @@ def _render_posty_and_upload_panel(ep, s, yt_meta):
     p_channels = yt_st.get("posty_channels") or []
     sel_id = str(yt_st.get("selected_posty_channel_id") or "")
     rec = Y.get_publish_record(ep) or {}
-    cur_priv = rec.get("privacy") or C.get_automation_config().get("auto_upload_privacy") or "unlisted"
+    cur_priv = rec.get("privacy") or str(G.get_meta(ep).get("auto_upload_privacy") or "") or C.get_automation_config().get("auto_upload_privacy") or "unlisted"
+    cur_priv = cur_priv if cur_priv in ("private", "unlisted", "public") else "unlisted"
     priv_ko = {"public": "전체 공개", "unlisted": "일부공개", "private": "비공개"}
 
     ch_rows = []

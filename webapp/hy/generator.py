@@ -27,7 +27,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 from . import common as C
 from . import episodes as E
@@ -272,6 +272,59 @@ def list_available_stills(ep):
     return local if len(local) >= 3 else (local + shared + thumbs)[:12]
 
 
+THUMB_SIDE_LEFT_X = (-4, 410)     # 왼쪽 주인공이 들어갈 가로 범위
+THUMB_SIDE_RIGHT_X = (888, 1302)  # 오른쪽 주인공 가로 범위(돋보기 강조선 x885 바깥)
+THUMB_GLASS_Y = (88, 430)         # 유리 진열부가 보여야 하는 세로 범위(따옴표 아래 ~ 하단 1줄 위)
+
+
+def _thumb_asset_path(ep, rel):
+    """회차 폴더 안의 실제 파일일 때만 Path 를 돌려주고, 폴더 밖 경로나 없는 파일은 None."""
+    if not rel:
+        return None
+    try:
+        base = C.ep_dir(ep).resolve()
+        p = (base / str(rel)).resolve()
+        p.relative_to(base)
+    except (ValueError, OSError):
+        return None
+    return p if p.is_file() else None
+
+
+def _fit_cutout(iw, ih, x_range, body_frac):
+    """누끼의 유리 진열부(body_frac)가 THUMB_GLASS_Y 안에 들어오는 (w, h, x, y)."""
+    x0, x1 = x_range
+    y0, y1 = THUMB_GLASS_Y
+    scale = min((x1 - x0) / iw, (y1 - y0) / (body_frac * ih))
+    w, h = max(1, int(iw * scale)), max(1, int(ih * scale))
+    return w, h, x0 + (x1 - x0 - w) // 2, y0
+
+
+def _has_transparency(img):
+    return img.mode == "RGBA" and img.getchannel("A").getextrema()[0] < 250
+
+
+def _paste_cutout_subject(cv, img, x_range, body_frac):
+    """투명 배경 누끼를 잘리지 않게 한쪽 주인공 자리에 붙인다."""
+    import thumb_jisik as tj
+    img = img.convert("RGBA")
+    bb = img.getchannel("A").getbbox()
+    if bb:
+        img = img.crop(bb)
+    w, h, x, y = _fit_cutout(img.width, img.height, x_range, body_frac)
+    img = img.resize((w, h), Image.LANCZOS)
+    out = tj.grade(img.convert("RGB")).convert("RGBA")
+    out.putalpha(img.getchannel("A"))
+
+    # 어두운 배경에서 떼어 보이게 하는 옅은 빛
+    glow = Image.new("RGBA", cv.size, (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse((x, y, x + w, y + h), fill=(255, 255, 255, 46))
+    cv.alpha_composite(glow.filter(ImageFilter.GaussianBlur(40)))
+
+    layer = Image.new("RGBA", cv.size, (0, 0, 0, 0))
+    layer.paste(out, (x, y))  # 캔버스 밖 부분은 paste 가 잘라낸다
+    cv.alpha_composite(layer)
+
+
 def render_jisik_thumbnail_variant(ep, variant, out_path, stills=None):
     """tools/thumb_jisik.py 함수를 사용해 1280x720 지식인사이드 규격 썸네일을 렌더링한다."""
     import thumb_jisik as tj
@@ -281,23 +334,48 @@ def render_jisik_thumbnail_variant(ep, variant, out_path, stills=None):
     if len(stills) > 1:
         stills = [stills[(i + offset) % len(stills)] for i in range(len(stills))]
     cv = tj.dark_bg()
+    assets = ((get_meta(ep).get("thumb_assets") or {}).get(vid)) or {}
+    a_left = _thumb_asset_path(ep, assets.get("left"))
+    a_right = _thumb_asset_path(ep, assets.get("right"))
+    a_center = _thumb_asset_path(ep, assets.get("center"))
 
-    if len(stills) >= 1:
+    if a_left:
+        img = Image.open(a_left)
+        if _has_transparency(img):
+            _paste_cutout_subject(cv, img, THUMB_SIDE_LEFT_X, float(assets.get("left_body_frac") or 0.7))
+        else:
+            tj.side_subject(cv, img, (0, 0, 450, 720), fade_side="right")
+    elif len(stills) >= 1:
         p_left = Image.open(stills[0])
         iw, ih = p_left.size
         p_left_crop = p_left.crop((int(iw * 0.04), int(ih * 0.06), int(iw * 0.96), int(ih * 0.94)))
         tj.side_subject(cv, p_left_crop, (0, 0, 450, 720), fade_side="right")
 
-    if len(stills) >= 2:
+    if a_right:
+        img = Image.open(a_right)
+        if _has_transparency(img):
+            _paste_cutout_subject(cv, img, THUMB_SIDE_RIGHT_X, float(assets.get("right_body_frac") or 0.7))
+        else:
+            tj.side_subject(cv, img, (830, 0, 1280, 720), fade_side="left")
+    elif len(stills) >= 2:
         p_right = Image.open(stills[min(1, len(stills) - 1)])
         iw, ih = p_right.size
         p_right_crop = p_right.crop((int(iw * 0.04), int(ih * 0.06), int(iw * 0.96), int(ih * 0.94)))
         tj.side_subject(cv, p_right_crop, (830, 0, 1280, 720), fade_side="left")
 
-    if len(stills) >= 1:
-        p_center = Image.open(stills[min(2, len(stills) - 1)])
+    if a_center or len(stills) >= 1:
+        if a_center:
+            p_center = Image.open(a_center)
+            if p_center.mode == "RGBA":
+                bg = Image.new("RGBA", p_center.size, (235, 238, 240, 255))
+                bg.alpha_composite(p_center)
+                p_center = bg.convert("RGB")
+            box = assets.get("center_crop") or (0.12, 0.12, 0.88, 0.88)
+        else:
+            p_center = Image.open(stills[min(2, len(stills) - 1)])
+            box = (0.12, 0.12, 0.88, 0.88)
         iw, ih = p_center.size
-        p_center_crop = p_center.crop((int(iw * 0.12), int(ih * 0.12), int(iw * 0.88), int(ih * 0.88)))
+        p_center_crop = p_center.crop((int(iw * box[0]), int(ih * box[1]), int(iw * box[2]), int(ih * box[3])))
         tj.magnifier(cv, p_center_crop, (640, 272), 168)
         tj.burst(cv, (640, 272), 192, 245, n=3, spread=(205, 245))
         tj.burst(cv, (640, 272), 192, 245, n=3, spread=(-35, 5))
@@ -2199,7 +2277,7 @@ YT_SEO_SCHEMA = {
         "above_fold_hook": {"type": "string"},
         "key_takeaways": {"type": "array", "items": {"type": "string"}, "minItems": 3, "maxItems": 6},
         "chapter_labels": {"type": "array", "items": {"type": "string"}, "minItems": 3},
-        "seo_tags": {"type": "array", "items": {"type": "string"}, "minItems": 10, "maxItems": 25},
+        "seo_tags": {"type": "array", "items": {"type": "string"}, "minItems": 10, "maxItems": 40},
         "hashtags": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 8},
         "pinned_comment": {"type": "string"},
     },
@@ -2215,7 +2293,12 @@ def _sanitize_seo_text(txt):
     return re.sub(r"[ \t]{2,}", " ", s).strip()
 
 
-def _normalize_tags_within_limit(raw_tags, fallback_tags=None, max_total_chars=460, max_count=22):
+def _yt_tag_cost(t):
+    """유튜브 태그 길이 규칙: 공백이 있는 태그는 따옴표 2자가 더 붙는다."""
+    return len(t) + (2 if " " in t else 0)
+
+
+def _normalize_tags_within_limit(raw_tags, fallback_tags=None, max_total_chars=460, max_count=38):
     merged = []
     seen = set()
     for t in list(raw_tags or []) + list(fallback_tags or []):
@@ -2230,7 +2313,7 @@ def _normalize_tags_within_limit(raw_tags, fallback_tags=None, max_total_chars=4
     out = []
     tot = 0
     for t in merged:
-        add_len = len(t) + (1 if out else 0)
+        add_len = _yt_tag_cost(t) + (1 if out else 0)
         if tot + add_len > max_total_chars or len(out) >= max_count:
             break
         out.append(t)
@@ -2240,7 +2323,7 @@ def _normalize_tags_within_limit(raw_tags, fallback_tags=None, max_total_chars=4
 
 def generate_youtube_seo_package(ep, use_llm=True):
     """확정된 대본(script.md) 전체와 실제/추정 챕터 시각(section_timing.json)을 파악해
-    유튜브 노출 최적화 설명란 + 챕터별 타임라인 + 검색 메타태그(최대 22개·460자 이내) + 해시태그 + 고정 첫 댓글을 자동 작성·저장한다."""
+    유튜브 노출 최적화 설명란 + 챕터별 타임라인 + 검색 메타태그(최대 38개·460자 이내) + 해시태그 + 고정 첫 댓글을 자동 작성·저장한다."""
     if not C.valid_ep(ep):
         raise ValueError(f"존재하지 않는 회차입니다: {ep}")
     md = E.read_script(ep)
@@ -2288,7 +2371,7 @@ def generate_youtube_seo_package(ep, use_llm=True):
 1. `above_fold_hook`: 유튜브 설명란 맨 위 도입부(3개 소단락). 한 덩어리로 길게 이어 쓰지 말고, 각 문단을 1줄 34~40자 내외 **2~3줄씩 끊고 문단 사이 빈 줄(`\n\n`)**을 넣어 한눈에 술술 읽히게 작성하라.
 2. `key_takeaways`: 대본 본론에서 다룬 실제 수치·규격·비교 기준 4개 핵심 정리. 반드시 `핵심 소제목: 현장에서 챙길 기준 요약 1~2문장(60~80자)` 형태로 작성해 출력 시 각 항목이 제목 1줄 + 설명 2줄(총 3줄)로 깔끔히 떨어지게 하라.
 3. `chapter_labels`: 아래 [0]~[{len(secs_full)-1}] 섹션 각각에 1:1 대응하는 간결하고 클릭하고 싶은 완결형 챕터 제목 {len(secs_full)}개 (시간 숫자 없이 28자 이내로 끊김 없이 작성).
-4. `seo_tags`: 유튜브 스튜디오 메타태그 15~22개 (대표 핵심 키워드 + 2~3어절 롱테일 검색어 + 대본에 실제 나온 부품/규격/비교 키워드 조합, 쉼표 없이 배열로).
+4. `seo_tags`: 유튜브 스튜디오 메타태그 30~36개 (대표 핵심 키워드 + 2~3어절 롱테일 검색어 + 대본에 실제 나온 부품/규격/비교 키워드 조합, 쉼표 없이 배열로).
 5. `hashtags`: 설명란 하단 해시태그 5~6개 (예: `#정육쇼케이스`, 공백 없이).
 6. `pinned_comment`: 쇼케이스를 알아보면서 가장 헷갈렸던 기준이나 다음 영상에서 다뤄줬으면 하는 주제를 편하게 댓글로 남겨 달라는 담백한 고정 댓글 2문장 ('가게 평수를 남겨라' 같은 뜬금없는 매장 정보 유도 금지).
 

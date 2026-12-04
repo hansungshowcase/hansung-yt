@@ -1026,6 +1026,10 @@ def build_chapter_timeline(
     return chapters, src_lbl
 
 
+def _yt_tag_cost(t: str) -> int:
+    return len(t) + (2 if " " in t else 0)
+
+
 def _extract_script_seo_tags(title: str, keyword: str, full_script_text: str) -> list[str]:
     """확정 대본 본문과 제목·키워드에서 실제 유튜브 검색 수요가 높은 메타태그(총 460자 이내)를 자동 추출한다."""
     kw = (keyword or "쇼케이스 선택 기준").strip()
@@ -1079,15 +1083,26 @@ def _extract_script_seo_tags(title: str, keyword: str, full_script_text: str) ->
             for k in kws:
                 _add(k)
 
-    for base in ("업소용 쇼케이스", "업소용 냉장고", "쇼케이스 구매 가이드", "자영업 창업"):
+    head = (kw.split() or [""])[0]
+    if len(head) >= 2 and head not in _weak_single_tokens:  # 2자 업종어(꽃집 등)도 파생
+        for suffix in ("가격", "견적", "추천", "사이즈", "설치", "제작"):
+            _add(f"{head} {suffix}")
+
+    for base in (
+        "업소용 쇼케이스", "업소용 냉장고", "쇼케이스 구매 가이드", "자영업 창업",
+        "업소용 쇼케이스 추천", "쇼케이스 가격", "쇼케이스 견적", "쇼케이스 제작", "쇼케이스 설치",
+        "쇼케이스 사이즈", "냉장 쇼케이스", "쇼케이스 냉장고", "업소용 냉장고 추천", "쇼케이스 고르는 법",
+        "쇼케이스 비교", "매장 창업 준비", "창업 장비", "가게 인테리어", "진열 냉장고", "매장 냉장고",
+        "쇼케이스 주문제작", "쇼케이스 전기세", "쇼케이스 조명", "쇼케이스 관리", "소상공인 창업", "쇼케이스 종류",
+    ):
         _add(base)
 
     # YouTube API snippet.tags 총합 500자 제한 안전 준수 (460자 이내)
     out: list[str] = []
     tot_len = 0
     for t in tags:
-        add_len = len(t) + (1 if out else 0)
-        if tot_len + add_len > 460 or len(out) >= 22:
+        add_len = _yt_tag_cost(t) + (1 if out else 0)
+        if tot_len + add_len > 460 or len(out) >= 38:
             break
         out.append(t)
         tot_len += add_len
@@ -1385,7 +1400,7 @@ def build_youtube_metadata_from_skills(
     section_timings: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """`youtube-publishing-and-metadata` (INDEX) + `social-seo` + `hashtag-strategy` 스킬을 적용해
-    대본 내용을 분석한 유튜브 설명란(SEO 요약 + 핵심 정리 + 챕터 타임라인 + 해시태그), 검색 메타태그(최대 22개), 고정 첫 댓글을 생성한다."""
+    대본 내용을 분석한 유튜브 설명란(SEO 요약 + 핵심 정리 + 챕터 타임라인 + 해시태그), 검색 메타태그(최대 38개), 고정 첫 댓글을 생성한다."""
     kw = (keyword or "쇼케이스 선택 기준").strip()
     clean_t = strip_title_clutter(title) or kw
     lead_sent = clean_t if clean_t.endswith((".", "?", "!")) else f"{clean_t}."

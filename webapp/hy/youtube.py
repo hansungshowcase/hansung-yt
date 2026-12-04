@@ -623,7 +623,7 @@ def _embed_jpeg_exif_lossless(jpg_path, title, subject, tags_list, comment):
     if comment:
         exif[0x9C9C] = (comment[:240] + "\x00").encode("utf-16-le")
     if tags_list:
-        exif[0x9C9E] = ("; ".join(tags_list[:25]) + "\x00").encode("utf-16-le")
+        exif[0x9C9E] = ("; ".join(tags_list) + "\x00").encode("utf-16-le")
     if subject:
         exif[0x9C9F] = (subject[:120] + "\x00").encode("utf-16-le")
     exif_bytes = exif.tobytes()  # starts with b'Exif\x00\x00'
@@ -1066,7 +1066,7 @@ def upload_episode_via_posty(ep, channel_info, privacy="unlisted", title="", des
             "title": up_title,
             "type": privacy,
             "selfDeclaredMadeForKids": "no",
-            "tags": [{"value": t, "label": t} for t in up_tags[:22]],
+            "tags": [{"value": t, "label": t} for t in up_tags],
         }
         if th_media:
             yt_settings["thumbnail"] = {"id": str(th_media["id"]), "path": str(th_media["path"])}
@@ -1236,7 +1236,7 @@ def upload_episode_to_youtube(ep, privacy="unlisted", title="", description="", 
         acc_tok = tok_res["access_token"]
         video_bytes = final_mp4.read_bytes()
 
-        # 1) Resumable upload 세션 시작 (제목 + 챕터 포함 SEO 설명란 + 검색 메타태그 최대 22개)
+        # 1) Resumable upload 세션 시작 (제목 + 챕터 포함 SEO 설명란 + 검색 메타태그 최대 38개)
         meta_body = {
             "snippet": {
                 "title": up_title,

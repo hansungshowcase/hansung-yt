@@ -151,7 +151,7 @@ def collect_confirmed_golden_bank(persist: bool = False) -> dict[str, Any]:
                 "keyword": kw,
                 "title": chosen_title,
                 "description": str(yt.get("description") or ""),
-                "tags": list(yt.get("tags") or [])[:22],
+                "tags": list(yt.get("tags") or [])[:38],
                 "hashtags": list(yt.get("hashtags") or [])[:8],
                 "comment": str(yt.get("comment") or ""),
             }
