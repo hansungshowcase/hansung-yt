@@ -45,6 +45,7 @@ canvas{display:block;width:1920px;height:1080px}
     'banchan_open.png','banchan_sliding.png','outdoor_ac.png','quotation_sheet.png',
     'tape_measure.png','thermometer_ice.png','wrench_tools.png',
     'still_01.jpg','still_02.jpg','still_03.jpg','still_04.jpg',
+    'still_05.jpg','still_06.jpg','still_07.jpg','still_08.jpg',
     'exp_light_compare.png','exp_led_shadow.png','exp_door_fit.png','exp_drain_compare.png','exp_summer_as.png'
   ];
   const IMGS = {};
@@ -508,50 +509,84 @@ canvas{display:block;width:1920px;height:1080px}
     if(lt > 0.4) drawBadge(g, 1290, 795, '1년 무상 · 당일 출동 · 국산 부품 ✓', COL.teal, '#fff', 34, easeOutBack((lt-0.4)/0.2));
   }
 
-  // ─────── 12) SUMMARY / GENERAL ───────
-  function animSummary(g, lt, sc){
-    drawCineBackdrop(g, 'still_01.jpg', lt, 'rgba(14,22,28,0.58)');
+  // Full-bleed crisp photorealistic live-action cut (NJT_BOOK style fast visual variety every 2.5~3s!)
+  function drawLiveBrollCut(g, stillIdx, lt, headline, subBadge, accentCol){
+    const name = 'still_0' + ((stillIdx % 8) + 1) + '.jpg';
+    const im = IMGS[name] || IMGS['still_01.jpg'];
+    g.fillStyle = COL.dark; g.fillRect(0,0,W,H);
+    if(im){
+      // Fast Ken Burns zoom + pan (1.04 -> 1.15)
+      const z = 1.04 + lt * 0.036;
+      const pan = (stillIdx % 2 === 0 ? -1 : 1) * lt * 18;
+      drawCover(g, im, 0, 0, W, H, z, pan, 0);
+    }
+    // Top & bottom subtle cinematic gradient bars so text NEVER collides with subject
+    const tg = g.createLinearGradient(0,0,0,220);
+    tg.addColorStop(0,'rgba(10,14,20,0.82)'); tg.addColorStop(1,'rgba(10,14,20,0)');
+    g.fillStyle = tg; g.fillRect(0,0,W,220);
+    const bg = g.createLinearGradient(0,H-260,0,H);
+    bg.addColorStop(0,'rgba(10,14,20,0)'); bg.addColorStop(1,'rgba(10,14,20,0.88)');
+    g.fillStyle = bg; g.fillRect(0,H-260,W,260);
+    drawSpeedLines(g, lt);
+    if(headline) drawBadge(g, 960, 84, headline, accentCol || COL.yellow, (accentCol===COL.yellow||!accentCol)?COL.ink:'#fff', 44, easeOutBack(lt/0.18));
+    if(subBadge && lt > 0.35) drawBadge(g, 960, H-195, subBadge, 'rgba(18,24,32,0.92)', '#fff', 36, easeOutBack((lt-0.35)/0.18));
+  }
+
+  // ─────── 12) SUMMARY / GENERAL (ZERO TEXT OVERLAP!) ───────
+  function animSummary(g, lt, sc, sn){
+    drawCineBackdrop(g, 'still_0'+((sn%8)+1)+'.jpg', lt, 'rgba(12,18,26,0.64)');
     drawSpeedLines(g, lt);
     const bigEv = (sc.events||[]).find(e=>e.kind==='typo_big');
     const subEv = (sc.events||[]).find(e=>e.kind==='typo_sub');
     const bigTxt = (bigEv && bigEv.text) || '정리';
     const subTxt = (subEv && subEv.text) || '';
-    const scIn = easeOutBack(lt/0.28);
+    const scIn = easeOutBack(lt/0.24);
+    // Strict non-overlapping vertical layout: Top giant keyword (y=210) -> Middle showcase (y=560) -> Bottom badge (y=845)
     g.save();
-    g.translate(960, 340); g.scale(scIn, scIn);
-    g.font = '900 360px PT, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
-    const gr = g.createLinearGradient(-500,0,500,0);
+    g.translate(960, 215); g.scale(scIn, scIn);
+    g.font = '900 220px PT, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    const gr = g.createLinearGradient(-420,0,420,0);
     gr.addColorStop(0, COL.yellow); gr.addColorStop(1, COL.coral);
-    g.shadowColor='rgba(0,0,0,0.55)'; g.shadowBlur=28;
+    g.shadowColor='rgba(0,0,0,0.6)'; g.shadowBlur=24;
     g.fillStyle = gr; g.fillText(bigTxt, 0, 0);
     g.restore();
-    drawContainShadow(g, IMGS['banchan_sliding.png'], 960, 560, 440, 420, lerp(1.06,1.0,easeOut(lt/0.25)));
-    if(subTxt && lt > 0.3) drawBadge(g, 960, 825, subTxt, COL.yellow, COL.ink, 42, easeOutBack((lt-0.3)/0.2));
+    drawContainShadow(g, IMGS['banchan_sliding.png'], 960, 560, 420, 350, lerp(1.06,1.0,easeOut(lt/0.22)));
+    if(subTxt && lt > 0.25) drawBadge(g, 960, 825, subTxt, COL.yellow, COL.ink, 40, easeOutBack((lt-0.25)/0.18));
   }
 
-  function animGeneral(g, lt, sc, t){
-    drawCineBackdrop(g, 'still_02.jpg', lt, 'rgba(14,20,28,0.48)');
-    drawSpeedLines(g, lt);
-    const isOpen = (sc.events||[]).some(e=>String(e.key||'').includes('open'));
-    const heroImg = IMGS[isOpen ? 'banchan_open.png' : 'banchan_sliding.png'];
-    drawContainShadow(g, heroImg, 520, 515, 620, 620, lerp(1.08,1.0,easeOut(lt/0.22)));
+  function animGeneral(g, lt, sc, t, sn){
     const cEv = (sc.events||[]).find(e=>e.kind==='callout');
     const chips = (cEv && cEv.chips) || [];
+    const isOpen = (sc.events||[]).some(e=>String(e.key||'').includes('open'));
+    // Every 2.8s switch between crisp full-bleed real B-roll shot and 2-column studio callout!
+    const subShot = Math.floor(lt / 2.8);
+    if(subShot % 2 === 1){
+      const actChip = chips[Math.min(chips.length-1, subShot)] || chips[0];
+      const hTxt = actChip ? actChip.label : (isOpen ? '오픈형 에어커튼 현장 체크' : '반찬쇼케이스 실물 확인 ✓');
+      const hCol = actChip ? rgbStr(actChip.fill) : COL.yellow;
+      drawLiveBrollCut(g, sn + subShot, lt - subShot*2.8, hTxt, '실제 매장 설치·진열 기준 확인', hCol);
+      return;
+    }
+    drawCineBackdrop(g, 'still_0'+((sn%8)+1)+'.jpg', lt, 'rgba(14,20,28,0.52)');
+    drawSpeedLines(g, lt);
+    const heroImg = IMGS[isOpen ? 'banchan_open.png' : 'banchan_sliding.png'];
+    // Left half strictly reserved for product (x=470), right half strictly reserved for text (x=1360) -> ZERO overlap!
+    drawContainShadow(g, heroImg, 470, 515, 560, 580, lerp(1.08,1.0,easeOut(lt/0.20)));
     if(chips.length){
       chips.forEach((c, idx)=>{
         const dt = t - c.t;
         if(dt < -0.05) return;
-        const pop = easeOutBack(Math.max(0, dt+0.05)/0.20);
-        const cx = 1360, cy = 265 + idx*175;
+        const pop = easeOutBack(Math.max(0, dt+0.05)/0.18);
+        const cx = 1360, cy = 260 + idx*175;
         if(idx > 0){
           g.save(); g.strokeStyle=COL.yellow; g.lineWidth=8;
           g.beginPath(); g.moveTo(cx, cy-110); g.lineTo(cx, cy-52); g.stroke();
           drawArrowHead(g, cx, cy-110, cx, cy-52, 18, COL.yellow, 7); g.restore();
         }
-        drawBadge(g, cx, cy, c.label, rgbStr(c.fill), rgbStr(c.fg), 40, pop);
+        drawBadge(g, cx, cy, c.label, rgbStr(c.fill), rgbStr(c.fg), 38, pop);
       });
     } else {
-      drawBadge(g, 1340, 480, isOpen ? '오픈형 쇼케이스 체크' : '반찬쇼케이스 핵심 기준 ✓', COL.yellow, COL.ink, 42, easeOutBack(lt/0.22));
+      drawBadge(g, 1340, 480, isOpen ? '오픈형 쇼케이스 체크' : '반찬쇼케이스 핵심 기준 ✓', COL.yellow, COL.ink, 40, easeOutBack(lt/0.20));
     }
   }
 
@@ -567,6 +602,22 @@ canvas{display:block;width:1920px;height:1080px}
     g.restore();
   }
 
+  const MODE_BROLL_LABELS = {
+    air_open: ['오픈형 에어커튼 · 맞바람 주의', '출입문·에어컨 바람에 냉기 유출!', COL.coral],
+    air_closed: ['앞문 미닫이 · 유리문 냉기 밀폐 ✓', '영상 2°C~5°C 신선 온도 안정 유지', COL.teal],
+    ruler_dim: ['기성 규격 실측 · 주력 6자(1800mm)', '목공 전 확정 시 100만 원 절약 ✓', COL.yellow],
+    door_fit: ['상가 출입문 폭(850~900mm) 사전 실측', '통유리 분해·사다리차 추가비 예방', COL.coral],
+    light_6500: ['6500K 주광색 · 밀키트·샐러드 추천', '시원하고 깨끗한 화이트 진열 연출', COL.blue],
+    light_4000: ['4000K 주백색 · 종합 반찬가게 표준 ★', '나물·김치·조림 본연의 먹음직한 색감', COL.yellow],
+    light_3000: ['3000K 전구색 · 전·튀김·구이 코너', '따뜻하고 노릇한 윤기 극대화', COL.coral],
+    led_shadow: ['선반 아래 단별 LED + 세로 LED 필수', '맨 아랫단 그늘 없이 균일 발광 ✓', COL.yellow],
+    heat_in: ['내치형 · 하단 열기 38°C↑ 실내 방출', '10~15평 좁은 매장 여름 과열 주의', COL.coral],
+    heat_out: ['외치형 · 실외기 외부 분리 설치 ✓', '배관비 30~70만 · 실내 22°C 쾌적', COL.teal],
+    drain: ['자동 증발접시 vs 바닥 배수관 확인', '설비 공사 전 배수 구조 먼저 확정', COL.blue],
+    quote_stamps: ['부가세·운송·안착·배관비 총액 비교', '본체 최저가 미끼 견적 주의!', COL.coral],
+    summer_as: ['7~8월 폭염 고장 대비 · 당일 A/S망', '1년 무상 콤프레셔 보증·국산 부품', COL.teal]
+  };
+
   function renderFrame(t){
     t = clamp(t, 0, DUR);
     const scenes = PLAN.scenes || [];
@@ -575,22 +626,31 @@ canvas{display:block;width:1920px;height:1080px}
     const sc = scenes[sn];
     if(!sc) return;
     const lt = Math.max(0, t - sc.t0);
-    if(sc.type === 'summary'){ animSummary(ctx, lt, sc); }
+    const scDur = Math.max(1.0, sc.t1 - sc.t0);
+    if(sc.type === 'summary'){ animSummary(ctx, lt, sc, sn); }
     else {
       const expEv = (sc.events||[]).find(e=>e.kind==='explain_card' || e.kind==='explain');
       const mode = expEv ? expEv.mode : null;
-      if(mode==='air_open') animAirOpen(ctx, lt);
-      else if(mode==='air_closed') animAirClosed(ctx, lt);
-      else if(mode==='ruler_dim') animRulerDim(ctx, lt);
-      else if(mode==='door_fit') animDoorFit(ctx, lt);
-      else if(mode==='light_6500' || mode==='light_4000' || mode==='light_3000') animLight(ctx, lt, mode);
-      else if(mode==='led_shadow') animLedShadow(ctx, lt);
-      else if(mode==='heat_in') animHeat(ctx, lt, false);
-      else if(mode==='heat_out') animHeat(ctx, lt, true);
-      else if(mode==='drain') animDrain(ctx, lt);
-      else if(mode==='quote_stamps') animQuote(ctx, lt);
-      else if(mode==='summer_as') animSummerAS(ctx, lt);
-      else animGeneral(ctx, lt, sc, t);
+      // Prevent static boredom: if a scene runs > 3.6s, cut to a crisp full-bleed real B-roll angle in the second half (or if consecutive scene has same mode!)
+      const prevEv = sn > 0 ? ((scenes[sn-1].events||[]).find(e=>e.kind==='explain_card' || e.kind==='explain')) : null;
+      const sameAsPrev = !!(mode && prevEv && prevEv.mode === mode);
+      const showBrollNow = mode && (sameAsPrev ? (lt < scDur * 0.48) : (lt >= 3.4));
+      if(showBrollNow && MODE_BROLL_LABELS[mode]){
+        const ml = MODE_BROLL_LABELS[mode];
+        const bLt = sameAsPrev ? lt : (lt - 3.4);
+        drawLiveBrollCut(ctx, sn * 2 + (sameAsPrev ? 0 : 1), bLt, ml[0], ml[1], ml[2]);
+      } else if(mode==='air_open') animAirOpen(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt);
+      else if(mode==='air_closed') animAirClosed(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt);
+      else if(mode==='ruler_dim') animRulerDim(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt);
+      else if(mode==='door_fit') animDoorFit(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt);
+      else if(mode==='light_6500' || mode==='light_4000' || mode==='light_3000') animLight(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt, mode);
+      else if(mode==='led_shadow') animLedShadow(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt);
+      else if(mode==='heat_in') animHeat(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt, false);
+      else if(mode==='heat_out') animHeat(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt, true);
+      else if(mode==='drain') animDrain(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt);
+      else if(mode==='quote_stamps') animQuote(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt);
+      else if(mode==='summer_as') animSummerAS(ctx, sameAsPrev ? Math.max(0, lt - scDur*0.48) : lt);
+      else animGeneral(ctx, lt, sc, t, sn);
     }
     if(sc.wipe != null && t >= sc.wipe){
       drawWhipWipe(ctx, clamp((t - sc.wipe)/Math.max(0.18, sc.t1 - sc.wipe), 0, 1));

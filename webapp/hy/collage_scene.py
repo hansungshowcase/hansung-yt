@@ -1510,7 +1510,7 @@ def _render_section_motion_30fps(plan, out_mp4):
                     shutil.copy2(fp, dst_f)
     stills_dir = work_dir / "stills_sdr"
     if stills_dir.exists():
-        for idx_s, sp in enumerate(sorted(stills_dir.glob("*.jpg"))[:4], start=1):
+        for idx_s, sp in enumerate(sorted(stills_dir.glob("*.jpg"))[:8], start=1):
             dst_f = assets_dir / f"still_{idx_s:02d}.jpg"
             if not dst_f.exists() or dst_f.stat().st_size != sp.stat().st_size:
                 shutil.copy2(sp, dst_f)
