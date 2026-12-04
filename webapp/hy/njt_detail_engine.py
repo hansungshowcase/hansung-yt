@@ -357,17 +357,14 @@ def build_section_plan(
     used_full_diagrams = set()
     used_charts = set()
     fmt_use_count = {}
-    # 공장 스텐 쇼케이스 실사 상한: 짧은 섹션 최대 1컷, 긴 섹션 최대 2컷 (전체 7.2분 중 ~7~8%만!)
-    max_real_in_sec = 2 if seg_dur >= 45.0 else 1
-    real_used_in_sec = 0
 
     def _tone_of(fmt: str) -> str:
-        # 전 포맷 통일된 밝은 에디토리얼 톤 — 대신 시각 유형(graphic / diagram / photo)으로 리듬 교차!
+        # 100% 순수 밝은 HyperFrames 모션그래픽 — 공장 실사 영상 0%, 시각 포맷 유형(graphic / diagram / hero) 교차!
         if fmt in ("chapter_wipe", "kinetic_num", "data_chart", "split_vs"):
             return "graphic"
         if fmt in ("diagram", "diagram_zoom"):
             return "cream"
-        return "photo"
+        return "hero"
 
     for i, b in enumerate(beat_objs):
         mode = b["mode"]
@@ -376,7 +373,7 @@ def build_section_plan(
         kin = _extract_kinetic_payload(raw_cues, b["t0"])
         chart_kind = _pick_data_chart_kind(joined_txt, mode)
 
-        # 8-포맷 지능형 선택 (절대 같은 포맷 연속 X, 스텐 실사 최소화, 22종 전용 일러스트 극대화!)
+        # 8-포맷 순수 HyperFrames 모션그래픽 선택 (공장 제품 실사 영상 0%, 22종 일러스트 + 투명 누끼 3D 쇼케이스 히어로!)
         fmt = None
 
         # 1) 섹션 첫 컷: 주요 챕터는 밝은 챕터 전환 카드!
@@ -403,20 +400,18 @@ def build_section_plan(
         elif mode not in used_full_diagrams and last_tone != "cream":
             fmt = "diagram"
             used_full_diagrams.add(mode)
-        # 6) 그 외: 직전 톤 피하고, 스텐 실사는 섹션당 상한(1~2컷) 이내로 엄격 제한!
+        # 6) 그 외: 100% 순수 HyperFrames 포맷 순환 (showcase_hero, split_vs, diagram_zoom, stock_broll, kinetic_num, data_chart)
         else:
             if last_tone == "cream":
-                pool = ["split_vs", "stock_broll", "real_showcase", "kinetic_num", "data_chart"]
+                pool = ["showcase_hero", "split_vs", "stock_broll", "kinetic_num", "data_chart"]
             elif last_tone == "graphic":
-                pool = ["diagram", "diagram_zoom", "stock_broll", "real_showcase"]
-            else:  # photo
+                pool = ["diagram", "showcase_hero", "diagram_zoom", "stock_broll"]
+            else:  # hero
                 pool = ["diagram", "split_vs", "diagram_zoom", "kinetic_num", "data_chart"]
 
             valid = []
             for cand in pool:
                 if cand == last_fmt:
-                    continue
-                if cand == "real_showcase" and real_used_in_sec >= max_real_in_sec:
                     continue
                 if cand == "stock_broll" and (not stock_avail or mode not in STOCK_ALLOWED_MODES):
                     continue
@@ -429,10 +424,8 @@ def build_section_plan(
                 valid.sort(key=lambda c: (fmt_use_count.get(c, 0), (pool.index(c) + i + sec_idx) % len(pool)))
                 fmt = valid[0]
             else:
-                fmt = "split_vs" if last_fmt != "split_vs" else "diagram_zoom"
+                fmt = "showcase_hero" if last_fmt != "showcase_hero" else "split_vs"
 
-        if fmt == "real_showcase":
-            real_used_in_sec += 1
         fmt_use_count[fmt] = fmt_use_count.get(fmt, 0) + 1
 
         # 선택된 포맷별 메타 데이터 채우기
@@ -458,15 +451,34 @@ def build_section_plan(
             stock_cursor += 1
             b["stock_img"] = sf
             b["stock_tag"] = b["label"].split("·")[0].strip()
-        elif fmt == "real_showcase":
-            clip = sdr_pool[sdr_cursor % len(sdr_pool)]
-            max_ss = max(0.0, clip["dur"] - b["dur"] - 0.1)
-            ss = round(((sdr_cursor * 1.35) % max(0.01, max_ss)), 2) if max_ss > 0.35 else 0.0
-            b["sdr_path"] = str(clip["path"])
-            b["sdr_name"] = clip["name"]
-            b["sdr_ss"] = ss
-            b["sdr_zoom"] = 1.0 + (sdr_cursor % 3) * 0.09
-            sdr_cursor += 1
+        elif fmt == "showcase_hero":
+            # 주제에 100% 일치하는 투명 RGBA 그래픽 소품/쇼케이스 + 좌/우 큐 싱크 콜아웃 스펙 카드!
+            if mode in ("air_open", "rollscreen_breaker"):
+                hero_png = "banchan_open.png"
+                prop_png = "thermometer_ice.png"
+            elif mode in ("heat_out", "heat_in"):
+                hero_png = "banchan_sliding.png"
+                prop_png = "outdoor_ac.png"
+            elif mode in ("size_guide", "door_fit", "woodwork_measure"):
+                hero_png = "banchan_sliding.png"
+                prop_png = "tape_measure.png"
+            elif mode in ("quote_check", "cost_trap", "hidden_fees_truck"):
+                hero_png = "banchan_sliding.png"
+                prop_png = "quotation_sheet.png"
+            elif mode in ("summer_as", "compressor_warranty"):
+                hero_png = "banchan_sliding.png"
+                prop_png = "wrench_tools.png"
+            else:
+                hero_png = "banchan_sliding.png"
+                prop_png = "thermometer_ice.png"
+            b["hero_img"] = hero_png
+            b["prop_img"] = prop_png
+            bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
+            offs = b["cue_offsets"]
+            b["hero_tags"] = [
+                {"t": offs[k] if k < len(offs) else round(k * 0.45, 3), "txt": bullets[k]}
+                for k in range(min(3, len(bullets)))
+            ]
         elif fmt == "split_vs":
             # 좌측: 중복 스텐 실사 대신 주제별 전용 에디토리얼 일러스트 / 우측: 깔끔한 3줄 핵심 카드!
             b["split_title"] = b["label"].split("·")[0].strip()
@@ -505,15 +517,20 @@ def _build_section_hf_html(
     hf_beats: list[dict],
     explain_dir: Path,
     unsplash_dir: Path,
+    showcase_dir: Path | None = None,
 ) -> str:
-    """섹션 내 모든 그래픽 비트(chapter_wipe/kinetic_num/data_chart/split_vs/diagram/diagram_zoom/stock_broll)를
-    단일 30fps HyperFrames HTML5 Canvas 프로젝트로 일괄 컴파일한다."""
+    """섹션 전체를 100% 순수 30fps HyperFrames HTML5 Canvas 컴포지션으로 일괄 컴파일한다 (0.000s 싱크 오차)."""
     img_map = {}
     for b in hf_beats:
         if b["format"] in ("diagram", "diagram_zoom", "split_vs"):
             fn = b["img"]
             if fn not in img_map and (explain_dir / fn).exists():
                 img_map[fn] = _data_uri(explain_dir / fn)
+        elif b["format"] == "showcase_hero" and showcase_dir:
+            for k in ("hero_img", "prop_img"):
+                fn = b.get(k, "")
+                if fn and fn not in img_map and (showcase_dir / fn).exists():
+                    img_map[fn] = _data_uri(showcase_dir / fn)
         elif b["format"] == "stock_broll":
             fn = b["stock_img"]
             if fn not in img_map and (unsplash_dir / fn).exists():
@@ -528,6 +545,9 @@ def _build_section_hf_html(
             "format": b["format"],
             "mode": b["mode"],
             "img": b.get("img", ""),
+            "hero_img": b.get("hero_img", ""),
+            "prop_img": b.get("prop_img", ""),
+            "hero_tags": b.get("hero_tags", []),
             "stock_img": b.get("stock_img", ""),
             "stock_tag": b.get("stock_tag", ""),
             "label": b.get("label", ""),
@@ -1163,6 +1183,83 @@ function drawDiagramOverlay(mode, lt) {{
   }}
 }}
 
+// ─────── FORMAT H: BRIGHT 3D-FEEL ANIMATED GRAPHIC SHOWCASE HERO (공장 실사 대신 고품질 그래픽 쇼케이스!) ───────
+function renderShowcaseHero(b, lt, dur) {{
+  drawGridBg('#F8FAFC', 'rgba(15,23,42,0.045)');
+  const accent = b.accent || '#0D9488';
+  // Soft pastel studio arch pedestal behind the showcase
+  const archP = easeOutCubic(lt / 0.35);
+  ctx.save();
+  ctx.fillStyle = accent; ctx.globalAlpha = 0.09 * archP;
+  ctx.beginPath(); ctx.roundRect(140, 120, 720, 760, [360, 360, 36, 36]); ctx.fill();
+  ctx.restore();
+
+  // Floor contact shadow under floating graphic showcase
+  ctx.save();
+  const sg = ctx.createRadialGradient(500, 825, 20, 500, 825, 260);
+  sg.addColorStop(0, 'rgba(15,23,42,0.18)'); sg.addColorStop(1, 'rgba(15,23,42,0)');
+  ctx.fillStyle = sg;
+  ctx.beginPath(); ctx.ellipse(500, 825, 260, 34, 0, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  // Main graphic showcase cutout (smooth spring pop-in + gentle living hover!)
+  const im = IMGS[b.hero_img];
+  if (im && im.naturalWidth) {{
+    const scIn = 0.88 + 0.12 * easeOutBack(lt / 0.42);
+    const hoverY = Math.sin(lt * 3.0) * 7;
+    const scale = Math.min(640 / im.naturalWidth, 640 / im.naturalHeight) * scIn;
+    const dw = im.naturalWidth * scale, dh = im.naturalHeight * scale;
+    ctx.save();
+    ctx.shadowColor = 'rgba(15,23,42,0.16)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 16;
+    ctx.drawImage(im, 500 - dw/2, 490 - dh/2 + hoverY, dw, dh);
+    ctx.restore();
+  }}
+
+  // Companion floating graphic prop badge (top-right of showcase arch)
+  const propIm = IMGS[b.prop_img];
+  if (propIm && propIm.naturalWidth) {{
+    const pp = easeOutBack((lt - 0.18) / 0.36);
+    ctx.save();
+    ctx.translate(790, 255 + Math.cos(lt * 3.4) * 6); ctx.scale(pp, pp);
+    ctx.shadowColor = 'rgba(15,23,42,0.12)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 0, 92, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.stroke();
+    const ps = Math.min(125 / propIm.naturalWidth, 125 / propIm.naturalHeight);
+    ctx.drawImage(propIm, -propIm.naturalWidth*ps/2, -propIm.naturalHeight*ps/2, propIm.naturalWidth*ps, propIm.naturalHeight*ps);
+    ctx.restore();
+  }}
+
+  // Right side: crisp editorial header + cue-synced animated spec callout cards
+  const hp = easeOutCubic(lt / 0.28);
+  ctx.save(); ctx.globalAlpha = hp; ctx.translate(970, 140 + (1-hp)*14);
+  ctx.fillStyle = accent; ctx.fillRect(0, 6, 10, 46);
+  ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+  ctx.fillText(b.label || '', 26, 44);
+  ctx.restore();
+
+  const tags = b.hero_tags || [];
+  const cols = [accent, '#0284C7', '#D97706'];
+  for (let i = 0; i < tags.length; i++) {{
+    const tg = tags[i];
+    const tp = easeOutBack((lt - Math.max(0, tg.t)) / 0.28);
+    if (tp <= 0.01) continue;
+    const yy = 335 + i * 172;
+    ctx.save(); ctx.translate(1405, yy); ctx.scale(tp, tp);
+    ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(-430, -54, 860, 108, 22); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.roundRect(-430, -54, 14, 108, [22,0,0,22]); ctx.fill();
+    // Clean circular step badge inside each card
+    ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(-368, 0, 24, 0, Math.PI*2); ctx.fill();
+    ctx.font = '900 26px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
+    ctx.fillText(String(i + 1), -368, 9);
+    ctx.textAlign = 'left';
+    ctx.font = '800 35px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText(tg.txt, -322, 13);
+    ctx.restore();
+  }}
+}}
+
 function renderAt(t) {{
   let b = BEATS[BEATS.length - 1];
   for (let i = 0; i < BEATS.length; i++) {{
@@ -1172,10 +1269,18 @@ function renderAt(t) {{
   const lt = clamp(t - b.t0, 0, b.dur);
   const f = b.format;
 
+  // Smooth crisp entrance motion on every beat boundary (0.18s silky scale-in, 0ms lag!)
+  const enterP = easeOutCubic(lt / 0.18);
+  ctx.save();
+  ctx.fillStyle = '#FAF7F0'; ctx.fillRect(0, 0, W, H);
+  const enterSc = 0.985 + 0.015 * enterP;
+  ctx.translate(W/2, H/2); ctx.scale(enterSc, enterSc); ctx.translate(-W/2, -H/2);
+
   if (f === 'chapter_wipe') renderChapterWipe(b, lt);
   else if (f === 'kinetic_num') renderKineticNum(b, lt);
   else if (f === 'data_chart') renderDataChart(b, lt);
   else if (f === 'split_vs') renderSplitRight(b, lt);
+  else if (f === 'showcase_hero') renderShowcaseHero(b, lt, b.dur);
   else if (f === 'stock_broll') renderStockBroll(b, lt, b.dur);
   else if (f === 'diagram_zoom') renderDiagramZoom(b, lt, b.dur);
   else {{
@@ -1194,6 +1299,7 @@ function renderAt(t) {{
     ctx.fillText(b.label || '', 22, 39);
     ctx.restore();
   }}
+  ctx.restore();
 }}
 
 const tl = gsap.timeline({{ paused: true }});
@@ -1245,98 +1351,47 @@ def render_section_njt(
     (sc_dir / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
 
     beats = plan["beats"]
-    # real_showcase 제외한 모든 비트(chapter_wipe/kinetic_num/data_chart/split_vs/diagram/diagram_zoom/stock_broll)를 HyperFrames로 렌더
-    hf_beats = [b for b in beats if b["format"] != "real_showcase"]
+    # 100% 순수 HyperFrames 30fps 단일 컴포지션 렌더링 (공장 실사 0%, 0.000s 프레임 정확 싱크!)
     hf_master = sc_dir / "hf_master.mp4"
+    hf_proj = sc_dir / "hf_proj"
+    if hf_proj.exists():
+        shutil.rmtree(hf_proj)
+    (hf_proj / "assets").mkdir(parents=True)
+    root_dir = Path(__file__).resolve().parents[2]
+    shutil.copy2(next(root_dir.rglob("gsap.min.js")), hf_proj / "assets/gsap.min.js")
+    shutil.copy2(next(root_dir.rglob("Pretendard-ExtraBold.otf")), hf_proj / "assets/Pretendard-ExtraBold.otf")
+    shutil.copy2(next(root_dir.rglob("Pretendard-Black.otf")), hf_proj / "assets/Pretendard-Black.otf")
 
-    if hf_beats:
-        hf_proj = sc_dir / "hf_proj"
-        if hf_proj.exists():
-            shutil.rmtree(hf_proj)
-        (hf_proj / "assets").mkdir(parents=True)
-        root_dir = Path(__file__).resolve().parents[2]
-        shutil.copy2(next(root_dir.rglob("gsap.min.js")), hf_proj / "assets/gsap.min.js")
-        shutil.copy2(next(root_dir.rglob("Pretendard-ExtraBold.otf")), hf_proj / "assets/Pretendard-ExtraBold.otf")
-        shutil.copy2(next(root_dir.rglob("Pretendard-Black.otf")), hf_proj / "assets/Pretendard-Black.otf")
+    comp_id = f"purehf_sec{sec_idx+1:02d}"
+    showcase_dir = C.ep_dir(ep) / "showcase"
+    html = _build_section_hf_html(comp_id, beats, explain_dir, unsplash_dir, showcase_dir=showcase_dir)
+    (hf_proj / "index.html").write_text(html, encoding="utf-8")
 
-        comp_id = f"viral_sec{sec_idx+1:02d}"
-        html = _build_section_hf_html(comp_id, hf_beats, explain_dir, unsplash_dir)
-        (hf_proj / "index.html").write_text(html, encoding="utf-8")
+    hf_cli = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
+    log(f"[순수HF 섹션 {sec_idx+1}] HyperFrames 30fps {len(beats)}컷 렌더 중...")
+    flags = 0x08000000 if os.name == "nt" else 0
+    subprocess.run(
+        [str(hf_cli), "render", str(hf_proj), "-o", str(hf_master),
+         "--fps", "30", "--quality", "high", "--quiet"],
+        check=True,
+        creationflags=flags,
+    )
 
-        hf_cli = C.HYPERFRAMES / "node_modules" / ".bin" / "hyperframes.cmd"
-        log(f"[8포맷 섹션 {sec_idx+1}] HyperFrames 30fps {len(hf_beats)}컷 렌더 중...")
-        flags = 0x08000000 if os.name == "nt" else 0
-        subprocess.run(
-            [str(hf_cli), "render", str(hf_proj), "-o", str(hf_master),
-             "--fps", "30", "--quality", "high", "--quiet"],
-            check=True,
-            creationflags=flags,
-        )
-
-    # 2. FFmpeg로 0ms 하드컷 결합 (자막 전환 밀리초와 100% 칼같이 일치! split_vs는 좌측 실사 오버레이!)
-    inputs = []
-    next_in_idx = 0
-    if hf_beats:
-        inputs.extend(["-i", str(hf_master)])
-        hf_in_idx = 0
-        next_in_idx = 1
-    else:
-        hf_in_idx = -1
-
-    real_input_map = {}
-    for b in beats:
-        if b["format"] == "real_showcase":
-            p_str = b["sdr_path"]
-            if p_str not in real_input_map:
-                real_input_map[p_str] = next_in_idx
-                next_in_idx += 1
-                inputs.extend(["-stream_loop", "-1", "-i", p_str])
-
-    fc_parts = []
-    hf_cursor = 0.0
-    for i, b in enumerate(beats):
-        d = float(b["dur"])
-        fmt = b["format"]
-        if fmt == "real_showcase":
-            in_idx = real_input_map[b["sdr_path"]]
-            ss = float(b.get("sdr_ss", 0.0))
-            zm = float(b.get("sdr_zoom", 1.0))
-            sw = int(round(1920 * zm))
-            sh = int(round(1080 * zm))
-            fc_parts.append(
-                f"[{in_idx}:v]trim=start={ss:.3f}:duration={d:.4f},setpts=PTS-STARTPTS,"
-                f"scale={sw}:{sh}:force_original_aspect_ratio=increase,crop=1920:1080,"
-                f"fps=30,setsar=1,format=yuv420p[v{i}]"
-            )
-        else:
-            s0 = hf_cursor
-            s1 = hf_cursor + d
-            hf_cursor += d
-            fc_parts.append(
-                f"[{hf_in_idx}:v]trim=start={s0:.4f}:end={s1:.4f},setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p[v{i}]"
-            )
-
-    v_tags = "".join(f"[v{i}]" for i in range(len(beats)))
-    fc_parts.append(f"{v_tags}concat=n={len(beats)}:v=1:a=0,trim=0:{seg_dur:.4f},setpts=PTS-STARTPTS,format=yuv420p[vout]")
-    fc = ";".join(fc_parts)
-
+    # 정확한 seg_dur 길이·표준 H.264 Main yuv420p로 정규화 (멀티클립 concat 오차 0.000s!)
     seg_out.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         "ffmpeg", "-y", "-v", "error",
-        *inputs,
-        "-filter_complex", fc,
-        "-map", "[vout]",
+        "-i", str(hf_master),
+        "-vf", f"trim=0:{seg_dur:.4f},setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p",
         "-c:v", "libx264", "-profile:v", "main", "-level", "4.1", "-pix_fmt", "yuv420p",
         "-preset", "veryfast", "-crf", "18", "-r", "30",
         str(seg_out),
     ]
-    flags = 0x08000000 if os.name == "nt" else 0
     subprocess.run(cmd, check=True, creationflags=flags)
 
-    # 전환 효과음 타임스탬프 (다크 챕터/숫자/차트 전환 시 경쾌한 틱/팝)
     trans_sec = [float(b["t0"]) for b in beats[1:] if b["format"] in ("chapter_wipe", "kinetic_num", "data_chart")]
     fmt_counts = {}
     for b in beats:
         fmt_counts[b["format"]] = fmt_counts.get(b["format"], 0) + 1
-    log(f"[8포맷 섹션 {sec_idx+1}] 완료: {len(beats)}컷 ({fmt_counts}), {seg_dur:.2f}초")
+    log(f"[순수HF 섹션 {sec_idx+1}] 완료: {len(beats)}컷 ({fmt_counts}), {seg_dur:.2f}초")
     return seg_out, trans_sec, seg_dur
