@@ -2368,8 +2368,12 @@ def generate_youtube_seo_package(ep, use_llm=True):
 {skill_block}
 
 [작성 기준]
-1. `above_fold_hook`: 유튜브 설명란 맨 위 도입부(3개 소단락). 한 덩어리로 길게 이어 쓰지 말고, 각 문단을 1줄 34~40자 내외 **2~3줄씩 끊고 문단 사이 빈 줄(`\n\n`)**을 넣어 한눈에 술술 읽히게 작성하라.
-2. `key_takeaways`: 대본 본론에서 다룬 실제 수치·규격·비교 기준 4개 핵심 정리. 반드시 `핵심 소제목: 현장에서 챙길 기준 요약 1~2문장(60~80자)` 형태로 작성해 출력 시 각 항목이 제목 1줄 + 설명 2줄(총 3줄)로 깔끔히 떨어지게 하라.
+1. `above_fold_hook`: 유튜브 설명란 맨 위 도입부(3개 소단락). 휴대폰 유튜브 앱 기준으로 작성하라:
+   한 줄 18~24자 내외의 의미·호흡 단위로 완결되게 끊고(조사·어미·보조용언 앞에서 줄을 끊지 마라),
+   각 소단락을 정확히 2~3줄로 만든 뒤 소단락 사이에 빈 줄(`\n\n`)을 넣어라.
+2. `key_takeaways`: 대본 본론에서 다룬 실제 수치·규격·비교 기준 4개 핵심 정리.
+   반드시 `핵심 소제목: 현장에서 챙길 기준 요약 1~2문장(36~52자)` 형태로 작성하라.
+   소제목은 20자 이내. 출력 시 각 항목이 제목 1줄 + 설명 2줄(각 줄 24자 내외, 총 3줄)로 떨어져야 한다.
 3. `chapter_labels`: 아래 [0]~[{len(secs_full)-1}] 섹션 각각에 1:1 대응하는 간결하고 클릭하고 싶은 완결형 챕터 제목 {len(secs_full)}개 (시간 숫자 없이 28자 이내로 끊김 없이 작성).
 4. `seo_tags`: 유튜브 스튜디오 메타태그 30~36개 (대표 핵심 키워드 + 2~3어절 롱테일 검색어 + 대본에 실제 나온 부품/규격/비교 키워드 조합, 쉼표 없이 배열로).
 5. `hashtags`: 설명란 하단 해시태그 5~6개 (예: `#정육쇼케이스`, 공백 없이).
@@ -2405,7 +2409,7 @@ def generate_youtube_seo_package(ep, use_llm=True):
                         continue
                     if ":" in clean_x:
                         hd_x, bd_x = clean_x.split(":", 1)
-                        formatted_takeaways.append(f"✔ {hd_x.strip()}\n{bd_x.strip()}")
+                        formatted_takeaways.append(f"✔ {SK._shorten_ko_title(hd_x.strip())}\n{bd_x.strip()}")
                     else:
                         formatted_takeaways.append(f"✔ {clean_x}")
                 takeaway_block = "\n\n".join(formatted_takeaways[:5]) if formatted_takeaways else f"✔ {kw} 핵심 기준 총정리"

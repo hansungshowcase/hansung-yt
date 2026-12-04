@@ -54,6 +54,10 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
             if blk.startswith("[타임라인") or re.match(r"^\d{1,2}:\d{2}", blk):
                 continue
             self.assertLessEqual(len(blk.splitlines()), 3, f"Non-timeline block exceeded 3 lines:\n{blk}")
+            for ln in blk.splitlines():
+                if ln.startswith(("#", "[")) or re.match(r"^\d{1,2}:\d{2}", ln):
+                    continue
+                self.assertLessEqual(len(ln), SK.KO_LINE_HARD, f"Line too wide for mobile: {ln}")
 
         # 결정론적 SEO 빌더가 본론 구어 도입 멘트('세 번째는 ~입니다')를 그대로 설명란에 노출하지 않는지 검증
         det_pkg = SK.build_youtube_metadata_from_skills(
@@ -65,11 +69,91 @@ class StudioPipelineInvariantsTest(unittest.TestCase):
         for bad_intro in ("첫 번째는 ", "두 번째는 ", "세 번째는 ", "네 번째는 ", "대표님, 똑같은"):
             self.assertNotIn(bad_intro, det_pkg["description"])
 
+    def test_mobile_preserves_already_formatted(self):
+        txt = (
+            "반찬쇼케이스를 알아보면\n"
+            "견적이 제각각이라 헷갈립니다.\n\n"
+            "계약서에 도장 찍기 전에\n"
+            "꼭 확인할 기준을 정리했습니다.\n"
+            "끝까지 보시면 도움이 됩니다.\n\n"
+            "[영상 핵심 정리]\n\n"
+            "✔ 앞문 미닫이형 기본\n"
+            "반찬 마름과 전기세를 줄이려면\n"
+            "앞문 미닫이형을 먼저 보세요.\n\n"
+            "✔ 반입 동선 확인\n"
+            "목공 전에 출입문 폭과\n"
+            "반입 동선을 꼭 재 두세요.\n\n"
+            "[타임라인 챕터]\n00:00 시작\n01:15 본론\n03:40 마무리\n\n"
+            "#반찬쇼케이스 #쇼케이스 #창업\n#매장창업 #한성쇼케이스"
+        )
+        self.assertEqual(SK.format_youtube_description_readable(txt), txt)
+
+    def test_mobile_no_dangling_dependent_noun(self):
+        fmt = SK.format_youtube_description_readable(
+            "사장님이 매장에 맞는 쇼케이스를 스스로 고를 수 있게 계약 전 확인 기준을 전부 정리해 드립니다."
+        )
+        for ln in fmt.splitlines():
+            if not ln:
+                continue
+            self.assertFalse(ln.endswith("수"), fmt)
+            self.assertFalse(ln.startswith("있게"), fmt)
+            self.assertLessEqual(len(ln), SK.KO_LINE_HARD, fmt)
+
+    def test_mobile_takeaway_item_three_lines(self):
+        raw = (
+            "✔ 앞문 미닫이 vs 오픈형: 반찬이 마르지 않고 전기세를 아끼려면 앞문 미닫이형을 "
+            "기본으로 잡고 인테리어 목공 전에 반입 동선부터 확인하세요."
+        )
+        fmt = SK.format_youtube_description_readable(raw)
+        first = fmt.split("\n\n")[0].splitlines()
+        self.assertEqual(first[0], "✔ 앞문 미닫이 vs 오픈형")
+        self.assertLessEqual(len(first), 3, fmt)
+        for blk in fmt.split("\n\n"):
+            self.assertLessEqual(len(blk.splitlines()), 3, fmt)
+            for ln in blk.splitlines():
+                self.assertLessEqual(len(ln), SK.KO_LINE_HARD, fmt)
+        self.assertEqual(SK.format_youtube_description_readable(fmt), fmt)
+
     def test_future_episode_defaults(self):
         self.assertEqual(S._visual_engine("ep_future_default"), "collage")
         self.assertEqual(G.VIDEO_EDIT_MODEL, "claude-opus-5-5")
         self.assertEqual(Y.HANSUNG_YT_POSTY_ID, "cmx5eiii20084p88w3j269de3")
         self.assertEqual(Y.HANSUNG_YT_GOOGLE_EMAIL, "qhdl30@gmail.com")
+
+    def test_takeaway_items_mobile_complete(self):
+        self.assertEqual(SK._shorten_ko_title("앞문 미닫이 vs 오픈형 선택과 목공 전 기성 규격 맞추는 법"), "앞문 미닫이 vs 오픈형 선택")
+        self.assertEqual(
+            SK._shorten_ko_title("좁은 가게 찜통 만드는 실외기 위치(내치형 vs 외치형)와 배수 방식 선택법"),
+            "좁은 가게 찜통 만드는 실외기 위치",
+        )
+        self.assertTrue(SK._shorten_ko_title("반찬가게에서 많이 찾는 앞문 미닫이 추천하는기준설명서").endswith("미닫이"))
+        desc = SK.build_youtube_metadata_from_skills(
+            "ep02",
+            "반찬쇼케이스 아무 데서나 사면 한여름에 반찬 통째로 버립니다",
+            "반찬쇼케이스",
+            [{"idx": sc["idx"], "title": sc["heading"], "speech": sc["dialogue"]} for sc in S._parse_script_sections_full(E.read_script("ep02"))],
+        )["description"]
+        blocks = desc.split("\n\n")
+        seen = 0
+        for bi, blk in enumerate(blocks):
+            lines = blk.splitlines()
+            if not lines or not lines[0].startswith("✔"):
+                continue
+            seen += 1
+            self.assertLessEqual(len(lines[0]), SK.KO_LINE_HARD, lines[0])
+            body_txt = " ".join(lines[1:]).strip()
+            # 긴 완결 문장은 ✔가 아닌 다음 블록들로 이어지므로 문장이 끝날 때까지 모은다
+            j = bi + 1
+            while body_txt and not re.search(r"[.?!]$", body_txt):
+                nxt = blocks[j] if j < len(blocks) else ""
+                self.assertTrue(nxt and not nxt.lstrip().startswith(("✔", "[", "#")), f"문장이 끊김: {blk}")
+                body_txt = (body_txt + " " + " ".join(nxt.splitlines())).strip()
+                j += 1
+            self.assertTrue(body_txt, blk)
+            self.assertNotRegex(body_txt, r"(?:이고|하고|시고|이며|하며|는데|지만|거나)\.$", blk)
+        self.assertGreaterEqual(seen, 1)
+        for cut in ("가둬.", "외치형을.", "안착비까지 다."):
+            self.assertNotIn(cut, desc)
 
     def test_title_scorer_penalizes_cliches_and_enforces_diversity(self):
         prev = ["반찬쇼케이스 본체값만 보고 계약하면 설치 날 돈 더 냅니다, 확인할 4가지"]

@@ -1117,8 +1117,14 @@ DEFAULT_PINNED_COMMENT = (
 )
 
 
-def _wrap_ko_sentence(sent: str, target_len: int = 34, max_len: int = 42) -> list[str]:
-    """단일 한글 문장을 의미 단위(절·쉼표·어절) 기준으로 한 줄 28~42자 내외 균형 잡힌 줄로 자연스럽게 줄바꿈한다."""
+# 유튜브 설명란 줄 폭(휴대폰 앱 기준, #6954) — 설명란 줄바꿈 수치의 단일 출처
+KO_LINE_TARGET = 22   # 한 줄 목표 길이(18~24자 내외의 중심값)
+KO_LINE_MAX = 26      # 줄바꿈 상한(이보다 길면 줄을 나눈다)
+KO_LINE_HARD = 28     # 허용 한계(고아 줄 병합 허용치·보존 판정 상한)
+
+
+def _wrap_ko_sentence(sent: str, target_len: int = KO_LINE_TARGET, max_len: int = KO_LINE_MAX) -> list[str]:
+    """단일 한글 문장을 의미 단위(절·쉼표·어절) 기준으로 휴대폰 폭에 맞는 균형 잡힌 줄로 자연스럽게 줄바꿈한다."""
     sent = re.sub(r"\s+", " ", str(sent or "")).strip()
     if not sent:
         return []
@@ -1127,12 +1133,15 @@ def _wrap_ko_sentence(sent: str, target_len: int = 34, max_len: int = 42) -> lis
 
     # 숫자+단위('550만 원', '100만 원')가 줄 끝에서 쪼개지지 않도록 임시 결합 토큰 처리
     protected = re.sub(r"(\d+(?:만|천|백|십)?)\s+(원|자|평|년|개월|단계|가지)", "\\1\u00A0\\2", sent)
+    # '고를 수 있게', '볼 수 있습니다' 같은 의존명사+보조용언이 줄 끝/줄 앞에서 쪼개지지 않게 결합
+    protected = re.sub(r"(\S+)\s+(수|것|줄|때|뿐|듯)\s+(있|없|같)(\S*)", "\\1\u00A0\\2\u00A0\\3\\4", protected)
+    protected = re.sub(r"(\S+)\s+(수|것|때|뿐)(?=[\s,.!?]|$)", "\\1\u00A0\\2", protected)
     raw_parts = [p.strip() for p in re.split(r"(?<=,)\s+|(?<=고)\s+|(?<=며)\s+|(?<=면)\s+|(?<=지만)\s+|(?<=는데)\s+", protected) if p.strip()]
 
-    # 너무 짧은 앞 절('사진으로 보면' 등 12자 이하)은 다음 절과 먼저 합쳐 첫 줄 고아 현상 방지
+    # 너무 짧은 앞 절('사진으로 보면' 등 10자 이하)은 다음 절과 먼저 합쳐 첫 줄 고아 현상 방지
     parts: list[str] = []
     for rp in raw_parts:
-        if parts and len(parts[-1]) <= 12:
+        if parts and len(parts[-1]) <= 10:
             parts[-1] = f"{parts[-1]} {rp}".strip()
         else:
             parts.append(rp)
@@ -1144,7 +1153,7 @@ def _wrap_ko_sentence(sent: str, target_len: int = 34, max_len: int = 42) -> lis
         if len(cand) <= max_len:
             buf = cand
         else:
-            if buf and len(buf) >= 14:
+            if buf and len(buf) >= 10:
                 lines.append(buf)
                 remainder = p
             else:
@@ -1164,7 +1173,7 @@ def _wrap_ko_sentence(sent: str, target_len: int = 34, max_len: int = 42) -> lis
                 buf = wbuf
     if buf:
         lines.append(buf)
-    if len(lines) >= 2 and len(lines[-1]) <= 10 and len(lines[-2]) + 1 + len(lines[-1]) <= max_len + 6:
+    if len(lines) >= 2 and len(lines[-1]) <= 8 and len(lines[-2]) + 1 + len(lines[-1]) <= KO_LINE_HARD:
         lines[-2] = f"{lines[-2]} {lines[-1]}".strip()
         lines.pop()
     return [ln.replace("\u00A0", " ") for ln in lines if ln]
@@ -1190,6 +1199,16 @@ def _chunk_lines_into_stanzas(lines: list[str], max_lines: int = 3) -> list[str]
         out.append("\n".join(clean[idx:idx + max_lines]))
         idx += max_lines
     return out
+
+
+def _is_mobile_ready_block(lines: list[str]) -> bool:
+    """이미 휴대폰 기준(1~3줄·전 줄 KO_LINE_HARD 이하)을 만족하는 블록인지 판정한다."""
+    return 1 <= len(lines) <= 3 and all(len(ln) <= KO_LINE_HARD for ln in lines)
+
+
+def _title_body_stanzas(title: str, wrapped: list[str]) -> list[str]:
+    """제목 1줄 + 설명 2줄 스탠자를 만들고, 넘치는 설명 줄은 2줄 스탠자로 잇는다."""
+    return ["\n".join([title] + wrapped[:2])] + _chunk_lines_into_stanzas(wrapped[2:], max_lines=2)
 
 
 def format_youtube_description_readable(desc: str) -> str:
@@ -1271,37 +1290,22 @@ def format_youtube_description_readable(desc: str) -> str:
                     if short_group:
                         out_blocks.extend(_chunk_lines_into_stanzas(short_group, max_lines=2))
                         short_group = []
-                    full_cont = " ".join(cont_lines).strip()
-                    wrapped_cont = _wrap_ko_sentence(full_cont, target_len=36, max_len=44)
-                    if len(wrapped_cont) <= 2:
-                        out_blocks.append("\n".join([bl] + wrapped_cont))
+                    if _is_mobile_ready_block([bl] + cont_lines):
+                        out_blocks.append("\n".join([bl] + cont_lines))
                     else:
-                        mid = len(full_cont) // 2
-                        sp_pos = full_cont.find(" ", mid)
-                        if sp_pos == -1:
-                            sp_pos = mid
-                        out_blocks.append("\n".join([bl, full_cont[:sp_pos].strip(), full_cont[sp_pos:].strip()]))
-                elif ":" in bl and len(bl) > 36:
+                        full_cont = " ".join(cont_lines).strip()
+                        out_blocks.extend(_title_body_stanzas(bl, _wrap_ko_sentence(full_cont, target_len=KO_LINE_MAX, max_len=KO_LINE_HARD)))
+                elif ":" in bl and len(bl) > KO_LINE_MAX:
                     head_p, body_p = bl.split(":", 1)
                     if short_group:
                         out_blocks.extend(_chunk_lines_into_stanzas(short_group, max_lines=2))
                         short_group = []
-                    full_b = body_p.strip()
-                    wrapped_body = _wrap_ko_sentence(full_b, target_len=36, max_len=44)
-                    if len(wrapped_body) <= 2:
-                        stanza = [head_p.strip()] + wrapped_body
-                    else:
-                        mid = len(full_b) // 2
-                        sp_pos = full_b.find(" ", mid)
-                        if sp_pos == -1:
-                            sp_pos = mid
-                        stanza = [head_p.strip(), full_b[:sp_pos].strip(), full_b[sp_pos:].strip()]
-                    out_blocks.append("\n".join(stanza))
-                elif len(bl) > 42:
+                    out_blocks.extend(_title_body_stanzas(head_p.strip(), _wrap_ko_sentence(body_p.strip(), target_len=KO_LINE_MAX, max_len=KO_LINE_HARD)))
+                elif len(bl) > KO_LINE_MAX:
                     if short_group:
                         out_blocks.extend(_chunk_lines_into_stanzas(short_group, max_lines=2))
                         short_group = []
-                    wrapped = _wrap_ko_sentence(bl, target_len=36, max_len=43)
+                    wrapped = _wrap_ko_sentence(bl)
                     out_blocks.extend(_chunk_lines_into_stanzas(wrapped, max_lines=3))
                 else:
                     short_group.append(bl)
@@ -1317,11 +1321,15 @@ def format_youtube_description_readable(desc: str) -> str:
                 break
             joined_para.append(cur)
             i += 1
+        if _is_mobile_ready_block(joined_para):
+            out_blocks.append("\n".join(joined_para))
+            continue
+        para_start = len(out_blocks)
         full_para = " ".join(joined_para)
         sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", full_para) if s.strip()]
         stanza_acc: list[str] = []
         for s in sents:
-            s_lines = _wrap_ko_sentence(s, target_len=35, max_len=42)
+            s_lines = _wrap_ko_sentence(s)
             if len(s_lines) > 3:
                 if stanza_acc:
                     out_blocks.append("\n".join(stanza_acc))
@@ -1337,7 +1345,11 @@ def format_youtube_description_readable(desc: str) -> str:
                 out_blocks.append("\n".join(stanza_acc))
                 stanza_acc = []
         if stanza_acc:
-            out_blocks.append("\n".join(stanza_acc))
+            # 문단 끝 1줄 고아는 같은 문단의 직전 2줄 스탠자에 합친다
+            if len(stanza_acc) == 1 and len(out_blocks) > para_start and len(out_blocks[-1].split("\n")) == 2:
+                out_blocks[-1] = "\n".join([out_blocks[-1]] + stanza_acc)
+            else:
+                out_blocks.append("\n".join(stanza_acc))
 
     return "\n\n".join(b for b in out_blocks if b.strip()).strip()
 
@@ -1346,6 +1358,54 @@ _SPOKEN_INTRO_SENT_RE = re.compile(
     r"^(?:대표님,\s*)?(?:첫\s*번째는|두\s*번째는|세\s*번째는|네\s*번째는|다섯\s*번째는|첫째,|둘째,|셋째,|넷째,|먼저\s*보실\s*건|그다음\s*고민이)"
     r"|(?:자리를\s*잡는\s*법입니다|배수\s*방식입니다|고장\s*대비입니다|선택하는\s*법입니다|보는\s*부분이에요|신선도가\s*확\s*달라집니다)[.?!]?$"
 )
+
+
+def _pick_complete_sentence(cands: list[str], max_len: int = 50) -> str:
+    """후보 문장(이미 완결) 중 모바일 2줄에 들어오는 첫 문장을 고른다. 절대 자르지 않는다."""
+    cands = [c.strip() for c in cands if c and c.strip()]
+    if not cands:
+        return ""
+    fits = [c for c in cands if 16 <= len(c) <= max_len]
+    if fits:
+        return fits[0]
+    shorter = [c for c in cands if len(c) <= max_len]
+    if shorter:
+        return shorter[0]
+    return min(cands, key=len)  # 전부 길면 가장 짧은 완결 문장을 통째로 쓴다(절단 금지)
+
+
+_KO_TITLE_TAILWORDS = {"및", "vs", "또는", "그리고", "전", "후", "중", "때"}
+# '이·가'는 '미닫이'처럼 명사 끝 글자와 겹쳐 떼지 않는다
+_KO_TITLE_JOSA_RE = re.compile(r"(?<=[가-힣]{2})(과|와|의|로|은|는|을|를|에|까지|부터)$")
+
+
+def _shorten_ko_title(title: str, max_len: int = KO_LINE_HARD - 2) -> str:
+    """✔ 소제목(명사구)을 접속 경계·어절 단위로 덜어내 한 줄에 들어오게 줄인다."""
+    t = re.sub(r"\s+", " ", str(title or "")).strip()
+    if len(t) <= max_len:
+        return t
+    # 1순위: max_len 안의 마지막 접속 경계에서 끊고 끝 조사 제거
+    best = ""
+    for m in re.finditer(r"[가-힣]{2,}[과와](?=\s)|,|\s및\s|\s·\s", t):
+        if m.end() <= max_len:
+            best = t[:m.end()].rstrip(", ").strip()
+    if best:
+        words = best.split(" ")
+    else:
+        # 2순위: 어절 누적 후 꼬리 정리
+        words = []
+        for w in t.split(" "):
+            if len(" ".join(words + [w])) > max_len:
+                break
+            words.append(w)
+    while words and words[-1] in _KO_TITLE_TAILWORDS:
+        words.pop()
+    if words:
+        words[-1] = _KO_TITLE_JOSA_RE.sub("", words[-1])
+    short = " ".join(w for w in words if w).strip()
+    if short.count("(") > short.count(")"):
+        short = short[:short.rfind("(")].strip()  # 닫히지 않은 괄호는 통째로 덜어낸다
+    return short or t[:max_len].strip()
 
 
 def _extract_summary_section_items(sections: list[dict[str, Any]]) -> list[str]:
@@ -1361,14 +1421,10 @@ def _extract_summary_section_items(sections: list[dict[str, Any]]) -> list[str]:
         for para in [p.strip() for p in dlg.splitlines() if p.strip()]:
             sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", para) if s.strip()]
             if len(sents) >= 2 and re.match(r"^(?:첫째|둘째|셋째|넷째|다섯째)[,\s]", sents[0]) and len(sents[0]) <= 36:
-                body_s = sents[1]
+                cands = sents[1:]
             else:
-                body_s = re.sub(r"^(?:첫째|둘째|셋째|넷째|다섯째)[,·\s]*", "", sents[0]).strip()
-            if len(body_s) > 88:
-                wrapped = _wrap_ko_sentence(body_s, target_len=38, max_len=44)
-                body_s = " ".join(wrapped[:2]).rstrip(" ,")
-                if not body_s.endswith(("다.", "요.", "세요.", "니다.")):
-                    body_s = body_s.rstrip(".") + "."
+                cands = [re.sub(r"^(?:첫째|둘째|셋째|넷째|다섯째)[,·\s]*", "", sents[0]).strip()] + sents[1:]
+            body_s = _pick_complete_sentence(cands)
             items.append(body_s)
         if items:
             return items
@@ -1382,13 +1438,9 @@ def _summarize_section_for_takeaway(dialogue: str) -> str:
         return ""
     sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", clean) if len(s.strip()) >= 16]
     actionable = [s for s in sents if not _SPOKEN_INTRO_SENT_RE.search(s)]
-    picked = actionable[0] if actionable else (sents[1] if len(sents) >= 2 else (sents[0] if sents else clean[:76]))
-    picked = re.sub(r"^(?:대표님,\s*)?(?:첫\s*번째는|두\s*번째는|세\s*번째는|네\s*번째는|첫째로|둘째로|셋째로|첫째|둘째|셋째|넷째|먼저|다음으로|마지막으로)[,·\s]*", "", picked).strip()
-    if len(picked) > 86:
-        wrapped = _wrap_ko_sentence(picked, target_len=38, max_len=44)
-        picked = " ".join(wrapped[:2]).rstrip(" ,")
-        if not picked.endswith(("다.", "요.", "세요.", "니다.")):
-            picked = picked.rstrip(".") + "."
+    ordered = actionable + [s for s in sents if s not in actionable]
+    cands = [re.sub(r"^(?:대표님,\s*)?(?:첫\s*번째는|두\s*번째는|세\s*번째는|네\s*번째는|첫째로|둘째로|셋째로|첫째|둘째|셋째|넷째|먼저|다음으로|마지막으로)[,·\s]*", "", s).strip() for s in ordered]
+    picked = _pick_complete_sentence(cands)
     return picked
 
 
@@ -1418,7 +1470,7 @@ def build_youtube_metadata_from_skills(
         if dlg:
             full_dialogue_parts.append(dlg)
         if sec_title and not any(x in sec_title for x in ("문제 공감", "얻는 것", "구독", "내용 정리", "마무리", "근거", "확인이 필요한 사실")):
-            clean_b = re.sub(r"^[①-⑩]\s*", "", sec_title).strip()
+            clean_b = _shorten_ko_title(re.sub(r"^[①-⑩]\s*", "", sec_title).strip())
             one_sum = summary_items[body_idx] if body_idx < len(summary_items) else _summarize_section_for_takeaway(dlg)
             body_idx += 1
             if one_sum:
