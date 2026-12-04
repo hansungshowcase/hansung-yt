@@ -191,7 +191,7 @@ class NjtPlanTest(_TempEpisode):
         node = shutil.which("node")
         if not node:
             self.skipTest("node 없음")
-        self.assertEqual(len(L.MOTION_KINDS), 24)
+        self.assertEqual(len(L.MOTION_KINDS), 22)
         self.assertEqual(len(L.OVERLAY_EXTRA_MODES), 18)
         harness = self.tmp / "harness.js"
         harness.write_text(NODE_HARNESS, encoding="utf-8")
@@ -312,6 +312,40 @@ class NjtPlanTest(_TempEpisode):
             total += plan["seg_dur"]
         self.assertLessEqual(clips, 0.08 * total + 1e-6)
 
+    def test_kelvin_blocks_are_uniform(self):
+        """#6909-2 재발 방지: 색온도 세 구간은 같은 패널 컷 하나씩, 순서 고정, 사이에 다른 화면 없음."""
+        panels = ["kelvin_switch_6500", "kelvin_switch_4000", "kelvin_switch_3000"]
+        for sec in (4, 8):
+            beats = self.plans[sec - 1]["beats"]
+            at = [n for n, b in enumerate(beats) if str(b.get("motion_kind", "")).startswith("kelvin_switch_")]
+            self.assertEqual([beats[n]["motion_kind"] for n in at], panels, sec)
+            self.assertEqual(at, list(range(at[0], at[0] + 3)), sec)
+            self.assertEqual(beats[at[0] - 1].get("motion_kind"), "kelvin_trio", sec)
+            for n in at:
+                kp = beats[n]["kp"]
+                self.assertIsInstance(kp["t_rec"], (int, float), sec)
+                if sec == 4:
+                    self.assertIsInstance(kp["t_note"], (int, float))
+                else:
+                    self.assertIsNone(kp["t_note"])
+        single = {"exp_mealkit_6500k.png", "exp_korean_banchan_4000k.png", "exp_fried_3000k.png",
+                  "exp_home_unbox_color.png", "exp_light_compare.png"}
+        self.assertEqual([(p["sec_idx"] + 1, b["idx"], b["img"]) for p, b in self.beats
+                          if b["format"] in ("diagram", "split_vs") and b["img"] in single], [])
+        for gone in ("kelvin_cycle", "color_true", "color_cast_warn"):
+            self.assertNotIn(gone, L.MOTION_JS)
+        branch = " || ".join(f"kind === '{k}'" for k in panels)
+        self.assertEqual(L.MOTION_JS.count(branch), 1)
+        self.assertEqual(L.MOTION_JS.count("kind === 'kelvin_switch_"), 3)
+        packed = self.html(self.plans[3]["beats"])
+        self.assertIn('"t_note"', packed)
+
+    def test_connector_goes_to_led(self):
+        """#6909-3: 색온도에서 조명 위치로 넘어가는 연결 대사는 조명 위치 주제."""
+        for text in ("불빛 색깔을 정하셨으면 그 불이", "어디에 달려 있는지도 같이", "색깔을 아무리 잘 골라도 맨 위"):
+            self.assertEqual(N._keyword_mode(text, 3), "led_shadow", text)
+        self.assertEqual(N._keyword_mode("똑같은 반찬도 쇼케이스 불빛", 3), "light_overview")
+
     def test_ep02_fixture_counts(self):
         stat = N.plan_stats(self.plans)
         self.assertEqual(stat["stock"], 0)
@@ -336,7 +370,7 @@ class NjtMotionAssetTest(_TempEpisode):
         self.assertEqual(set(L.MOTION_ASSETS), {
             "sliding_door", "air_curtain", "outdoor_fan", "wall_pipe", "heat_exchange", "clearance_gap",
             "vent_flow", "drain_evap", "kelvin_switch_6500", "kelvin_switch_4000", "kelvin_switch_3000",
-            "kelvin_cycle", "color_true", "color_cast_warn", "led_shelves", "twin_cases", "spec_options"})
+            "kelvin_trio", "led_shelves", "twin_cases", "spec_options"})
         for files in L.MOTION_ASSETS.values():
             self.assertLessEqual(set(files), set(self.FILES))
 
@@ -346,7 +380,7 @@ class NjtMotionAssetTest(_TempEpisode):
 
     def test_motion_asset_missing_is_safe(self):
         self.assertFalse((C.ep_dir(EP) / "showcase" / "banchan_sliding.png").exists())
-        self.assertNotIn("banchan_sliding.png", self._motion_html("kelvin_cycle"))
+        self.assertNotIn("banchan_sliding.png", self._motion_html("kelvin_trio"))
 
     def test_no_box_fridge_helpers(self):
         body = ENGINE_FILES[1].read_text(encoding="utf-8")

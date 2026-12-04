@@ -52,6 +52,7 @@ DIAGRAM_SPECS = {
     "korean_banchan_4000k": ("exp_korean_banchan_4000k.png", "4000K 주백색 · 나물·김치·종합반찬", "#0D9488"),
     "home_unbox_color": ("exp_home_unbox_color.png", "집에서 뚜껑 열어도 똑같은 신선한 색감", "#0D9488"),
     "light_3000": ("exp_light_compare.png", "3000K 전구색 · 색온도 비교", "#D97706"),
+    "light_overview": ("exp_light_compare.png", "조명 색온도 3종 비교", "#D97706"),
     "fried_3000k": ("exp_fried_3000k.png", "3000K 전구색 · 모둠전·튀김·구이 윤기", "#D97706"),
     "led_shadow": ("exp_led_shadow.png", "천장 1줄 그늘 vs 선반별·세로 LED", "#0D9488"),
     "showroom_test": ("exp_showroom_test.png", "전시장에서 직접 불 켜고 아랫단 확인", "#0D9488"),
@@ -110,11 +111,12 @@ MOTION_BY_MODE = {
     "woodwork_measure": ["size_ruler"],
     "light_6500": ["kelvin_switch_6500"],
     "mealkit_6500k": ["kelvin_switch_6500"],
-    "light_4000": ["kelvin_switch_4000", "kelvin_cycle"],
-    "korean_banchan_4000k": ["color_true", "kelvin_switch_4000"],
-    "home_unbox_color": ["color_true"],
-    "light_3000": ["kelvin_switch_3000", "color_cast_warn"],
+    "light_4000": ["kelvin_switch_4000"],
+    "korean_banchan_4000k": ["kelvin_switch_4000"],
+    "home_unbox_color": ["kelvin_switch_4000"],
+    "light_3000": ["kelvin_switch_3000"],
     "fried_3000k": ["kelvin_switch_3000"],
+    "light_overview": ["kelvin_trio"],
     "led_shadow": ["led_shelves"],
     "showroom_test": ["led_shelves"],
     "heat_in": ["clearance_gap", "heat_exchange", "vent_flow"],
@@ -141,21 +143,26 @@ MOTION_CUE_RULES = (
     (("벽을뚫", "배관을잇"), "wall_pipe"),
     (("에어컨실외기", "밖으로내보내"), "outdoor_fan"),
     (("여덟자", "여섯자에서", "한자가약"), "size_ruler"),
-    (("백김치", "누렇게"), "color_cast_warn"),
-    (("색감이왜곡", "원래색감"), "color_true"),
     (("그늘없이", "아래칸"), "led_shelves"),
-    (("색온도",), "kelvin_cycle"),
     (("열선유리", "사양에따라"), "spec_options"),
     (("제일싼", "본체기계값만"), "quote_pick"),
     (("총액", "안착비"), "cost_stack_recap"),
     (("세가지만",), "three_questions"),
     (("휘둘리지", "네가지기준"), "checklist_cards"),
     (("수리망",), "as_response"),
-    (("젓갈", "셀프픽업"), "kelvin_switch_6500"),
-    (("주백색",), "kelvin_switch_4000"),
-    (("델리풍", "윤기를살려"), "kelvin_switch_3000"),
     (("미닫이", "유리문이"), "sliding_door"),
 )
+
+# 색온도 구간: 한 색온도의 자막은 주제가 갈려도 같은 패널 컷 하나로 묶는다 (#6909-2)
+KELVIN_FAMILY = {
+    "light_6500": "6500", "mealkit_6500k": "6500",
+    "light_4000": "4000", "korean_banchan_4000k": "4000", "home_unbox_color": "4000",
+    "light_3000": "3000", "fried_3000k": "3000",
+    "light_overview": "trio",
+}
+KELVIN_BLOCK_KIND = {"6500": "kelvin_switch_6500", "4000": "kelvin_switch_4000",
+                     "3000": "kelvin_switch_3000", "trio": "kelvin_trio"}
+KELVIN_BLOCK_MODE = {"6500": "light_6500", "4000": "light_4000", "3000": "light_3000", "trio": "light_overview"}
 
 MAX_ASSET_USES = 3  # 전체 7.2분 영상 기준 모든 이미지·누끼·차트 최대 3회 엄격 제한!
 
@@ -251,7 +258,7 @@ def detect_cue_mode(text: str, sec_idx: int, prev_mode: str | None) -> tuple[str
     if prev_mode:
         return prev_mode, "inherit"
     defaults = {
-        0: "banchan_shop_open", 1: "checklist_final", 2: "air_open", 3: "light_4000",
+        0: "banchan_shop_open", 1: "checklist_final", 2: "air_open", 3: "light_overview",
         4: "heat_in", 5: "quote_check", 6: "checklist_final", 7: "checklist_final", 8: "happy_owner_closing",
     }
     return defaults.get(sec_idx, "checklist_final"), "default"
@@ -285,13 +292,17 @@ def _keyword_mode(text: str, sec_idx: int) -> str | None:
         return "woodwork_measure"
     if any(k in t for k in ("네다섯자", "여섯자에서", "여덟자", "1200", "1500", "1800", "2100", "2400", "기본규격", "기본치수", "기성규격", "한자가약")):
         return "size_guide"
+    if any(k in t for k in ("정하셨으면", "어디에달려", "달려있는지", "잘골라도")):
+        return "led_shadow"
+    if any(k in t for k in ("쇼케이스불빛", "신선도가", "색온도")):
+        return "light_overview"
     if any(k in t for k in ("투명용기", "실링팩", "샐러드", "해물", "젓갈", "셀프픽업")):
         return "mealkit_6500k"
     if any(k in t for k in ("주광색", "6000", "6500", "형광등", "창백하고")):
         return "light_6500"
     if any(k in t for k in ("집에사가서", "뚜껑을열었을")):
         return "home_unbox_color"
-    if any(k in t for k in ("시금치", "무생채", "간장조림", "수십가지반찬")):
+    if any(k in t for k in ("시금치", "나물과김치", "무생채", "간장조림", "수십가지반찬")):
         return "korean_banchan_4000k"
     if any(k in t for k in ("주백색", "4000", "아이보리", "낮햇살", "종합반찬", "원래색감")):
         return "light_4000"
@@ -562,6 +573,15 @@ def _motion_candidates(mode: str, text: str) -> tuple[list[str], list[str]]:
     return direct, [k for k in MOTION_BY_MODE.get(mode, []) if k not in direct]
 
 
+def _kelvin_panel_times(b_cues: list[dict], cue_offsets: list[float]) -> dict:
+    """색온도 패널의 등장 시각: 둘째 문장에서 추천 칩, 문장이 3개 이상이면 마지막 문장에서 끝 카드."""
+    starts = [0] + [i for i in range(1, len(b_cues)) if b_cues[i - 1]["text"].strip().endswith((".", "?", "!"))]
+    return {
+        "t_rec": cue_offsets[starts[1]] if len(starts) >= 2 else 0.9,
+        "t_note": cue_offsets[starts[-1]] if len(starts) >= 3 else None,
+    }
+
+
 def build_section_plan(
     ep: str,
     sec_idx: int,
@@ -593,6 +613,8 @@ def build_section_plan(
         cues = [{"t0": 0.0, "t1": seg_dur, "text": ""}]
 
     _assign_cue_modes(cues, sec_idx)
+    for c in cues:
+        c["kfam"] = KELVIN_FAMILY.get(c["mode"])
 
     # 자막 큐 경계에 맞춰 1.5~3.2초 단위 비트로 쪼개기 (주제/문장종결/핵심숫자/번호/챕터 전환 시 즉시 컷!)
     beats_raw = []
@@ -608,6 +630,11 @@ def build_section_plan(
         if not beats_raw and sec_idx in CHAPTER_CARDS and cur_dur >= 1.35:
             beats_raw.append(cur)
             cur = [c]
+        elif c["kfam"] != cur[-1]["kfam"]:
+            beats_raw.append(cur)
+            cur = [c]
+        elif c["kfam"]:
+            cur.append(c)  # 같은 색온도 구간은 한 컷
         elif is_ordinal and cur_dur >= 0.7:
             beats_raw.append(cur)
             cur = [c]
@@ -631,6 +658,16 @@ def build_section_plan(
         else:
             beats_raw.append(cur)
 
+    # 1.2초가 안 되는 색온도 컷은 앞 컷이 같은 색온도일 때만 합친다
+    n = 1
+    while n < len(beats_raw):
+        end = beats_raw[n + 1][0]["t0"] if n + 1 < len(beats_raw) else seg_dur
+        fam = beats_raw[n][0]["kfam"]
+        if fam and end - beats_raw[n][0]["t0"] < 1.2 and beats_raw[n - 1][-1]["kfam"] == fam:
+            beats_raw[n - 1].extend(beats_raw.pop(n))
+        else:
+            n += 1
+
     # 정확한 0ms 경계 타임스탬프 (beat[i].t0 == 첫 자막 큐의 t0!)
     beat_objs = []
     for i, b_cues in enumerate(beats_raw):
@@ -647,6 +684,9 @@ def build_section_plan(
             beat_mode = b_cues[-1]["mode"] if (len(b_cues) > 1 and b_cues[-1]["mode"] != b_cues[0]["mode"]) else b_cues[0]["mode"]
         same = [c for c in b_cues if c["mode"] == beat_mode]
         mode_src = "keyword" if any(c["src"] == "keyword" for c in same) else (same[0]["src"] if same else "inherit")
+        kfam = b_cues[0]["kfam"]
+        if kfam:
+            beat_mode, mode_src = KELVIN_BLOCK_MODE[kfam], "keyword"
         beat_objs.append({
             "idx": len(beat_objs),
             "t0": round(t0, 3),
@@ -659,6 +699,11 @@ def build_section_plan(
             "cue_offsets": cue_offsets,
             "_raw_cues": b_cues,
         })
+        if kfam:
+            beat_objs[-1]["kfam"] = kfam
+            beat_objs[-1]["kblk_kind"] = KELVIN_BLOCK_KIND[kfam]
+            if kfam != "trio":
+                beat_objs[-1]["kp"] = _kelvin_panel_times(b_cues, cue_offsets)
 
     last_fmt = None
     fmt_use_count: dict[str, int] = {}
@@ -720,6 +765,10 @@ def build_section_plan(
         # 2) 인트로 첫 컷: 반찬가게 오픈 전용 일러스트
         elif i == 0 and sec_idx == 0 and avail_diag:
             fmt = "diagram"
+        # 색온도 구간: 같은 패널(비교 컷) 하나로 고정
+        elif b.get("kblk_kind") and _can_use("motion:" + b["kblk_kind"], MAX_MOTION_USES):
+            fmt = "motion_diagram"
+            motion = b["kblk_kind"]
         # 3) 차트 데이터 (1회)
         elif can_chart and last_fmt != "data_chart":
             fmt = "data_chart"
@@ -889,6 +938,7 @@ def _build_section_hf_html(
             "hero_tags": b.get("hero_tags", []),
             "motion_kind": b.get("motion_kind", ""),
             "motion_title": b.get("motion_title", ""),
+            "kp": b.get("kp"),
             "real_id": b.get("real_id", ""),
             "real_label": b.get("real_label", ""),
             "real_fit": b.get("real_fit", ""),

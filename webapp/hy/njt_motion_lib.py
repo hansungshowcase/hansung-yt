@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""njt_detail 엔진의 내부 요소 모션 JS (공용 도우미 5개 · 모션 도해 24종 · 도해 추가 오버레이 18종).
+"""njt_detail 엔진의 내부 요소 모션 JS (공용 도우미 5개 · 모션 도해 22종 · 도해 추가 오버레이 18종).
 
 원칙: 캔버스 배율 변환과 시간에 따라 변하는 그림 크기를 쓰지 않는다.
 움직임은 위치 이동·회전(팬)·투명도·색 섞기·선 그리기·막대 길이·숫자 올리기만 쓴다.
@@ -9,7 +9,7 @@ njt_detail_engine._build_section_hf_html 이 MOTION_JS 를 <script> 안에 그�
 MOTION_KINDS = (
     "sliding_door", "air_curtain", "outdoor_fan", "wall_pipe", "heat_exchange", "clearance_gap",
     "vent_flow", "drain_evap", "kelvin_switch_6500", "kelvin_switch_4000", "kelvin_switch_3000",
-    "kelvin_cycle", "color_true", "color_cast_warn", "led_shelves", "size_ruler", "twin_cases",
+    "kelvin_trio", "led_shelves", "size_ruler", "twin_cases",
     "quote_sheets", "quote_pick", "checklist_cards", "three_questions", "spec_options",
     "cost_stack_recap", "as_response",
 )
@@ -23,12 +23,10 @@ MOTION_TITLES = {
     "clearance_gap": "내치형 · 벽·천장 이격 거리",
     "vent_flow": "하단 통풍구는 막지 않기",
     "drain_evap": "녹은 물 · 자동 증발접시",
-    "kelvin_switch_6500": "6500K 주광색 · 쨍한 하얀빛",
-    "kelvin_switch_4000": "4000K 주백색 · 낮 햇살빛",
-    "kelvin_switch_3000": "3000K 전구색 · 따뜻한 윤기",
-    "kelvin_cycle": "반찬 종류별 조명 색온도",
-    "color_true": "원래 반찬 색감 그대로",
-    "color_cast_warn": "초록·흰 반찬은 누렇게 보일 수 있음",
+    "kelvin_switch_6500": "6500K 주광색 · 쨍하고 시원한 하얀빛",
+    "kelvin_switch_4000": "4000K 주백색 · 은은한 낮 햇살빛",
+    "kelvin_switch_3000": "3000K 전구색 · 따뜻한 노란빛",
+    "kelvin_trio": "같은 반찬 · 조명 색온도 3종",
     "led_shelves": "선반마다 LED · 아랫단까지 환하게",
     "size_ruler": "기성 규격 4~8자",
     "twin_cases": "겉모양은 같아도 견적은 다름",
@@ -61,9 +59,7 @@ MOTION_ASSETS = {
     "kelvin_switch_6500": ("banchan_sliding.png",),
     "kelvin_switch_4000": ("banchan_sliding.png",),
     "kelvin_switch_3000": ("banchan_sliding.png",),
-    "kelvin_cycle": ("banchan_sliding.png",),
-    "color_true": ("banchan_sliding.png",),
-    "color_cast_warn": ("banchan_sliding.png",),
+    "kelvin_trio": ("banchan_sliding.png",),
     "led_shelves": ("banchan_sliding.png",),
     "twin_cases": ("banchan_sliding.png",),
     "spec_options": ("banchan_sliding.png",),
@@ -329,30 +325,37 @@ function mdLabelPlate(txt, cx, cy, size, col) {
   ctx.restore();
   mdText(txt, cx, cy, size, col);
 }
-function mdKelvinScene(b, lt, tint, caption, dimK) {
-  const a = mdAsset('slide', 659, 190, 640), R = a.R;
-  const gx0 = a.px(R.glass[0][0]), gw = a.px(R.glass[1][0]) - gx0, gy0 = a.py(R.glass[0][1]), gh = a.py(R.glass[2][1]) - gy0;
+// a = mdAsset 결과, tintHex = KELVIN_TINT 값, k = 0(꺼짐)~1(켜짐)
+function mdKelvinLit(a, tintHex, k) {
+  const R = a.R, tint = lerpColor('#FFFFFF', tintHex, k), dimK = 1 - k;
+  const gy0 = a.py(R.glass[0][1]), gh = a.py(R.glass[2][1]) - gy0;
   ctx.save(); mdClipGlass(a);
   ctx.fillStyle = 'rgba(15,23,42,' + (0.30 * dimK).toFixed(3) + ')'; ctx.fillRect(a.x, a.y, a.w, a.h);
   ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = tint; ctx.fillRect(a.x, a.y, a.w, a.h);
   ctx.globalCompositeOperation = 'source-over';
   const g = ctx.createLinearGradient(0, gy0, 0, gy0 + gh * 0.45);
   g.addColorStop(0, tint); g.addColorStop(1, tint.replace(/[\d.]+\)$/, '0)'));
-  ctx.globalAlpha = 0.45 * (1 - dimK); ctx.fillStyle = g; ctx.fillRect(a.x, gy0, a.w, gh * 0.45);
+  ctx.globalAlpha = 0.45 * k; ctx.fillStyle = g; ctx.fillRect(a.x, gy0, a.w, gh * 0.45);
   ctx.restore();
-  ctx.save(); ctx.globalAlpha = clamp(1 - dimK, 0, 1); ctx.shadowColor = tint; ctx.shadowBlur = 24;
+  ctx.save(); ctx.globalAlpha = clamp(k, 0, 1); ctx.shadowColor = tint; ctx.shadowBlur = 24;
   mdLine(a.px(R.tierU[0]), a.py(R.ledV), a.px(R.tierU[1]), a.py(R.ledV), tint, 10);
   ctx.restore();
-  ctx.save(); mdQuad(R.glass, a); ctx.clip();
-  const sx = gx0 + gw * ((lt * 0.5) % 1);
-  ctx.globalAlpha = 0.35; mdLine(sx - 60, gy0 + gh * 0.92, sx + 60, gy0 + gh * 0.08, '#FFFFFF', 16);
-  ctx.restore();
-  mdText(caption, 960, 915, 42, '#0F172A');
 }
+const KELVIN_PANEL = {
+  k6500: { badge: '6500K 주광색', col: '#0284C7', sub: '쨍하고 시원한 하얀빛',
+           chips: ['밀키트 · 샐러드', '해물 · 젓갈 · 포장 김치', '셀프 픽업 매장'],
+           note: '! 나물·전·조림은 창백해 보임', noteCol: '#DC2626' },
+  k4000: { badge: '4000K 주백색', col: '#0D9488', sub: '은은한 아이보리 낮 햇살빛',
+           chips: ['나물 · 김치 · 무생채', '간장 조림 · 국류', '동네 종합 반찬가게'],
+           note: '✓ 색 왜곡 없이 집에서도 같은 색', noteCol: '#0D9488' },
+  k3000: { badge: '3000K 전구색', col: '#D97706', sub: '따뜻한 노란빛',
+           chips: ['모둠전 · 생선구이 · 튀김', '족발 · 강정', '즉석 조리 · 델리풍 매장'],
+           note: '! 초록 나물·백김치는 누렇게 보임', noteCol: '#DC2626' },
+};
 const KELVIN_COL = { k6500: '#DCEBFF', k4000: '#FFF4DC', k3000: '#FFD9A0' };
 const KELVIN_TINT = { k6500: '#BFD9FF', k4000: '#FFEFC8', k3000: '#FFC070' };
 
-// ─────── 모션 도해 24종 ───────
+// ─────── 모션 도해 22종 ───────
 function drawMotionKind(kind, b, lt) {
   const dur = Math.max(0.5, b.dur || 2.5);
   const c1 = mdCue(b, 1, Math.min(0.9, dur * 0.45));
@@ -505,35 +508,29 @@ function drawMotionKind(kind, b, lt) {
     mdText('물받이 접시에서 스스로 증발', 960, 910, 42, '#0369A1');
   }
   else if (kind === 'kelvin_switch_6500' || kind === 'kelvin_switch_4000' || kind === 'kelvin_switch_3000') {
-    const key = 'k' + kind.slice(-4), k = easeOutCubic(lt / 0.5);
-    mdKelvinScene(b, lt, lerpColor('#FFFFFF', KELVIN_TINT[key], k), kind.slice(-4) + 'K 조명', 1 - k);
+    // 세 색온도는 같은 분기: 좌표·등장 시간표가 같고 빛 색과 글만 다르다
+    const key = 'k' + kind.slice(-4), P = KELVIN_PANEL[key];
+    const kp = b.kp || {};
+    const tRec = (typeof kp.t_rec === 'number') ? kp.t_rec : 0.9;
+    const tNote = (typeof kp.t_note === 'number') ? kp.t_note : null;
+    const chipStep = (tNote !== null && tNote > tRec) ? clamp((tNote - tRec - 0.8) / 3, 0.3, 4.2) : 0.3;
+    const a = mdAsset('slide', 300, 190, 640);
+    mdKelvinLit(a, KELVIN_TINT[key], easeOutCubic((lt - 0.3) / 0.5));
+    mdSlide(lt, 0.5, 1405, 250, 60, 0, () => mdPill(P.badge, P.col, 560));
+    mdSlide(lt, 0.7, 1405, 345, 0, 18, () => mdText(P.sub, 0, 0, 38, '#334155'));
+    mdSlide(lt, tRec, 1405, 440, 0, 18, () => mdText('잘 맞는 반찬 · 매장', 0, 0, 32, '#64748B'));
+    for (let i = 0; i < 3; i++) {
+      mdSlide(lt, tRec + chipStep * i, 1405, 510 + 90 * i, 60, 0, () => mdPill(P.chips[i], '#0F172A', 600));
+    }
+    if (tNote !== null) mdSlide(lt, tNote, 1405, 800, 0, 18, () => mdPill(P.note, P.noteCol, 720));
   }
-  else if (kind === 'kelvin_cycle') {
-    const cues = b.cue_offsets || [0];
-    let n = 0, t0 = 0;
-    for (let i = 0; i < cues.length; i++) if (lt >= cues[i]) { n = i; t0 = cues[i]; }
-    if (cues.length < 3) { n = Math.floor(lt / 0.9); t0 = n * 0.9; }
-    const seq = [KELVIN_TINT.k6500, KELVIN_TINT.k4000, KELVIN_TINT.k3000], names = ['6500K 주광색', '4000K 주백색', '3000K 전구색'];
-    const i = n % 3, prev = n === 0 ? '#FFFFFF' : seq[(n - 1) % 3], k = easeOutCubic((lt - t0) / 0.4);
-    mdKelvinScene(b, lt, lerpColor(prev, seq[i], k), names[i], n === 0 ? 1 - k : 0);
-  }
-  else if (kind === 'color_true') {
-    const a = mdAsset('slide', 697, 270, 560), q = a.R.glass;
-    const gx0 = a.px(q[0][0]), gw = a.px(q[1][0]) - gx0, edge = gx0 + gw * (1 - easeOutCubic((lt - 0.3) / 0.9));
-    ctx.save(); mdQuad(q, a); ctx.clip();
-    if (edge > gx0 + 1) { ctx.fillStyle = 'rgba(214,199,140,0.60)'; ctx.fillRect(gx0, a.y, edge - gx0, a.h); }
-    ctx.restore();
-    mdLine(edge, a.py(q[0][1]), edge, a.py(q[3][1]), '#0F172A', 6);
-    mdSlide(lt, 1.0, 960, 885, 0, 18, () => mdPill('✓ 원래 색 그대로', '#0D9488', 440));
-  }
-  else if (kind === 'color_cast_warn') {
-    const a = mdAsset('slide', 716, 290, 520);
-    ctx.save(); mdClipGlass(a); ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.75 * easeOutCubic(lt / 0.8); ctx.fillStyle = '#F5D76E'; ctx.fillRect(a.x, a.y, a.w, a.h);
-    ctx.globalCompositeOperation = 'source-over'; ctx.restore();
-    if (lt >= c1) for (const s of [a.R.green, a.R.white]) drawPulseRing(a.px(s[0]), a.py(s[1]), 34, lt - c1, '#DC2626');
-    mdText('초록 나물 · 백김치 · 연두부', 960, 250, 44, '#334155');
-    mdSlide(lt, c1, 960, 870, 0, 18, () => mdPill('! 누렇게 보일 수 있음', '#DC2626', 520));
+  else if (kind === 'kelvin_trio') {
+    const keys = ['k6500', 'k4000', 'k3000'], xs = [212, 772, 1332], k = easeOutCubic((lt - 0.3) / 0.5);
+    keys.forEach((key, i) => {
+      const a = mdAsset('slide', xs[i], 300, 400), P = KELVIN_PANEL[key];
+      mdKelvinLit(a, KELVIN_TINT[key], k);
+      mdSlide(lt, 0.8, a.x + a.w / 2, 780, 0, 18, () => mdPill(P.badge, P.col, 340));
+    });
   }
   else if (kind === 'led_shelves') {
     const a = mdAsset('slide', 600, 200, 660), R = a.R, u0 = R.tierU[0], u1 = R.tierU[1];
