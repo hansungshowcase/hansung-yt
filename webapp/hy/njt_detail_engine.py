@@ -327,8 +327,9 @@ def build_section_plan(
     fmt_use_count = {}
 
     def _tone_of(fmt: str) -> str:
+        # 전 포맷 통일된 밝은 에디토리얼 톤 — 대신 시각 유형(graphic / diagram / photo)으로 리듬 교차!
         if fmt in ("chapter_wipe", "kinetic_num", "data_chart", "split_vs"):
-            return "dark"
+            return "graphic"
         if fmt in ("diagram", "diagram_zoom"):
             return "cream"
         return "photo"
@@ -370,7 +371,7 @@ def build_section_plan(
         else:
             if last_tone == "cream":
                 pool = ["real_showcase", "split_vs", "stock_broll", "kinetic_num", "data_chart"]
-            elif last_tone == "dark":
+            elif last_tone == "graphic":
                 pool = ["real_showcase", "diagram_zoom", "stock_broll", "diagram"]
             else:  # photo
                 pool = ["diagram", "split_vs", "diagram_zoom", "kinetic_num", "data_chart"]
@@ -515,7 +516,7 @@ def _build_section_hf_html(
 @font-face {{ font-family:'PT'; font-weight:800; src:url('assets/Pretendard-ExtraBold.otf'); }}
 @font-face {{ font-family:'PT'; font-weight:900; src:url('assets/Pretendard-Black.otf'); }}
 * {{ margin:0; padding:0; box-sizing:border-box; }}
-html, body {{ width:1920px; height:1080px; overflow:hidden; background:#11161D; }}
+html, body {{ width:1920px; height:1080px; overflow:hidden; background:#FAF7F0; }}
 canvas {{ display:block; width:1920px; height:1080px; }}
 </style>
 </head>
@@ -621,165 +622,186 @@ function drawCheckBadge(cx, cy, r, sc, color) {{
   ctx.restore();
 }}
 
-// ─────── FORMAT A: CHAPTER WIPE (섹션 리셋 다크 챕터 카드) ───────
+// ─────── FORMAT A: BRIGHT EDITORIAL CHAPTER WIPE (밝은 파스텔 크림 챕터 카드) ───────
 function renderChapterWipe(b, lt) {{
-  drawGridBg('#0E1319', 'rgba(255,255,255,0.04)');
+  drawGridBg('#FAF7F0', 'rgba(15,23,42,0.045)');
   const accent = b.accent || '#0D9488';
-  // Diagonal sweeping accent ribbon
-  const wp = easeOutCubic(lt / 0.38);
+  const wp = easeOutCubic(lt / 0.36);
   ctx.save();
-  ctx.fillStyle = accent; ctx.globalAlpha = 0.16;
+  ctx.fillStyle = accent; ctx.globalAlpha = 0.09;
   ctx.fillRect(0, 0, W * wp, H);
   ctx.restore();
 
-  const tagP = easeOutBack(lt / 0.32);
-  ctx.save(); ctx.translate(W/2, 360); ctx.scale(tagP, tagP);
-  ctx.fillStyle = accent; ctx.beginPath(); ctx.roundRect(-165, -42, 330, 84, 42); ctx.fill();
-  ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
+  // Clean bright central white card with crisp shadow
+  const cardP = easeOutCubic(lt / 0.28);
+  ctx.save();
+  ctx.globalAlpha = cardP;
+  ctx.shadowColor = 'rgba(15,23,42,0.09)'; ctx.shadowBlur = 42; ctx.shadowOffsetY = 14;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath(); ctx.roundRect(240, 225, 1440, 520, 36); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = accent; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.roundRect(240, 225, 1440, 520, 36); ctx.stroke();
+
+  const tagP = easeOutBack(lt / 0.30);
+  ctx.save(); ctx.translate(W/2, 345); ctx.scale(tagP, tagP);
+  ctx.fillStyle = accent; ctx.beginPath(); ctx.roundRect(-165, -40, 330, 80, 40); ctx.fill();
+  ctx.font = '900 42px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center';
   ctx.fillText(b.chapter_tag || 'POINT', 0, 15);
   ctx.restore();
 
-  const titleP = easeOutCubic((lt - 0.12) / 0.35);
-  ctx.save(); ctx.globalAlpha = titleP; ctx.translate(W/2, 540 + (1-titleP)*28);
-  ctx.font = '900 84px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC'; ctx.textAlign = 'center';
-  ctx.fillText(b.chapter_title || '', 0, 20);
+  const titleP = easeOutCubic((lt - 0.10) / 0.32);
+  ctx.save(); ctx.globalAlpha = titleP; ctx.translate(W/2, 520 + (1-titleP)*22);
+  ctx.font = '900 78px "PT", sans-serif'; ctx.fillStyle = '#0F172A'; ctx.textAlign = 'center';
+  ctx.fillText(b.chapter_title || '', 0, 18);
   ctx.fillStyle = accent;
-  const barW = 540 * easeOutCubic((lt - 0.25) / 0.4);
-  ctx.fillRect(-barW/2, 68, barW, 10);
+  const barW = 480 * easeOutCubic((lt - 0.22) / 0.38);
+  ctx.fillRect(-barW/2, 66, barW, 10);
   ctx.restore(); ctx.textAlign = 'left';
 }}
 
-// ─────── FORMAT B: KINETIC NUMBER COUNTER (딥 차콜 대형 숫자 — 발화 시점 정확 트리거) ───────
+// ─────── FORMAT B: BRIGHT KINETIC NUMBER COUNTER (밝은 아이보리 그리드 + 고대비 대형 숫자) ───────
 function renderKineticNum(b, lt) {{
-  drawGridBg('#11161D', 'rgba(255,255,255,0.045)');
-  const kin = b.kinetic || {{ big: b.label, sub: '', color: '#F59E0B', pill: '', trig_t: 0 }};
-  const col = kin.color || '#F59E0B';
+  drawGridBg('#F8FAFC', 'rgba(15,23,42,0.05)');
+  const kin = b.kinetic || {{ big: b.label, sub: '', color: '#0D9488', pill: '', trig_t: 0 }};
+  // 밝은 배경에서 가독성 최상으로 보이는 딥 포인트 컬러 보정
+  const rawCol = kin.color || '#0D9488';
+  const col = (rawCol === '#38BDF8') ? '#0284C7' : ((rawCol === '#F59E0B') ? '#D97706' : ((rawCol === '#EF4444') ? '#DC2626' : '#0D9488'));
   const trig = Math.max(0, kin.trig_t || 0);
-  const klt = Math.max(0, lt - trig * 0.7); // 발화 직전 자연스럽게 진입해 정확히 단어에서 정점!
+  const klt = Math.max(0, lt - trig * 0.7);
 
-  const rg = ctx.createRadialGradient(W/2, H/2, 30, W/2, H/2, 760);
-  rg.addColorStop(0, col + '28'); rg.addColorStop(1, 'rgba(17,22,29,0)');
+  // Soft pastel radial halo
+  const rg = ctx.createRadialGradient(W/2, H/2, 40, W/2, H/2, 720);
+  rg.addColorStop(0, col + '1A'); rg.addColorStop(1, 'rgba(248,250,252,0)');
   ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
 
   ctx.textAlign = 'center';
-  ctx.font = '800 44px "PT", sans-serif'; ctx.fillStyle = '#94A3B8';
-  ctx.fillText(kin.sub || '', W/2, 305);
+  ctx.font = '800 44px "PT", sans-serif'; ctx.fillStyle = '#475569';
+  ctx.fillText(kin.sub || '', W/2, 295);
 
-  const sc = 0.82 + 0.18 * easeOutBack(klt / 0.36);
-  ctx.save(); ctx.translate(W/2, 515); ctx.scale(sc, sc);
+  const sc = 0.84 + 0.16 * easeOutBack(klt / 0.34);
+  ctx.save(); ctx.translate(W/2, 505); ctx.scale(sc, sc);
   const bigStr = kin.big || '';
-  const fsz = bigStr.length > 9 ? 132 : (bigStr.length > 6 ? 168 : 206);
+  const fsz = bigStr.length > 9 ? 130 : (bigStr.length > 6 ? 164 : 202);
   ctx.font = `900 ${{fsz}}px "PT", sans-serif`; ctx.fillStyle = col;
-  ctx.fillText(bigStr, 0, 42);
+  ctx.fillText(bigStr, 0, 40);
   ctx.restore();
 
-  const bw = 620 * easeOutCubic(klt / 0.45);
-  ctx.fillStyle = col; ctx.fillRect(W/2 - bw/2, 622, bw, 10);
+  const bw = 600 * easeOutCubic(klt / 0.42);
+  ctx.fillStyle = col; ctx.fillRect(W/2 - bw/2, 610, bw, 10);
 
   if (kin.pill) {{
-    const pp = easeOutBack((klt - 0.18) / 0.32);
-    ctx.save(); ctx.translate(W/2, 725); ctx.scale(pp, pp);
-    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.beginPath(); ctx.roundRect(-360, -40, 720, 80, 40); ctx.fill();
-    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
+    const pp = easeOutBack((klt - 0.16) / 0.30);
+    ctx.save(); ctx.translate(W/2, 715); ctx.scale(pp, pp);
+    ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(-380, -42, 760, 84, 42); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
+    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
     ctx.fillText(kin.pill, 0, 14);
     ctx.restore();
   }}
   ctx.textAlign = 'left';
 }}
 
-// ─────── FORMAT C: VOX-STYLE ANIMATED DATA CHARTS (네이비 데이터 시각화) ───────
+// ─────── FORMAT C: BRIGHT VOX-STYLE EDITORIAL DATA CHARTS (밝은 화이트·크림 데이터 차트) ───────
 function renderDataChart(b, lt) {{
-  drawGridBg('#0F172A', 'rgba(148,163,184,0.07)');
+  drawGridBg('#FAF7F0', 'rgba(15,23,42,0.045)');
   const ck = b.chart_kind || 'bar_price_350_550';
   const c2 = (b.cue_offsets && b.cue_offsets.length > 1) ? b.cue_offsets[1] : 0.35;
+  // Clean bright white chart canvas panel
+  ctx.save();
+  ctx.shadowColor = 'rgba(15,23,42,0.07)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 12;
+  ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(120, 75, 1680, 825, 32); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = '#E2E8F0'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(120, 75, 1680, 825, 32); ctx.stroke();
+
   ctx.textAlign = 'center';
 
   if (ck === 'bar_price_350_550') {{
-    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
-    ctx.fillText('같은 6자(1800mm) 쇼케이스 견적 비교', W/2, 140);
-    const baseY = 805;
-    const h1 = 330 * easeOutCubic(lt / 0.42);
-    const h2 = 520 * easeOutCubic((lt - 0.18) / 0.48);
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 4;
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('같은 6자(1800mm) 쇼케이스 견적 비교', W/2, 165);
+    const baseY = 790;
+    const h1 = 310 * easeOutCubic(lt / 0.42);
+    const h2 = 490 * easeOutCubic((lt - 0.18) / 0.48);
+    ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(340, baseY); ctx.lineTo(1580, baseY); ctx.stroke();
 
     ctx.fillStyle = '#F59E0B'; ctx.beginPath(); ctx.roundRect(500, baseY-h1, 260, h1, [18,18,0,0]); ctx.fill();
-    ctx.font = '900 60px "PT", sans-serif'; ctx.fillStyle = '#FCD34D'; ctx.fillText('350만 원', 630, baseY-h1-26);
-    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText('기본 본체값', 630, baseY+50);
+    ctx.font = '900 58px "PT", sans-serif'; ctx.fillStyle = '#D97706'; ctx.fillText('350만 원', 630, baseY-h1-24);
+    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#475569'; ctx.fillText('기본 본체값', 630, baseY+52);
 
     ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(1160, baseY-h2, 260, h2, [18,18,0,0]); ctx.fill();
-    ctx.font = '900 66px "PT", sans-serif'; ctx.fillStyle = '#FCA5A5'; ctx.fillText('550만 원+', 1290, baseY-h2-26);
-    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText('풀옵션·실외기', 1290, baseY+50);
+    ctx.font = '900 64px "PT", sans-serif'; ctx.fillStyle = '#DC2626'; ctx.fillText('550만 원+', 1290, baseY-h2-24);
+    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#475569'; ctx.fillText('풀옵션·실외기', 1290, baseY+52);
 
     const gp = easeOutBack((lt - Math.min(0.45, c2)) / 0.32);
-    ctx.save(); ctx.translate(960, 445); ctx.scale(gp, gp);
-    ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-185, -54, 370, 108, 22); ctx.fill();
-    ctx.font = '900 48px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('+200만 원 차이', 0, 17);
+    ctx.save(); ctx.translate(960, 450); ctx.scale(gp, gp);
+    ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-185, -52, 370, 104, 22); ctx.fill();
+    ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('+200만 원 차이', 0, 16);
     ctx.restore();
   }}
   else if (ck === 'bar_door_850_1100') {{
-    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
-    ctx.fillText('상가 출입문 폭 vs 쇼케이스 앞뒤 깊이', W/2, 155);
-    const w1 = 780 * easeOutCubic(lt / 0.45);
-    const w2 = 1040 * easeOutCubic((lt - 0.2) / 0.5);
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('상가 출입문 폭 vs 쇼케이스 앞뒤 깊이', W/2, 175);
+    const w1 = 760 * easeOutCubic(lt / 0.45);
+    const w2 = 1020 * easeOutCubic((lt - 0.2) / 0.5);
     ctx.textAlign = 'left';
-    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1';
+    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#334155';
     ctx.fillText('상가 출입문 폭', 280, 345);
-    ctx.fillStyle = '#0D9488'; ctx.beginPath(); ctx.roundRect(280, 370, w1, 92, 18); ctx.fill();
-    ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('850 ~ 900mm', 310, 432);
+    ctx.fillStyle = '#0D9488'; ctx.beginPath(); ctx.roundRect(280, 370, w1, 90, 18); ctx.fill();
+    ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('850 ~ 900mm', 310, 430);
 
-    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1';
-    ctx.fillText('쇼케이스 앞뒤 깊이', 280, 560);
-    ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(280, 585, w2, 92, 18); ctx.fill();
-    ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('900 ~ 1100mm (진입 불가!)', 310, 647);
+    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = '#334155';
+    ctx.fillText('쇼케이스 앞뒤 깊이', 280, 555);
+    ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(280, 580, w2, 90, 18); ctx.fill();
+    ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText('900 ~ 1100mm (진입 불가!)', 310, 640);
 
-    // Dotted doorway limit line
-    ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 6; ctx.setLineDash([14,10]);
-    ctx.beginPath(); ctx.moveTo(280+780, 320); ctx.lineTo(280+780, 740); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#D97706'; ctx.lineWidth = 6; ctx.setLineDash([14,10]);
+    ctx.beginPath(); ctx.moveTo(280+760, 315); ctx.lineTo(280+760, 725); ctx.stroke(); ctx.setLineDash([]);
     ctx.textAlign = 'center';
-    ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#FCD34D';
+    ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#B45309';
     ctx.fillText('사전 실측 필수 — 유리 분해·사다리차 비용 예방', W/2, 815);
   }}
   else if (ck.startsWith('kelvin_')) {{
     const kVal = ck.split('_')[1];
     const targetIdx = kVal === '3000' ? 0 : (kVal === '4000' ? 1 : 2);
-    ctx.font = '900 54px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
-    ctx.fillText('반찬 쇼케이스 조명 색온도 스펙트럼', W/2, 165);
+    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('반찬 쇼케이스 조명 색온도 스펙트럼', W/2, 185);
 
-    // Smooth color temperature gradient bar (3000K warm -> 4000K neutral -> 6500K cool)
-    const barX = 260, barY = 430, barW = 1400, barH = 86;
+    const barX = 260, barY = 425, barW = 1400, barH = 84;
     const g = ctx.createLinearGradient(barX, 0, barX + barW, 0);
     g.addColorStop(0, '#F59E0B'); g.addColorStop(0.5, '#FEF3C7'); g.addColorStop(1, '#38BDF8');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 43); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(barX, barY, barW, barH, 42); ctx.fill();
+    ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
 
     const labels = [
-      {{ x: barX + 180, k: '3000K 전구색', desc: '튀김·전·구이 윤기', col: '#F59E0B' }},
-      {{ x: barX + barW/2, k: '4000K 주백색 (표준)', desc: '나물·김치·종합반찬', col: '#14B8A6' }},
-      {{ x: barX + barW - 180, k: '6500K 주광색', desc: '밀키트·샐러드·해물', col: '#38BDF8' }},
+      {{ x: barX + 190, k: '3000K 전구색', desc: '튀김·전·구이 윤기', col: '#D97706' }},
+      {{ x: barX + barW/2, k: '4000K 주백색 (표준)', desc: '나물·김치·종합반찬', col: '#0D9488' }},
+      {{ x: barX + barW - 190, k: '6500K 주광색', desc: '밀키트·샐러드·해물', col: '#0284C7' }},
     ];
     const sel = labels[targetIdx];
-    const sp = easeOutBack(lt / 0.38);
-    // Sliding pointer marker
-    ctx.save(); ctx.translate(sel.x, barY - 38); ctx.scale(sp, sp);
+    const sp = easeOutBack(lt / 0.36);
+    ctx.save(); ctx.translate(sel.x, barY - 36); ctx.scale(sp, sp);
     ctx.fillStyle = sel.col; ctx.beginPath(); ctx.moveTo(0, 34); ctx.lineTo(-26, -14); ctx.lineTo(26, -14); ctx.closePath(); ctx.fill();
     ctx.restore();
 
     for (let i = 0; i < 3; i++) {{
       const lb = labels[i], active = (i === targetIdx);
-      ctx.save(); ctx.globalAlpha = active ? 1.0 : 0.35;
-      ctx.font = active ? '900 48px "PT", sans-serif' : '800 34px "PT", sans-serif';
-      ctx.fillStyle = active ? lb.col : '#CBD5E1';
-      ctx.fillText(lb.k, lb.x, barY + 175);
-      ctx.font = '800 32px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
-      ctx.fillText(lb.desc, lb.x, barY + 230);
+      ctx.save(); ctx.globalAlpha = active ? 1.0 : 0.38;
+      ctx.font = active ? '900 46px "PT", sans-serif' : '800 34px "PT", sans-serif';
+      ctx.fillStyle = active ? lb.col : '#64748B';
+      ctx.fillText(lb.k, lb.x, barY + 172);
+      ctx.font = '800 32px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+      ctx.fillText(lb.desc, lb.x, barY + 228);
       ctx.restore();
     }}
   }}
   else if (ck === 'stack_total_cost') {{
-    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
-    ctx.fillText('본체값에 현장에서 붙는 숨은 추가비용', W/2, 150);
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('본체값에 현장에서 붙는 숨은 추가비용', W/2, 175);
     const items = [
-      {{ lbl: '본체값', w: 540, col: '#3B82F6', t: 0.0 }},
+      {{ lbl: '본체값', w: 540, col: '#0284C7', t: 0.0 }},
       {{ lbl: '부가세 10%', w: 200, col: '#F59E0B', t: 0.25 }},
       {{ lbl: '운송·안착', w: 210, col: '#F97316', t: 0.50 }},
       {{ lbl: '배관비', w: 250, col: '#EF4444', t: 0.75 }},
@@ -790,139 +812,142 @@ function renderDataChart(b, lt) {{
       const ww = it.w * p;
       if (ww > 2) {{
         ctx.fillStyle = it.col;
-        ctx.beginPath(); ctx.roundRect(curX, 420, ww - 8, 150, 16); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(curX, 410, ww - 8, 150, 16); ctx.fill();
         if (p > 0.6) {{
           ctx.font = '900 32px "PT", sans-serif'; ctx.fillStyle = '#FFF';
-          ctx.fillText(it.lbl, curX + ww/2 - 4, 507);
+          ctx.fillText(it.lbl, curX + ww/2 - 4, 497);
         }}
       }}
       curX += it.w;
     }}
-    const bp = easeOutBack((lt - 0.9) / 0.35);
-    ctx.save(); ctx.translate(W/2, 705); ctx.scale(bp, bp);
+    const bp = easeOutBack((lt - 0.85) / 0.35);
+    ctx.save(); ctx.translate(W/2, 700); ctx.scale(bp, bp);
     ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-340, -48, 680, 96, 20); ctx.fill();
     ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF';
     ctx.fillText('반드시 최종 안착 총액으로 비교!', 0, 16);
     ctx.restore();
   }}
   else if (ck === 'bar_sizes_4_8') {{
-    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
-    ctx.fillText('목공 전 비워야 할 기성 규격 (1자 ≈ 30cm)', W/2, 145);
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('목공 전 비워야 할 기성 규격 (1자 ≈ 30cm)', W/2, 165);
     const rows = [
-      {{ lbl: '4~5자 (작은 코너)', mm: '1200 ~ 1500mm', w: 560, col: '#38BDF8', t: 0.0 }},
-      {{ lbl: '6~7자 (주력 표준)', mm: '1800 ~ 2100mm', w: 860, col: '#14B8A6', t: 0.22 }},
-      {{ lbl: '8자 (대형 매장)', mm: '2400mm', w: 1120, col: '#F59E0B', t: 0.44 }},
+      {{ lbl: '4~5자 (작은 코너)', mm: '1200 ~ 1500mm', w: 560, col: '#0284C7', t: 0.0 }},
+      {{ lbl: '6~7자 (주력 표준)', mm: '1800 ~ 2100mm', w: 860, col: '#0D9488', t: 0.22 }},
+      {{ lbl: '8자 (대형 매장)', mm: '2400mm', w: 1120, col: '#D97706', t: 0.44 }},
     ];
     ctx.textAlign = 'left';
     for (let i = 0; i < rows.length; i++) {{
-      const r = rows[i], y = 290 + i * 185;
+      const r = rows[i], y = 290 + i * 180;
       const ww = r.w * easeOutCubic((lt - r.t) / 0.42);
-      ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText(r.lbl, 260, y);
-      ctx.fillStyle = r.col; ctx.beginPath(); ctx.roundRect(260, y+22, ww, 82, 16); ctx.fill();
-      ctx.font = '900 42px "PT", sans-serif'; ctx.fillStyle = '#0F172A'; ctx.fillText(r.mm, 290, y+78);
+      ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#334155'; ctx.fillText(r.lbl, 260, y);
+      ctx.fillStyle = r.col; ctx.beginPath(); ctx.roundRect(260, y+20, ww, 80, 16); ctx.fill();
+      ctx.font = '900 42px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.fillText(r.mm, 290, y+75);
     }}
   }}
   else {{
-    // temp_stability
-    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
-    ctx.fillText('냉장 온도 안정성 · 오픈형 vs 앞문형 미닫이', W/2, 155);
-    const baseY = 780;
-    const h1 = 440 * easeOutCubic(lt / 0.45);
-    const h2 = 190 * easeOutCubic((lt - 0.2) / 0.45);
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('냉장 온도 안정성 · 오픈형 vs 앞문형 미닫이', W/2, 170);
+    const baseY = 775;
+    const h1 = 420 * easeOutCubic(lt / 0.45);
+    const h2 = 185 * easeOutCubic((lt - 0.2) / 0.45);
     ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(480, baseY-h1, 280, h1, [18,18,0,0]); ctx.fill();
-    ctx.font = '900 54px "PT", sans-serif'; ctx.fillStyle = '#FCA5A5'; ctx.fillText('전기소모 ↑', 620, baseY-h1-25);
-    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText('오픈형 에어커튼', 620, baseY+50);
+    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#DC2626'; ctx.fillText('전기소모 ↑', 620, baseY-h1-24);
+    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#475569'; ctx.fillText('오픈형 에어커튼', 620, baseY+50);
 
-    ctx.fillStyle = '#14B8A6'; ctx.beginPath(); ctx.roundRect(1160, baseY-h2, 280, h2, [18,18,0,0]); ctx.fill();
-    ctx.font = '900 54px "PT", sans-serif'; ctx.fillStyle = '#5EEAD4'; ctx.fillText('2~5℃ 안정', 1300, baseY-h2-25);
-    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#CBD5E1'; ctx.fillText('앞문형 미닫이', 1300, baseY+50);
+    ctx.fillStyle = '#0D9488'; ctx.beginPath(); ctx.roundRect(1160, baseY-h2, 280, h2, [18,18,0,0]); ctx.fill();
+    ctx.font = '900 52px "PT", sans-serif'; ctx.fillStyle = '#0D9488'; ctx.fillText('2~5℃ 안정', 1300, baseY-h2-24);
+    ctx.font = '800 34px "PT", sans-serif'; ctx.fillStyle = '#475569'; ctx.fillText('앞문형 미닫이', 1300, baseY+50);
   }}
   ctx.textAlign = 'left';
 }}
 
-// ─────── FORMAT D: 50/50 SPLIT SCREEN RIGHT PANEL (큐 발화 타이밍 정확 팝인!) ───────
+// ─────── FORMAT D: BRIGHT 50/50 SPLIT SCREEN RIGHT PANEL (밝은 크림 패널 + 깔끔한 화이트 카드!) ───────
 function renderSplitRight(b, lt) {{
-  ctx.fillStyle = '#181C24'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#1C222D'; ctx.fillRect(960, 0, 960, H);
-  ctx.fillStyle = b.accent || '#14B8A6'; ctx.fillRect(956, 0, 8, H);
+  ctx.fillStyle = '#FAF7F0'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#FAF7F0'; ctx.fillRect(960, 0, 960, H);
+  const accent = b.accent || '#0D9488';
+  ctx.fillStyle = accent; ctx.fillRect(956, 0, 8, H);
 
-  ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#F8FAFC';
-  ctx.fillText(b.split_title || b.label || '', 1045, 175);
+  ctx.fillStyle = accent; ctx.fillRect(1035, 134, 10, 46);
+  ctx.font = '900 46px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+  ctx.fillText(b.split_title || b.label || '', 1062, 174);
 
   const items = b.split_items || [];
-  const cols = ['#FCD34D', '#38BDF8', '#5EEAD4'];
+  const cols = [accent, '#0284C7', '#D97706'];
   for (let i = 0; i < items.length; i++) {{
     const it = items[i];
     const sp = easeOutBack((lt - Math.max(0, it.t)) / 0.28);
     if (sp <= 0.01) continue;
     const yy = 325 + i * 175;
     ctx.save(); ctx.translate(1440, yy); ctx.scale(sp, sp);
-    ctx.fillStyle = (i === items.length - 1 && items.length > 1) ? '#263348' : '#232B3A';
-    ctx.beginPath(); ctx.roundRect(-390, -56, 780, 112, 22); ctx.fill();
-    ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(-390, -56, 12, 112);
-    ctx.font = '800 38px "PT", sans-serif'; ctx.fillStyle = cols[i % cols.length]; ctx.textAlign = 'center';
-    ctx.fillText(it.txt, 8, 14);
+    ctx.shadowColor = 'rgba(15,23,42,0.08)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.roundRect(-395, -56, 790, 112, 22); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = cols[i % cols.length];
+    ctx.beginPath(); ctx.roundRect(-395, -56, 14, 112, [22,0,0,22]); ctx.fill();
+    ctx.font = '800 36px "PT", sans-serif'; ctx.fillStyle = '#0F172A'; ctx.textAlign = 'center';
+    ctx.fillText(it.txt, 10, 14);
     ctx.restore();
   }}
   ctx.textAlign = 'left';
 }}
 
-// ─────── FORMAT E: STOCK B-ROLL PHOTO (생생한 푸드·매장 사진 동적 줌) ───────
+// ─────── FORMAT E: STOCK B-ROLL PHOTO (밝은 푸드·매장 사진 동적 줌 + 깔끔한 화이트 태그) ───────
 function renderStockBroll(b, lt, dur) {{
   const p = dur > 0 ? lt / dur : 0;
   drawCover(IMGS[b.stock_img], 1.04 + 0.09 * easeOutCubic(p), 0, -14 * p);
-  const g = ctx.createLinearGradient(0, 0, 740, 250);
-  g.addColorStop(0, 'rgba(12,16,22,0.74)'); g.addColorStop(1, 'rgba(12,16,22,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 740, 250);
   const lp = easeOutCubic(lt / 0.25);
-  ctx.save(); ctx.globalAlpha = lp; ctx.translate(76, 68 + (1-lp)*14);
-  ctx.fillStyle = b.accent || '#14B8A6'; ctx.fillRect(0, 4, 10, 44);
-  ctx.font = '900 40px "PT", sans-serif'; ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(b.stock_tag || b.label || '', 26, 40);
+  ctx.save(); ctx.globalAlpha = lp; ctx.translate(64, 52 + (1-lp)*12);
+  ctx.font = '900 36px "PT", sans-serif';
+  const lbl = b.stock_tag || b.label || '';
+  const tw = ctx.measureText(lbl).width;
+  ctx.shadowColor = 'rgba(15,23,42,0.18)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = 'rgba(255,255,255,0.94)';
+  ctx.beginPath(); ctx.roundRect(0, 0, tw + 68, 68, 16); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = b.accent || '#0D9488'; ctx.fillRect(16, 15, 8, 38);
+  ctx.fillStyle = '#0F172A'; ctx.fillText(lbl, 38, 47);
   ctx.restore();
 }}
 
-// ─────── FORMAT F: MACRO 1.6x ZOOM ON DIAGRAM DETAIL ───────
+// ─────── FORMAT F: CLEAN BRIGHT MACRO ZOOM (쓸데없는 중앙 원 완전 제거 + 텍스트 잘림 0%!) ───────
 function renderDiagramZoom(b, lt, dur) {{
   ctx.fillStyle = '#FAF7F0'; ctx.fillRect(0, 0, W, H);
   const p = dur > 0 ? lt / dur : 0;
   const m = b.mode;
-  // 주제별 핵심 포커스 좌표 (좌측/중앙/우측 매크로 줌!)
   const focus = {{
-    light_6500: [350, 520, 1.62],
-    light_4000: [960, 520, 1.62],
-    light_3000: [1560, 520, 1.62],
-    heat_in:    [520, 540, 1.55],
-    heat_out:   [1420, 540, 1.55],
-    summer_as:  [540, 520, 1.48],
-    size_guide: [1080, 520, 1.55],
-    air_open:   [1060, 500, 1.45],
-    air_closed: [960, 520, 1.45],
-    door_fit:   [960, 520, 1.45],
-  }}[m] || [960, 520, 1.42];
+    light_6500: [350, 520, 1.48],
+    light_4000: [960, 520, 1.48],
+    light_3000: [1560, 520, 1.48],
+    heat_in:    [520, 540, 1.42],
+    heat_out:   [1420, 540, 1.42],
+    summer_as:  [540, 520, 1.38],
+    size_guide: [1080, 520, 1.42],
+    air_open:   [1060, 500, 1.36],
+    air_closed: [960, 520, 1.36],
+    door_fit:   [960, 520, 1.36],
+  }}[m] || [960, 520, 1.32];
 
-  const z = focus[2] + 0.12 * easeOutCubic(p);
+  const z = focus[2] + 0.10 * easeOutCubic(p);
   ctx.save();
-  ctx.translate(W/2, H/2); ctx.scale(z, z); ctx.translate(-focus[0], -focus[1]);
+  ctx.translate(W/2, H*0.54); ctx.scale(z, z); ctx.translate(-focus[0], -focus[1]);
   const im = IMGS[b.img];
   if (im && im.naturalWidth) ctx.drawImage(im, 0, 0, W, H);
   ctx.restore();
 
-  // 중앙 상단 깔끔한 포인트 배지 (절대 짤리지 않는 중앙 정렬)
-  const bp = easeOutBack(lt / 0.3);
-  ctx.save(); ctx.translate(W/2, 102); ctx.scale(bp, bp);
-  ctx.fillStyle = b.accent || '#0D9488'; ctx.beginPath(); ctx.roundRect(-300, -42, 600, 84, 20); ctx.fill();
-  ctx.font = '900 42px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
-  ctx.fillText(b.label || '', 0, 15);
-  ctx.restore(); ctx.textAlign = 'left';
+  // 상단 밝은 반투명 크림 헤더 바 + 자동 너비 측정 배지 (절대 짤리지 않음, 쓸데없는 중앙 동그라미 0!)
+  ctx.fillStyle = 'rgba(250, 247, 240, 0.94)';
+  ctx.fillRect(0, 0, W, 102);
+  ctx.strokeStyle = '#E5DFD3'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, 102); ctx.lineTo(W, 102); ctx.stroke();
 
-  if (m === 'summer_as') {{
-    drawHandCircle(960, 540, 290, 240, easeOutCubic((lt - 0.15)/0.6), '#DC2626', 8);
-  }} else if (m === 'heat_in' || m === 'air_open' || m === 'door_fit') {{
-    drawPulseRing(960, 540, 70, lt, '#DC2626');
-  }} else {{
-    drawHandCircle(960, 540, 270, 220, easeOutCubic((lt - 0.15)/0.6), b.accent || '#0D9488', 7.5);
-  }}
+  const lp = easeOutCubic(lt / 0.25);
+  ctx.save(); ctx.globalAlpha = lp; ctx.translate(74, 28 + (1-lp)*8);
+  ctx.fillStyle = b.accent || '#0D9488'; ctx.fillRect(0, 6, 8, 40);
+  ctx.font = '900 36px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+  ctx.fillText(b.label || '', 22, 39);
+  ctx.restore();
 }}
 
 // ─────── FORMAT G: FULL EDITORIAL DIAGRAM + PIXEL-VERIFIED OVERLAYS ───────
