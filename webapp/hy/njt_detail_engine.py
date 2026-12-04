@@ -151,31 +151,41 @@ SPLIT_BULLETS = {
     "happy_owner_closing": ["소중한 창업 자금 헛되이 새지 않게", "오래 사랑받는 든든한 일터 응원!"],
 }
 
-# 시각 검수 통과한 밝은 Unsplash 실사 사진 11종 (어두운 사진·육류 사진 0%, 주제별 1:1 매칭, 전체 최대 2회 제한!)
+# 시각 검수 통과한 밝은 Unsplash 실사 사진 17종 (어두운 사진·육류 사진 0%, 주제별 1:1 매칭, 전체 최대 2회 제한!)
 STOCK_BY_MODE = {
-    "banchan_shop_open": "sb_shop_open.jpg",
-    "happy_owner_closing": "sb_shop_open.jpg",
-    "rollscreen_breaker": "sb_elec_panel.jpg",
-    "elec_bill_shock": "sb_elec_panel.jpg",
-    "air_open": "sb_open_fridge.jpg",
-    "woodwork_measure": "sb_wood_measure.jpg",
-    "size_guide": "sb_wood_measure.jpg",
-    "mealkit_6500k": "sb_salad_mealkit.jpg",
-    "light_6500": "sb_salad_mealkit.jpg",
-    "korean_banchan_4000k": "sb_korean_banchan.jpg",
-    "light_4000": "sb_korean_banchan.jpg",
-    "home_unbox_color": "sb_korean_banchan.jpg",
-    "fried_3000k": "sb_fried_food.jpg",
-    "light_3000": "sb_fried_food.jpg",
-    "led_shadow": "sb_led_display.jpg",
-    "showroom_test": "sb_led_display.jpg",
-    "heat_out": "sb_outdoor_ac.jpg",
-    "drain_compare": "sb_kitchen_floor.jpg",
-    "floor_break": "sb_kitchen_floor.jpg",
-    "heat_in": "sb_kitchen_floor.jpg",
-    "narrow_shop_ac": "sb_kitchen_floor.jpg",
-    "air_closed": "sb_deli_display.jpg",
-    "checklist_final": "sb_deli_display.jpg",
+    "banchan_shop_open": ["sb_shop_open.jpg", "sb_clean_cafe_morning.jpg"],
+    "happy_owner_closing": ["sb_clean_cafe_morning.jpg", "sb_shop_open.jpg"],
+    "cost_trap": ["sb_invoice_desk.jpg"],
+    "quote_check": ["sb_invoice_desk.jpg"],
+    "hidden_fees_truck": ["sb_invoice_desk.jpg"],
+    "rollscreen_breaker": ["sb_elec_panel.jpg"],
+    "elec_bill_shock": ["sb_elec_panel.jpg"],
+    "air_open": ["sb_open_fridge.jpg"],
+    "thermos_lid": ["sb_cold_ice.jpg"],
+    "air_closed": ["sb_cold_ice.jpg", "sb_deli_display.jpg"],
+    "summer_humidity": ["sb_cold_ice.jpg"],
+    "woodwork_measure": ["sb_wood_measure.jpg", "sb_tape_blueprint.jpg"],
+    "size_guide": ["sb_tape_blueprint.jpg", "sb_wood_measure.jpg"],
+    "door_fit": ["sb_tape_blueprint.jpg"],
+    "ladder_truck": ["sb_wood_measure.jpg"],
+    "mealkit_6500k": ["sb_salad_mealkit.jpg"],
+    "light_6500": ["sb_salad_mealkit.jpg"],
+    "korean_banchan_4000k": ["sb_korean_banchan.jpg", "sb_fresh_veg.jpg"],
+    "light_4000": ["sb_korean_banchan.jpg", "sb_fresh_veg.jpg"],
+    "home_unbox_color": ["sb_fresh_veg.jpg", "sb_korean_banchan.jpg"],
+    "fried_3000k": ["sb_fried_food.jpg"],
+    "light_3000": ["sb_fried_food.jpg"],
+    "led_shadow": ["sb_led_display.jpg"],
+    "showroom_test": ["sb_led_display.jpg"],
+    "heat_out": ["sb_outdoor_ac.jpg"],
+    "drain_compare": ["sb_kitchen_floor.jpg"],
+    "floor_break": ["sb_kitchen_floor.jpg"],
+    "heat_in": ["sb_kitchen_floor.jpg"],
+    "narrow_shop_ac": ["sb_kitchen_floor.jpg"],
+    "summer_as": ["sb_wrench_tools.jpg"],
+    "local_tech_van": ["sb_wrench_tools.jpg"],
+    "compressor_warranty": ["sb_wrench_tools.jpg"],
+    "checklist_final": ["sb_deli_display.jpg", "sb_clean_cafe_morning.jpg"],
 }
 MAX_STOCK_USES = 2  # 실사 사진은 최대 2회(엄격 <=3)만 사용!
 
@@ -318,12 +328,28 @@ def _pick_data_chart_kind(cues_text: str, mode: str) -> str | None:
     t = cues_text.replace(" ", "")
     if ("350" in t and "550" in t) or "550만원" in t:
         return "bar_price_350_550"
-    if any(k in t for k in ("부가세", "운송비", "안착비", "배관비", "최종총액", "총액으로")):
+    if any(k in t for k in ("부가세", "운송비", "안착비", "배관비", "최종총액", "총액으로", "총액비교")):
         return "stack_total_cost"
     if any(k in t for k in ("출입문폭", "850", "앞뒤깊이", "1100")):
         return "bar_door_850_1100"
-    if mode in ("light_6500", "light_4000", "light_3000"):
-        return f"kelvin_{mode.split('_')[1]}"
+    if mode in ("light_6500", "mealkit_6500k"):
+        return "kelvin_6500"
+    if mode in ("light_4000", "korean_banchan_4000k", "home_unbox_color"):
+        return "kelvin_4000"
+    if mode in ("light_3000", "fried_3000k"):
+        return "kelvin_3000"
+    if mode in ("led_shadow", "showroom_test"):
+        return "bar_led_brightness"
+    if mode in ("heat_in", "narrow_shop_ac", "summer_humidity"):
+        return "gauge_heat_38c"
+    if mode in ("air_open", "air_closed", "thermos_lid"):
+        return "flow_airflow_vs"
+    if mode in ("drain_compare", "floor_break"):
+        return "flow_drain_paths"
+    if mode in ("summer_as", "local_tech_van", "compressor_warranty"):
+        return "gauge_as_downtime"
+    if mode in ("checklist_final", "happy_owner_closing", "banchan_shop_open"):
+        return "roadmap_4steps"
     if any(k in t for k in ("1200", "1500", "1800", "2100", "2400", "네다섯자", "여덟자")):
         return "bar_sizes_4_8"
     if any(k in t for k in ("2도에서5도", "전기요금", "모터무리")):
@@ -478,10 +504,19 @@ def build_section_plan(
         global_uses[key] = global_uses.get(key, 0) + 1
 
     def _pick_stock_photo(mode_name: str) -> str | None:
-        fn = STOCK_BY_MODE.get(mode_name)
-        if fn and (stock_bright_dir / fn).exists() and _can_use("stock:" + fn, MAX_STOCK_USES):
-            return fn
+        cands = STOCK_BY_MODE.get(mode_name) or []
+        if isinstance(cands, str):
+            cands = [cands]
+        for fn in cands:
+            if (stock_bright_dir / fn).exists() and _can_use("stock:" + fn, MAX_STOCK_USES):
+                return fn
         return None
+
+    def _can_use_quote(mode_name: str) -> bool:
+        bullets = SPLIT_BULLETS.get(mode_name, SPLIT_BULLETS["checklist_final"])
+        qkey = "quote:" + bullets[0]
+        # 텍스트 전용 카드는 전체 7.2분 중 최대 1회(중복 0%) & 총 5장 이하로 극소화!
+        return global_uses.get(qkey, 0) < 1 and global_uses.get("_total_quotes", 0) < 5
 
     def _pick_avail_mode_img(mode_name: str) -> tuple[str, str] | None:
         """현재 모드 또는 같은 주제군 대체 모드 중 전체 3회 미만 남은 일러스트 반환."""
@@ -543,14 +578,14 @@ def build_section_plan(
         # 5) 새 개념 도해가 처음 등장하고 이미지 3회 미만이면 -> 풀 단면 애니메이션 도해!
         elif avail_diag and avail_diag[0] not in used_full_diagrams and last_tone != "cream":
             fmt = "diagram"
-        # 6) 그 외: 3회 상한을 넘지 않는 가용 포맷 중 가장 적게 쓴 포맷 선택 (밝은 실사 사진 stock_broll 적극 혼합!)
+        # 6) 그 외: 이미지·그래프·화살표·실사 위주 최우선! 텍스트 전용(quote_card)은 중복 0% & 전체 최대 5컷 극소화!
         else:
             if last_tone == "cream":
-                pool = ["stock_broll", "showcase_hero", "split_vs", "quote_card", "kinetic_num", "data_chart"]
+                pool = ["stock_broll", "data_chart", "showcase_hero", "split_vs", "kinetic_num", "quote_card"]
             elif last_tone == "graphic":
-                pool = ["stock_broll", "diagram", "diagram_zoom", "showcase_hero", "quote_card"]
+                pool = ["diagram", "stock_broll", "diagram_zoom", "showcase_hero", "data_chart", "quote_card"]
             else:  # hero / stock
-                pool = ["diagram", "split_vs", "diagram_zoom", "quote_card", "kinetic_num", "data_chart"]
+                pool = ["diagram", "data_chart", "split_vs", "diagram_zoom", "kinetic_num", "quote_card"]
 
             valid = []
             for cand in pool:
@@ -566,16 +601,35 @@ def build_section_plan(
                     continue
                 if cand == "data_chart" and (not chart_kind or not _can_use("chart:" + chart_kind)):
                     continue
+                if cand == "quote_card" and not _can_use_quote(mode):
+                    continue
                 valid.append(cand)
             if valid:
-                valid.sort(key=lambda c: (fmt_use_count.get(c, 0), (pool.index(c) + i + sec_idx) % len(pool)))
+                # quote_card는 무조건 맨 마지막 우선순위(시각 에셋이 있을 땐 절대 텍스트만 띄우지 않음!)
+                valid.sort(key=lambda c: (1 if c == "quote_card" else 0, fmt_use_count.get(c, 0), (pool.index(c) + i + sec_idx) % len(pool)))
                 fmt = valid[0]
             else:
-                fmt = "quote_card"
+                # 가용한 시각 차트·실사·도해 중 하나를 우선 선택 (중복 quote_card 절대 생성 금지!)
+                if avail_stock:
+                    fmt = "stock_broll"
+                elif chart_kind and _can_use("chart:" + chart_kind):
+                    fmt = "data_chart"
+                    b["chart_kind"] = chart_kind
+                elif avail_diag:
+                    fmt = "diagram_zoom" if last_fmt == "diagram" else "diagram"
+                else:
+                    # 최후에도 아직 3회 미만 남은 차트(전체 13종) 우선 사용!
+                    for fb_c in ("roadmap_4steps", "flow_airflow_vs", "gauge_heat_38c", "bar_led_brightness", "gauge_as_downtime", "flow_drain_paths", "temp_stability", "bar_sizes_4_8", "bar_door_850_1100", "bar_price_350_550", "stack_total_cost"):
+                        if _can_use("chart:" + fb_c):
+                            fmt = "data_chart"
+                            b["chart_kind"] = fb_c
+                            break
+                    else:
+                        fmt = "quote_card"
 
         fmt_use_count[fmt] = fmt_use_count.get(fmt, 0) + 1
 
-        # 선택된 포맷에 맞춰 실제 에셋 확정 + 전역 카운터 차감(<=3 보장!)
+        # 선택된 포맷에 맞춰 실제 에셋 확정 + 전역 카운터 차감(<=3 보장, quote_card 중복 0%!)
         if fmt in ("diagram", "diagram_zoom", "split_vs") and avail_diag:
             mode, img_fn = avail_diag
             b["mode"] = mode
@@ -586,7 +640,13 @@ def build_section_plan(
         elif fmt == "showcase_hero" and avail_hero:
             _mark_use("hero:" + avail_hero[0])
         elif fmt == "data_chart":
+            if "chart_kind" not in b:
+                b["chart_kind"] = chart_kind or "roadmap_4steps"
             _mark_use("chart:" + b["chart_kind"])
+        elif fmt == "quote_card":
+            bullets_q = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
+            _mark_use("quote:" + bullets_q[0])
+            _mark_use("_total_quotes")
 
         b["format"] = fmt
         spec = DIAGRAM_SPECS.get(mode, DIAGRAM_SPECS["checklist_final"])
@@ -607,10 +667,13 @@ def build_section_plan(
                 "trig_t": 0.0,
             }
         elif fmt == "quote_card":
-            # 이미지 0장 순수 밝은 에디토리얼 타이포 요약 카드 (반복 이미지 0%!)
+            # 이미지 0장 순수 밝은 에디토리얼 타이포 요약 카드 (중복 텍스트 절대 금지!)
             bullets = SPLIT_BULLETS.get(mode, SPLIT_BULLETS["checklist_final"])
+            q_main = bullets[0]
+            if global_uses.get("quote:" + q_main, 0) > 1:
+                q_main = b["cues"][0][:24] if b.get("cues") else b["label"]
             b["quote_tag"] = b["label"].split("·")[0].strip()
-            b["quote_main"] = bullets[0]
+            b["quote_main"] = q_main
             b["quote_sub"] = bullets[1] if len(bullets) > 1 else b["label"]
         elif fmt == "showcase_hero" and avail_hero:
             b["hero_img"] = avail_hero[0]
@@ -1030,11 +1093,162 @@ function renderDataChart(b, lt) {{
       curX += it.w;
     }}
     const bp = easeOutBack((lt - 0.78) / 0.32);
+    const pillTxt = '실제 최종 안착 총액 460만 원 (+110만 원 역전!)';
+    ctx.font = '900 40px "PT", sans-serif';
+    const pw = Math.max(880, ctx.measureText(pillTxt).width + 110);
     ctx.save(); ctx.translate(W/2, 695); ctx.scale(bp, bp);
-    ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-410, -52, 820, 104, 22); ctx.fill();
-    ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF';
-    ctx.fillText('실제 최종 안착 총액 460만 원 (+110만 원 역전!)', 0, 16);
+    ctx.fillStyle = '#DC2626'; ctx.beginPath(); ctx.roundRect(-pw/2, -52, pw, 104, 22); ctx.fill();
+    ctx.fillStyle = '#FFF';
+    ctx.fillText(pillTxt, 0, 15);
     ctx.restore();
+  }}
+  else if (ck === 'gauge_heat_38c') {{
+    // 1) 반원형 실시간 온도계 게이지 (22℃ -> 38℃) + 상승 열기 화살표!
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('내치형 실내 발열 · 한여름 매장 온도 상승', W/2, 165);
+    const cx = 660, cy = 620, R = 240;
+    const p = easeOutCubic(lt / 0.75);
+    // Background arc
+    ctx.lineWidth = 42; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI, 0); ctx.stroke();
+    // Active red arc
+    const g = ctx.createLinearGradient(cx-R, cy, cx+R, cy);
+    g.addColorStop(0, '#0D9488'); g.addColorStop(0.5, '#F59E0B'); g.addColorStop(1, '#DC2626');
+    ctx.strokeStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI, Math.PI + Math.PI * (0.2 + 0.75 * p)); ctx.stroke();
+    const deg = Math.round(22 + 16 * p);
+    ctx.font = '900 104px "PT", sans-serif'; ctx.fillStyle = '#DC2626';
+    ctx.fillText(deg + '℃', cx, cy - 35);
+    ctx.font = '800 32px "PT", sans-serif'; ctx.fillStyle = '#475569';
+    ctx.fillText('매장 실내 체감 온도', cx, cy + 32);
+
+    // Right: animated rising red heat arrows + impact bar
+    for (let c = 0; c < 3; c++) {{
+      for (let k = 0; k < 3; k++) {{
+        const u = (lt * 0.9 + k/3 + c*0.18) % 1.0, fade = Math.sin(u * Math.PI);
+        drawChevron(1160 + c*140, 680 - u*320, -Math.PI/2, 22, '#DC2626', fade * 0.95);
+      }}
+    }}
+    ctx.fillStyle = '#FEF2F2'; ctx.beginPath(); ctx.roundRect(1040, 705, 560, 92, 20); ctx.fill();
+    ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.font = '900 34px "PT", sans-serif'; ctx.fillStyle = '#DC2626';
+    ctx.fillText('에어컨 냉방 효율 급감 · 과열 주의', 1320, 764);
+  }}
+  else if (ck === 'flow_airflow_vs') {{
+    // 2) 좌우 벡터 화살표 비교: 오픈형 냉기 유출 vs 앞문형 냉기 순환!
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('냉기 흐름 구조 비교 · 오픈형 vs 앞문형', W/2, 160);
+    // Left box: Open
+    ctx.fillStyle = '#FEF2F2'; ctx.beginPath(); ctx.roundRect(220, 240, 660, 560, 28); ctx.fill();
+    ctx.strokeStyle = '#FCA5A5'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.font = '900 40px "PT", sans-serif'; ctx.fillStyle = '#DC2626'; ctx.fillText('오픈형 · 바람막 붕괴', 550, 315);
+    for (let k = 0; k < 5; k++) {{
+      const u = (lt * 0.85 + k/5) % 1.0, fade = Math.sin(u*Math.PI);
+      drawChevron(390 + u*220, 410 + u*240, 0.78, 18, '#0284C7', fade*0.95);
+      drawChevron(760 - u*240, 500, Math.PI, 18, '#DC2626', fade*0.95);
+    }}
+    ctx.font = '800 32px "PT", sans-serif'; ctx.fillStyle = '#991B1B'; ctx.fillText('외부 바람 유입 → 찬 공기 유출 ↑', 550, 745);
+
+    // Right box: Sliding
+    ctx.fillStyle = '#F0FDF9'; ctx.beginPath(); ctx.roundRect(1040, 240, 660, 560, 28); ctx.fill();
+    ctx.strokeStyle = '#5EEAD4'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.font = '900 40px "PT", sans-serif'; ctx.fillStyle = '#0D9488'; ctx.fillText('앞문형 · 유리문 밀폐', 1370, 315);
+    for (let k = 0; k < 6; k++) {{
+      const a = lt * 2.4 + k * (Math.PI*2/6);
+      const x = 1320 + Math.cos(a)*150, y = 520 + Math.sin(a)*110;
+      drawChevron(x, y, Math.atan2(Math.cos(a)*110, -Math.sin(a)*150), 16, '#0284C7', 0.95);
+    }}
+    ctx.strokeStyle = '#0D9488'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(1545, 375); ctx.lineTo(1545, 675); ctx.stroke();
+    ctx.font = '800 32px "PT", sans-serif'; ctx.fillStyle = '#115E59'; ctx.fillText('유리문 차단 → 2~5℃ 내부 순환 ✓', 1370, 745);
+  }}
+  else if (ck === 'bar_led_brightness') {{
+    // 3) 선반 1단·2단·3단 밝기 비교 막대그래프!
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('선반 칸별 조명 밝기 비교 (천장 1줄 vs 단별 LED)', W/2, 165);
+    const rows = [
+      {{ lbl: '1단 (맨 위)', v1: 0.95, v2: 0.98 }},
+      {{ lbl: '2단 (중간)',  v1: 0.52, v2: 0.96 }},
+      {{ lbl: '3단 (맨 아래)', v1: 0.28, v2: 0.95 }},
+    ];
+    const p = easeOutCubic(lt / 0.55);
+    ctx.textAlign = 'left';
+    for (let i = 0; i < 3; i++) {{
+      const r = rows[i], y = 290 + i * 175;
+      ctx.font = '900 34px "PT", sans-serif'; ctx.fillStyle = '#334155'; ctx.fillText(r.lbl, 210, y + 48);
+      // Top-only bar (gray/red)
+      const w1 = 440 * r.v1 * p;
+      ctx.fillStyle = i === 0 ? '#94A3B8' : '#EF4444';
+      ctx.beginPath(); ctx.roundRect(450, y, w1, 56, 12); ctx.fill();
+      ctx.font = '800 28px "PT", sans-serif'; ctx.fillStyle = '#64748B';
+      ctx.fillText('천장 1줄 ' + Math.round(r.v1*100) + '%', 460 + w1 + 14, y + 38);
+      // Per-shelf LED bar (bright teal/gold)
+      const w2 = 440 * r.v2 * p;
+      ctx.fillStyle = '#0D9488';
+      ctx.beginPath(); ctx.roundRect(1120, y, w2, 56, 12); ctx.fill();
+      if (p > 0.45) {{
+        ctx.fillStyle = '#FFFFFF'; ctx.font = '900 28px "PT", sans-serif';
+        ctx.fillText('선반별 LED ' + Math.round(r.v2*100) + '% ✓', 1145, y + 38);
+      }}
+    }}
+  }}
+  else if (ck === 'gauge_as_downtime') {{
+    // 4) 한여름 고장 복구 시간 타임라인 막대 비교!
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('한여름 고장 시 수리 복구 시간 비교', W/2, 170);
+    const p1 = easeOutCubic(lt / 0.45), p2 = easeOutCubic((lt - 0.18) / 0.5);
+    ctx.textAlign = 'left';
+    ctx.font = '900 36px "PT", sans-serif'; ctx.fillStyle = '#0D9488';
+    ctx.fillText('동네 AS망 · 국산 호환 부품', 260, 340);
+    ctx.fillStyle = '#0D9488'; ctx.beginPath(); ctx.roundRect(260, 365, 360 * p1, 88, 18); ctx.fill();
+    if (p1 > 0.5) {{ ctx.fillStyle = '#FFF'; ctx.font = '900 38px "PT", sans-serif'; ctx.fillText('당일~익일 복구 ✓', 290, 423); }}
+
+    ctx.font = '900 36px "PT", sans-serif'; ctx.fillStyle = '#DC2626';
+    ctx.fillText('AS망 없는 저가·수입 부품', 260, 560);
+    ctx.fillStyle = '#EF4444'; ctx.beginPath(); ctx.roundRect(260, 585, 1180 * p2, 88, 18); ctx.fill();
+    if (p2 > 0.45) {{ ctx.fillStyle = '#FFF'; ctx.font = '900 38px "PT", sans-serif'; ctx.fillText('3~5일 부품 대기 → 반찬 전량 폐기 손실!', 295, 643); }}
+  }}
+  else if (ck === 'flow_drain_paths') {{
+    // 5) 배수 방식 2종 물방울 화살표 흐름 비교!
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('살얼음 녹은 물 배수 방식 비교', W/2, 165);
+    ctx.fillStyle = '#FFFBEB'; ctx.beginPath(); ctx.roundRect(220, 245, 660, 540, 28); ctx.fill();
+    ctx.strokeStyle = '#FCD34D'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.font = '900 40px "PT", sans-serif'; ctx.fillStyle = '#B45309'; ctx.fillText('① 자동 증발접시 방식', 550, 325);
+    for (let k = 0; k < 4; k++) {{ const u = (lt*0.85+k/4)%1.0; drawChevron(430+k*80, 610-u*180, -Math.PI/2, 16, '#D97706', Math.sin(u*Math.PI)*0.95); }}
+    ctx.font = '800 32px "PT", sans-serif'; ctx.fillStyle = '#78350F'; ctx.fillText('바닥 공사 없이 스스로 증발 ✓', 550, 725);
+
+    ctx.fillStyle = '#EFF6FF'; ctx.beginPath(); ctx.roundRect(1040, 245, 660, 540, 28); ctx.fill();
+    ctx.strokeStyle = '#93C5FD'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.font = '900 40px "PT", sans-serif'; ctx.fillStyle = '#0369A1'; ctx.fillText('② 바닥 직배수 연결 방식', 1370, 325);
+    for (let k = 0; k < 4; k++) {{ const u = (lt*0.9+k/4)%1.0; drawChevron(1370, 405+u*210, Math.PI/2, 18, '#0284C7', Math.sin(u*Math.PI)*0.95); }}
+    ctx.font = '800 32px "PT", sans-serif'; ctx.fillStyle = '#0C4A6E'; ctx.fillText('설비 전 바닥 배수구 위치 필수 확인!', 1370, 725);
+  }}
+  else if (ck === 'roadmap_4steps') {{
+    // 6) 4단계 화살표 로드맵 그래픽 (계약 전 필수 4대 기준!)
+    ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
+    ctx.fillText('계약 전 반드시 확인할 4대 핵심 로드맵', W/2, 180);
+    const steps = [
+      {{ n: '01', t: '앞문형·기성규격', s: '100만 원 절감', col: '#0D9488' }},
+      {{ n: '02', t: '4000K·단별LED', s: '신선한 색감', col: '#D97706' }},
+      {{ n: '03', t: '외치형·배수', s: '실내 쾌적 유지', col: '#0284C7' }},
+      {{ n: '04', t: '총액·여름AS', s: '폭염 고장 대비', col: '#DC2626' }},
+    ];
+    const lineP = easeOutCubic(lt / 0.9);
+    ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(310, 480); ctx.lineTo(310 + 1300 * lineP, 480); ctx.stroke();
+    for (let i = 0; i < 4; i++) {{
+      const st = steps[i], x = 310 + i * 433;
+      const sc = easeOutBack((lt - i * 0.16) / 0.32);
+      if (i < 3 && lineP > (i + 0.5) / 3) drawChevron(x + 216, 480, 0, 18, st.col, 0.95);
+      ctx.save(); ctx.translate(x, 480); ctx.scale(sc, sc);
+      ctx.fillStyle = st.col; ctx.beginPath(); ctx.arc(0, 0, 68, 0, Math.PI*2); ctx.fill();
+      ctx.font = '900 44px "PT", sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText(st.n, 0, 15);
+      ctx.font = '900 36px "PT", sans-serif'; ctx.fillStyle = '#0F172A'; ctx.fillText(st.t, 0, 130);
+      ctx.font = '800 28px "PT", sans-serif'; ctx.fillStyle = st.col; ctx.fillText(st.s, 0, 178);
+      ctx.restore();
+    }}
   }}
   else if (ck === 'bar_sizes_4_8') {{
     ctx.font = '900 50px "PT", sans-serif'; ctx.fillStyle = '#0F172A';
